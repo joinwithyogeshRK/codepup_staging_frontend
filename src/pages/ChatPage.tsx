@@ -1,6 +1,7 @@
 // components/ChatPage.tsx - ENHANCED WITH VISIBLE CODE STREAMING
 
-import React, { useEffect } from "react";
+import React, { useContext, useEffect } from "react";
+import { MyContext } from "../context/FrontendStructureContext";
 import {
   Send,
   Code,
@@ -9,6 +10,7 @@ import {
   AlertCircle,
   ExternalLink,
   Activity,
+  CheckCircle,
   Clock,
   FileText,
   Database,
@@ -17,58 +19,73 @@ import {
 } from "lucide-react";
 import { 
   StreamingCodeDisplay, 
- 
+  FileCompletionTracker 
 } from './streaming';
 import { useChatPageState, useChatPageLogic } from '../hooks/chatpage_hooks';
+import type { ContextValue } from '../types/index';
 
 const ChatPage: React.FC = () => {
+  const context = useContext(MyContext);
+  const { value } = context as ContextValue;
   
   // Use custom hooks for state and logic
   const state = useChatPageState();
   const logic = useChatPageLogic(state);
 
-  const {
-    // State
-    messages,
-    prompt,
-    isLoading,
-    previewUrl,
-    error,
-    projectStatus,
-    isStreamingResponse,
-    isServerHealthy,
-    isRetrying,
-    currentProject,
-    isWorkflowActive,
-    currentWorkflowStep,
-    workflowProgress,
-    workflowSteps,
-    isNavigating,
-    isStreamingGeneration,
-    streamingProgress,
-    streamingPhase,
-    streamingCodeContent,
-    generatedFiles,
-    currentGeneratingFile,
-    showCodeStream,
-    currentProjectInfo,
-  isModifying
-  } = state;
+const {
+  // State
+  messages,
+  prompt,
+  isLoading,
+  previewUrl,
+  error,
+  projectStatus,
+  isStreamingResponse,
+  isServerHealthy,
+  isRetrying,
+  currentProject,
+  isWorkflowActive,
+  currentWorkflowStep,
+  workflowProgress,
+  workflowSteps,
+  isNavigating,
+  isStreamingGeneration,
+  streamingProgress,
+  streamingPhase,
+  streamingMessage,
+  streamingStats,
+  showStreamingDetails,
+  streamingCodeContent,
+  generatedFiles,
+  currentGeneratingFile,
+  showCodeStream,
+  currentProjectInfo,
+  streamingData,
+  isStreamingModification,
+  isModifying,
+  projectScope, // ADD this line
+} = state;
 
-  const {
-    // Functions
-    scrollToBottom,
-    clearConversation,
-    stopWorkflow,
-    handlePromptChange,
-    handleSubmit,
-    handleKeyPress,
-    retryConnection,
-    messagesEndRef,
-    projectId,
-    fromWorkflow,
-    existingProject,
-  } = logic;
+const {
+  // Functions
+  scrollToBottom,
+  clearConversation,
+  stopWorkflow,
+  handlePromptChange,
+  handleSubmit,
+  handleKeyPress,
+  retryConnection,
+  formatDuration,
+  formatSpeed,
+  messagesEndRef,
+  projectId,
+  passedUserId,
+  clerkId,
+  fromWorkflow,
+  existingProject,
+  scope, // ADD this
+  getWorkflowSteps, // ADD this
+} = logic;
 
   // Auto-scroll effect
   useEffect(() => {
@@ -77,6 +94,7 @@ const ChatPage: React.FC = () => {
 
   // Determine if we should show code stream prominently
   const shouldShowCodeStream = showCodeStream && (isStreamingGeneration || !previewUrl);
+  const hasActivePreview = previewUrl && !isWorkflowActive && !isStreamingGeneration;
 
   return (
     <div className="w-full bg-gradient-to-br from-black via-neutral-950 to-black h-screen flex">
@@ -135,9 +153,9 @@ const ChatPage: React.FC = () => {
           alt="CodePup Logo"
           className="w-8 h-8 md:w-8 md:h-8 object-contain"
         />
-        <span className="text-xs font-medium text-blue-400">
-          APPLICATION GENERATION
-        </span>
+       <span className="text-xs font-medium text-blue-400">
+  {projectScope === 'frontend' ? 'FRONTEND' : 'FULLSTACK'} APPLICATION GENERATION
+</span>
       </div>
       <span className="text-xs text-blue-300">{workflowProgress}%</span>
     </div>
@@ -220,7 +238,7 @@ const ChatPage: React.FC = () => {
           scrollbarWidth: 'none',
           msOverflowStyle: 'none'
         }}>
-          <style>{`
+          <style jsx>{`
             .scrollbar-hide::-webkit-scrollbar {
               display: none;
             }
@@ -437,6 +455,47 @@ const ChatPage: React.FC = () => {
     </div>
   ) : (
     <>
+   {/* UPDATE THIS SECTION - Fix colors for dark theme */}
+{/* Live Streaming Display - Shows continuous data */}
+{isStreamingModification && streamingData && (
+  <div className="p-3 rounded-lg bg-gradient-to-r from-slate-800/80 to-slate-700/80 border border-slate-600/50 mr-4 mb-4">
+    {/* Header with live indicator */}
+    <div className="flex items-center gap-3 mb-3">
+      <div className="w-6 h-6 bg-blue-500/20 rounded-full flex items-center justify-center">
+        <div className="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
+      </div>
+      <div className="flex-1">
+        <h3 className="font-medium text-white">🔴 Live Stream</h3>
+        <p className="text-xs text-slate-300">Real-time modification progress</p>
+      </div>
+      <div className="text-xs text-slate-400">
+        {new Date(streamingData.timestamp).toLocaleTimeString()}
+      </div>
+    </div>
+    
+    {/* Live Stream Output - Shows exactly what backend sends */}
+    <div className="bg-black/60 rounded-lg p-3 font-mono text-xs">
+      <div className="text-green-400 mb-2">📡 Latest Event: {streamingData.type}</div>
+      
+      {/* Show raw streaming data */}
+      <div className="text-slate-300 whitespace-pre-wrap break-all max-h-32 overflow-y-auto">
+        {JSON.stringify(streamingData, null, 2)}
+      </div>
+      
+      {/* Quick status line */}
+      <div className="mt-2 pt-2 border-t border-slate-600 text-blue-300">
+        <div>Phase: {streamingData.phase || streamingData.type || 'Unknown'}</div>
+        <div>Message: {streamingData.message || 'Processing...'}</div>
+        {streamingData.percentage !== undefined && (
+          <div>Progress: {Math.round(streamingData.percentage)}%</div>
+        )}
+        {streamingData.currentFile && (
+          <div>File: {streamingData.currentFile}</div>
+        )}
+      </div>
+    </div>
+  </div>
+)}
       {messages
         .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
         .map((message) => (
@@ -501,7 +560,7 @@ const ChatPage: React.FC = () => {
                   ? "Server offline..."
                   : isWorkflowActive || isStreamingGeneration
                   ? "Workflow in progress..."
-                   : isModifying || false    // ADD THIS
+                   : isModifying || isStreamingModification    // ADD THIS
       ? "Modification in progress..."    
                   : "Describe your project or changes..."
               }
@@ -516,7 +575,7 @@ const ChatPage: React.FC = () => {
                 isNavigating ||
                 isServerHealthy === false  ||  
                   isModifying ||                   
-    false   
+    isStreamingModification   
               }
               maxLength={1000}
             />
@@ -532,7 +591,7 @@ const ChatPage: React.FC = () => {
                 isNavigating ||
                 isServerHealthy === false ||
     isModifying ||                    // ADD THIS
-    false   
+    isStreamingModification   
               }
               className="absolute bottom-2 right-2 p-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-600 disabled:cursor-not-allowed rounded-lg transition-colors duration-200"
             >
@@ -541,7 +600,7 @@ const ChatPage: React.FC = () => {
               isStreamingGeneration ||
               isWorkflowActive ||  
                isModifying ||                     
-  false ? (
+  isStreamingModification ? (
                 <Loader2 className="w-4 h-4 text-white animate-spin" />
               ) : (
                 <Send className="w-4 h-4 text-white" />
@@ -692,107 +751,86 @@ const ChatPage: React.FC = () => {
 
           {/* 4 Workflow Steps */}
           <div className="space-y-3">
-            {[
-              { 
-                name: "Design Generation", 
-                icon: "🎨", 
-                description: "Creating design system"
-              },
-              { 
-                name: "Structure Planning", 
-                icon: "📋", 
-                description: "Planning file structure"
-              },
-              { 
-                name: "Backend Generation", 
-                icon: "🔧", 
-                description: "Building server & database"
-              },
-              { 
-                name: "Frontend Generation", 
-                icon: "⚛️", 
-                description: "Creating user interface"
-              },
-            ].map((step) => {
-              const stepData = workflowSteps.find(s => s.step === step.name);
-              const isActive = currentWorkflowStep === step.name;
-              const isComplete = stepData?.isComplete;
-              const hasError = stepData?.error;
+           {getWorkflowSteps(projectScope).map((step, index) => {
+  const stepData = workflowSteps.find(s => s.step === step.name);
+  const isActive = currentWorkflowStep === step.name;
+  const isComplete = stepData?.isComplete;
+  const hasError = stepData?.error;
 
-              return (
-                <div
-                  key={step.name}
-                  className={`flex items-center gap-3 p-3 rounded-lg transition-all duration-300 ${
-                    hasError
-                      ? "bg-red-50 border border-red-200"
-                      : isComplete
-                      ? "bg-green-50 border border-green-200"
-                      : isActive
-                      ? "bg-blue-50 border border-blue-200 animate-pulse"
-                      : "bg-gray-50 border border-gray-200"
-                  }`}
-                >
-                  {/* Step Icon */}
-                  <div className={`text-2xl ${isActive ? 'animate-bounce' : ''}`}>
-                    {step.icon}
-                  </div>
-                  
-                  {/* Step Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h4 className={`text-sm font-medium ${
-                        hasError ? 'text-red-700' :
-                        isComplete ? 'text-green-700' :
-                        isActive ? 'text-blue-700' : 'text-gray-700'
-                      }`}>
-                        {step.name}
-                      </h4>
-                      
-                      {/* Progress indicator for active step */}
-                      {isActive && (
-                        <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">
-                          {workflowProgress}%
-                        </span>
-                      )}
-                    </div>
-                    <p className={`text-xs ${
-                      hasError ? 'text-red-600' :
-                      isComplete ? 'text-green-600' :
-                      isActive ? 'text-blue-600' : 'text-gray-500'
-                    }`}>
-                      {hasError ? `Error: ${stepData?.error}` :
-                       isComplete ? 'Completed successfully' :
-                       isActive ? step.description : step.description}
-                    </p>
-                  </div>
-                  
-                  {/* Status Icon */}
-                  <div className="flex-shrink-0">
-                    {hasError ? (
-                      <div className="w-6 h-6 bg-red-500 rounded-full flex items-center justify-center">
-                        <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                        </svg>
-                      </div>
-                    ) : isComplete ? (
-                      <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
-                        <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                        </svg>
-                      </div>
-                    ) : isActive ? (
-                      <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-                    ) : (
-                      <div className="w-6 h-6 bg-gray-300 rounded-full flex items-center justify-center">
-                        <svg className="w-4 h-4 text-gray-500" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
-                        </svg>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+  return (
+    <div
+      key={step.name}
+      className={`flex items-center gap-3 p-3 rounded-lg transition-all duration-300 ${
+        hasError
+          ? "bg-red-50 border border-red-200"
+          : isComplete
+          ? "bg-green-50 border border-green-200"
+          : isActive
+          ? "bg-blue-50 border border-blue-200 animate-pulse"
+          : "bg-gray-50 border border-gray-200"
+      }`}
+    >
+      {/* Step Icon */}
+      <div className={`text-2xl ${isActive ? 'animate-bounce' : ''}`}>
+        {step.icon}
+      </div>
+      
+      {/* Step Info */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <h4 className={`text-sm font-medium ${
+            hasError ? 'text-red-700' :
+            isComplete ? 'text-green-700' :
+            isActive ? 'text-blue-700' : 'text-gray-700'
+          }`}>
+            {step.name}
+          </h4>
+          
+          {/* Progress indicator for active step */}
+          {isActive && (
+            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">
+              {workflowProgress}%
+            </span>
+          )}
+        </div>
+        <p className={`text-xs ${
+          hasError ? 'text-red-600' :
+          isComplete ? 'text-green-600' :
+          isActive ? 'text-blue-600' : 'text-gray-500'
+        }`}>
+          {hasError ? `Error: ${stepData?.error}` :
+           isComplete ? 'Completed successfully' :
+           isActive ? step.description : step.description}
+        </p>
+      </div>
+      
+      {/* Status Icon */}
+      <div className="flex-shrink-0">
+        {hasError ? (
+          <div className="w-6 h-6 bg-red-500 rounded-full flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+            </svg>
+          </div>
+        ) : isComplete ? (
+          <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+            </svg>
+          </div>
+        ) : isActive ? (
+          <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+        ) : (
+          <div className="w-6 h-6 bg-gray-300 rounded-full flex items-center justify-center">
+            <svg className="w-4 h-4 text-gray-500" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+            </svg>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+})}
           </div>
 
           {/* Overall Progress */}

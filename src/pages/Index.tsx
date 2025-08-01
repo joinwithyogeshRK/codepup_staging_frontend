@@ -1,5 +1,3 @@
-// Fixed Index.tsx with proper design choice parsing and color rendering
-
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import axios from "axios";
 import {
@@ -9,6 +7,7 @@ import {
   useUser,
   UserButton,
 } from "@clerk/clerk-react";
+import ProjectTypeSelector from "../components/options"
 import ExpandableDesignPreview from './design-preview';
 import { motion, AnimatePresence } from "motion/react";
 import { useNavigate } from "react-router-dom";
@@ -19,7 +18,10 @@ import {
   Trash2,
   MessageSquare,
   Clock,
+  Activity,
+  AlertCircle,
   Database,
+  ArrowLeft,
   Send,
   CheckCircle,
   ArrowRight,
@@ -32,9 +34,8 @@ import {
   Image as ImageIcon,
   RefreshCw,
 } from "lucide-react";
-import SupabaseConfigForm from "./form";
+import SupabaseConfigForm from "./form"; // Import the form component
 
-// --- Updated Types to match API response ---
 interface Project {
   id: number;
   name: string;
@@ -44,7 +45,9 @@ interface Project {
   updatedAt?: string;
   projectType?: string;
   status?: string;
+  lastSessionId?: string;
   messageCount?: number;
+  scope?: 'frontend' | 'fullstack'; // Add this line
 }
 
 interface DbUser {
@@ -56,6 +59,13 @@ interface DbUser {
   profileImage?: string;
 }
 
+interface SessionInfo {
+  sessionId: string;
+  messageCount: number;
+  lastActivity: string;
+  hasActiveConversation: boolean;
+}
+
 interface SupabaseConfig {
   supabaseUrl: string;
   supabaseAnonKey: string;
@@ -63,7 +73,6 @@ interface SupabaseConfig {
   databaseUrl: string;
 }
 
-// Updated to match API response structure
 interface DesignChoices {
   businessType?: string;
   businessName?: string;
@@ -88,6 +97,16 @@ interface DesignChoices {
   differentLayouts?: string[];
   differentSections?: string[];
   components?: string[];
+}
+
+interface WorkflowStep {
+  step: string;
+  designChoices?: DesignChoices;
+  message: string;
+  readyToGenerate?: boolean;
+  needsMoreInfo?: boolean;
+  question?: string;
+  explanation?: string;
 }
 
 interface WorkflowMessage {
@@ -280,12 +299,22 @@ const ProjectCard = React.memo(
     onProjectClick,
     onDeleteProject,
     onContinueChat,
+    sessionInfo,
+    hasSessionSupport,
     onPreviewDesign,
   }: {
     project: Project;
     onProjectClick: (project: Project) => void;
-    onDeleteProject: (projectId: number, e: React.MouseEvent<HTMLButtonElement>) => void;
-    onContinueChat: (project: Project, e: React.MouseEvent<HTMLButtonElement>) => void;
+    onDeleteProject: (
+      projectId: number,
+      e: React.MouseEvent<HTMLButtonElement>
+    ) => void;
+    onContinueChat: (
+      project: Project,
+      e: React.MouseEvent<HTMLButtonElement>
+    ) => void;
+    sessionInfo?: SessionInfo;
+    hasSessionSupport: boolean;
     onPreviewDesign?: (designChoices: DesignChoices) => void;
   }) => {
     // Enhanced design choices parsing with debug logging
@@ -361,14 +390,14 @@ const ProjectCard = React.memo(
         )}
 
         {/* Thumbnail */}
-        <div className="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-4">
+        <div className="w-full h-32 bg-neutral-800 rounded-lg mb-3 overflow-hidden relative">
           {project.deploymentUrl ? (
-         <iframe
-    src={project.deploymentUrl}
-    className="absolute top-0 left-0 scale-50 origin-top-left pointer-events-none"
-    style={{ width: "200%", height: "200%" }}
-    title={`${project.name} preview`}
-  />
+            <iframe
+              src={project.deploymentUrl}
+              className="w-full h-full scale-50 origin-top-left transform pointer-events-none"
+              title={`${project.name} preview`}
+              style={{ width: "200%", height: "200%" }}
+            />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
               <Code2 className="w-8 h-8 text-neutral-600" />
@@ -393,6 +422,22 @@ const ProjectCard = React.memo(
               </span>
             </div>
           )}
+
+          {/* Activity Indicator */}
+          {sessionInfo?.hasActiveConversation && (
+            <div className="absolute top-2 right-2">
+              <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
+            </div>
+          )}
+
+          {/* Compatibility Mode Indicator */}
+          {!hasSessionSupport &&
+            project.messageCount &&
+            project.messageCount > 0 && (
+              <div className="absolute top-2 right-2">
+                <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
+              </div>
+            )}
 
           {/* Color indicator */}
           {cardColors && (
@@ -429,10 +474,10 @@ const ProjectCard = React.memo(
                 className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
               >
                 <Eye className="w-4 h-4" />
-                Preview Design
+                Preview
               </button>
             )}
-            <span className="text-white text-sm font-medium">or Click to Open</span>
+            <span className="text-white text-sm font-medium">Open Project</span>
           </div>
         </div>
 
@@ -491,12 +536,18 @@ const ProjectCard = React.memo(
             </div>
           )}
 
-          {/* Message Count */}
-          {project.messageCount && project.messageCount > 0 && (
+          {project.description && !designChoices && (
+            <p className="text-neutral-400 text-xs line-clamp-2">
+              {project.description}
+            </p>
+          )}
+
+          {/* Session Info or Message Count */}
+          {hasSessionSupport && sessionInfo && sessionInfo.messageCount > 0 ? (
             <div className="flex items-center gap-2 p-2 bg-blue-500/10 border border-blue-500/20 rounded-lg">
               <MessageSquare className="w-3 h-3 text-blue-400" />
               <span className="text-xs text-blue-400">
-                {project.messageCount} messages
+                {sessionInfo.messageCount} messages
               </span>
               <button
                 onClick={(e) => onContinueChat(project, e)}
@@ -505,7 +556,22 @@ const ProjectCard = React.memo(
                 Continue Chat
               </button>
             </div>
-          )}
+          ) : !hasSessionSupport &&
+            project.messageCount &&
+            project.messageCount > 0 ? (
+            <div className="flex items-center gap-2 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
+              <AlertCircle className="w-3 h-3 text-yellow-400" />
+              <span className="text-xs text-yellow-400">
+                {project.messageCount} messages (legacy)
+              </span>
+              <button
+                onClick={(e) => onContinueChat(project, e)}
+                className="text-xs text-yellow-400 hover:text-yellow-300 underline ml-auto"
+              >
+                Continue
+              </button>
+            </div>
+          ) : null}
 
           <div className="flex items-center justify-between text-xs text-neutral-500">
             <div className="flex items-center gap-1">
@@ -514,7 +580,26 @@ const ProjectCard = React.memo(
             </div>
 
             <div className="flex items-center gap-3">
-              {project.updatedAt &&
+              {hasSessionSupport && sessionInfo?.lastActivity && (
+                <div className="flex items-center gap-1">
+                  <Activity className="w-3 h-3" />
+                  <span>
+                    {new Date(sessionInfo.lastActivity).toLocaleDateString() ===
+                    new Date().toLocaleDateString()
+                      ? new Date(sessionInfo.lastActivity).toLocaleTimeString(
+                          [],
+                          {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }
+                        )
+                      : new Date(sessionInfo.lastActivity).toLocaleDateString()}
+                  </span>
+                </div>
+              )}
+
+              {!hasSessionSupport &&
+                project.updatedAt &&
                 new Date(project.updatedAt).getTime() !==
                   new Date(project.createdAt).getTime() && (
                   <div className="flex items-center gap-1">
@@ -601,9 +686,24 @@ const Index = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadingProjects, setLoadingProjects] = useState<boolean>(false);
   const [dbUser, setDbUser] = useState<DbUser | null>(null);
-  const [showDesignPreview, setShowDesignPreview] = useState(false);
-  const [selectedDesignForPreview, setSelectedDesignForPreview] = useState<DesignChoices | null>(null);
-  
+  const [projectSessions, setProjectSessions] = useState<
+    Record<number, SessionInfo>
+  >({});
+  const [loadingSessions, setLoadingSessions] = useState<boolean>(false);
+  const [hasSessionSupport, setHasSessionSupport] = useState(true);
+  const [backendStatus, setBackendStatus] = useState<
+    "checking" | "available" | "limited"
+  >("checking");
+
+  // Supabase configuration state
+  const [showSupabaseConfig, setShowSupabaseConfig] = useState(false);
+  const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig | null>(
+    null
+  );
+  const [showProjectTypeSelector, setShowProjectTypeSelector] = useState(false);
+  const [selectedProjectType, setSelectedProjectType] = useState<'frontend' | 'fullstack' | null>(null);
+  const [isConfigValid, setIsConfigValid] = useState(false);
+
   // Workflow states
   const [workflowActive, setWorkflowActive] = useState<boolean>(false);
   const [workflowMessages, setWorkflowMessages] = useState<WorkflowMessage[]>([]);
@@ -613,15 +713,18 @@ const Index = () => {
   const [isProcessingFeedback, setIsProcessingFeedback] = useState<boolean>(false);
   const [currentProjectId, setCurrentProjectId] = useState<number | null>(null);
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
-
-  // Supabase configuration state
-  const [showSupabaseConfig, setShowSupabaseConfig] = useState(false);
-  const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig | null>(null);
-  const [isConfigValid, setIsConfigValid] = useState(false);
+  const [showDesignPreview, setShowDesignPreview] = useState(false);
+  const [selectedDesignForPreview, setSelectedDesignForPreview] = useState<DesignChoices | null>(null);
 
   const navigate = useNavigate();
   const { user: clerkUser, isLoaded } = useUser();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll to bottom when messages change
+  const scrollToBottom = useCallback(() => {
+    // Commenting out auto-scroll behavior
+    // messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
 
   // Load Supabase config from localStorage on mount
   useEffect(() => {
@@ -650,91 +753,28 @@ const Index = () => {
     });
   }, []);
 
-  // Load user from localStorage on component mount
-  useEffect(() => {
-    const loadUserFromStorage = () => {
-      const storedUser = localStorage.getItem('dbUser');
-      if (storedUser) {
-        try {
-          const parsedUser = JSON.parse(storedUser);
-          setDbUser(parsedUser);
-          console.log('✅ User loaded from localStorage:', parsedUser);
-        } catch (error) {
-          console.warn('Failed to parse stored user');
-          localStorage.removeItem('dbUser');
-        }
-      }
-    };
-
-    loadUserFromStorage();
-  }, []);
-
-  // Clear localStorage on sign out
-  useEffect(() => {
-    if (isLoaded && !clerkUser) {
-      localStorage.removeItem('dbUser');
-      setDbUser(null);
-      setProjects([]);
-      setWorkflowActive(false);
-      setWorkflowMessages([]);
-      console.log('🔄 User signed out, localStorage cleared');
-    }
-  }, [isLoaded, clerkUser]);
-
-  // User sync helper function with localStorage
-  const syncUserWithBackend = async (clerkUser: any): Promise<DbUser | null> => {
+  // Check backend capabilities
+  const checkBackendCapabilities = useCallback(async () => {
     try {
-      const storedUser = localStorage.getItem('dbUser');
-      if (storedUser) {
-        try {
-          const parsedUser = JSON.parse(storedUser);
-          if (parsedUser.clerkId === clerkUser.id) {
-            console.log('✅ Using cached user from localStorage:', parsedUser);
-            return parsedUser;
-          }
-        } catch (error) {
-          console.warn('Failed to parse stored user, will sync with backend');
-        }
+      const response = await axios.get(`${BASE_URL}/health`);
+      const features = response.data.features || [];
+
+      if (
+        features.includes("Redis stateless sessions") ||
+        features.includes("Session-based conversations")
+      ) {
+        setHasSessionSupport(true);
+        setBackendStatus("available");
+      } else {
+        setHasSessionSupport(false);
+        setBackendStatus("limited");
       }
-
-      const userData = {
-        clerkId: clerkUser.id,
-        email: clerkUser.emailAddresses[0]?.emailAddress || "",
-        name: clerkUser.fullName || clerkUser.firstName || "User",
-        phoneNumber: clerkUser.phoneNumbers[0]?.phoneNumber || null,
-        profileImage: clerkUser.imageUrl || null,
-      };
-
-      console.log('🔍 Syncing user with backend:', userData);
-
-      const userResponse = await axios.post<DbUser>(
-        `${BASE_URL}/api/users`,
-        userData
-      );
-
-      console.log('✅ User synced successfully:', userResponse.data);
-      
-      localStorage.setItem('dbUser', JSON.stringify(userResponse.data));
-      console.log('💾 User saved to localStorage');
-      
-      return userResponse.data;
-
     } catch (error) {
-      console.error('❌ Failed to sync user with backend:', error);
-      
-      const fallbackUser = {
-        id: 1,
-        clerkId: clerkUser.id,
-        email: clerkUser.emailAddresses[0]?.emailAddress || "",
-        name: clerkUser.fullName || clerkUser.firstName || "User",
-        phoneNumber: clerkUser.phoneNumbers[0]?.phoneNumber || null,
-        profileImage: clerkUser.imageUrl || null,
-      };
-      
-      localStorage.setItem('dbUser', JSON.stringify(fallbackUser));
-      return fallbackUser;
+      console.warn("Could not check backend capabilities:", error);
+      setHasSessionSupport(false);
+      setBackendStatus("limited");
     }
-  };
+  }, []);
 
   // Handle image selection
   const handleImageSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -754,65 +794,34 @@ const Index = () => {
     setPrompt("");
   }, []);
 
-  // Start design workflow
-  const startWorkflow = useCallback(async () => {
-    if (!dbUser || !prompt.trim()) {
-      console.error("User not authenticated or prompt is empty");
-      return;
-    }
-
-    if (!isConfigValid) {
-      setShowSupabaseConfig(true);
-      return;
-    }
-
-    setIsLoading(true);
+  // Start analyze workflow after project creation
+  const startAnalyzeWorkflow = useCallback(async (projectId: number, userPrompt: string) => {
     setWorkflowActive(true);
     setWorkflowMessages([]);
     setDesignChoices(null);
     setReadyToGenerate(false);
 
     try {
-      // Create project first
-      const projectData = {
-        userId: dbUser.id,
-        clerkId: dbUser.clerkId,
-        name: `Design Project ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString(
-          [],
-          { hour: "2-digit", minute: "2-digit" }
-        )}`,
-        description: prompt.length > 100 ? prompt.substring(0, 100) + "..." : prompt,
-        projectType: "design",
-        status: "analyzing",
-      };
-
-      const projectResponse = await axios.post<Project>(
-        `${BASE_URL}/api/projects`,
-        projectData
-      );
-      
-      setCurrentProjectId(projectResponse.data.id);
-
       // Add user message to workflow
       const userMessage: WorkflowMessage = {
         id: `user-${Date.now()}`,
-        content: prompt,
+        content: userPrompt,
         type: "user",
         timestamp: new Date(),
       };
       setWorkflowMessages([userMessage]);
 
-      // Call analyze endpoint with images
+      // Call analyze endpoint
       const formData = new FormData();
-      formData.append('prompt', prompt);
-      formData.append('userId', dbUser.id.toString());
-      formData.append('projectId', projectResponse.data.id.toString());
+      formData.append('prompt', userPrompt);
+      formData.append('userId', dbUser!.id.toString());
+      formData.append('projectId', projectId.toString());
       
-      selectedImages.forEach((image) => {
+      selectedImages.forEach((image, index) => {
         formData.append('images', image);
       });
 
-      console.log('🚀 Starting workflow analysis...');
+      console.log('🚀 Starting analyze workflow...');
       const analyzeResponse = await axios.post(
         `${BASE_URL}/api/design/analyze`,
         formData,
@@ -823,19 +832,13 @@ const Index = () => {
         }
       );
 
-      console.log('📊 Analyze response:', analyzeResponse.data);
-
       if (analyzeResponse.data.success) {
-        // Process the design choices from the response
         let processedDesignChoices = analyzeResponse.data.designChoices;
         
-        // If designChoices doesn't have a proper colorScheme, create one from API response
         if (processedDesignChoices && !processedDesignChoices.colorScheme) {
           const extractedColors = extractColorsFromDesignChoices(processedDesignChoices);
           processedDesignChoices.colorScheme = extractedColors;
         }
-
-        console.log('🎨 Processed design choices:', processedDesignChoices);
 
         const assistantMessage: WorkflowMessage = {
           id: `assistant-${Date.now()}`,
@@ -852,7 +855,7 @@ const Index = () => {
         setReadyToGenerate(analyzeResponse.data.readyToGenerate || false);
       }
     } catch (error) {
-      console.error("Error starting workflow:", error);
+      console.error("Error starting analyze workflow:", error);
       const errorMessage: WorkflowMessage = {
         id: `error-${Date.now()}`,
         content: "Sorry, I encountered an error while analyzing your request. Please try again.",
@@ -863,7 +866,150 @@ const Index = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [dbUser, prompt, isConfigValid, selectedImages]);
+  }, [dbUser, selectedImages]);
+
+  // Memoized handlers to prevent unnecessary re-renders
+  const handlePromptChange = useCallback(
+    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      setPrompt(e.target.value);
+    },
+    []
+  );
+
+  // Updated handleProjectClick to pass Supabase config
+  const handleProjectClick = useCallback(
+    (project: Project) => {
+      navigate("/chatPage", {
+        state: {
+          projectId: project.id,
+          existingProject: true,
+          scope:project.scope,
+          sessionId: hasSessionSupport
+            ? projectSessions[project.id]?.sessionId
+            : project.lastSessionId,
+          supabaseConfig: supabaseConfig,
+        },
+      });
+    },
+    [navigate, projectSessions, hasSessionSupport, supabaseConfig]
+  );
+
+  // Updated handleContinueChat to pass Supabase config
+ const handleContinueChat = useCallback(
+  (project: Project, e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    navigate("/chatPage", {
+      state: {
+        projectId: project.id,
+        existingProject: true,
+        sessionId: hasSessionSupport
+          ? projectSessions[project.id]?.sessionId
+          : project.lastSessionId,
+        supabaseConfig: supabaseConfig,
+        scope: project.scope || 'frontend', // Add scope here
+      },
+    });
+  },
+  [navigate, projectSessions, hasSessionSupport, supabaseConfig]
+);
+
+  const handleDeleteProject = useCallback(
+    async (projectId: number, e: React.MouseEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+
+      const warningMessage = hasSessionSupport
+        ? "Are you sure you want to delete this project? This will also delete all associated chat sessions and messages."
+        : "Are you sure you want to delete this project? This will also delete all associated messages.";
+
+      if (!window.confirm(warningMessage)) return;
+
+      try {
+        // Delete project and associated data
+        await axios.delete(`${BASE_URL}/api/projects/${projectId}`);
+
+        // Remove from local state
+        setProjects((prev) => prev.filter((p) => p.id !== projectId));
+        if (hasSessionSupport) {
+          setProjectSessions((prev) => {
+            const newSessions = { ...prev };
+            delete newSessions[projectId];
+            return newSessions;
+          });
+        }
+      } catch (error) {
+        console.error("Error deleting project:", error);
+        // Could add toast notification here
+      }
+    },
+    [hasSessionSupport]
+  );
+
+  // Show project type selector instead of prompt when user clicks start
+  const handleSubmit = useCallback(async () => {
+    if (!dbUser) {
+      console.error("User not authenticated");
+      return;
+    }
+
+    // Check if Supabase config is required and valid
+    if (!supabaseConfig || !isConfigValid) {
+      setShowSupabaseConfig(true);
+      return;
+    }
+
+    // Show project type selector
+    setShowProjectTypeSelector(true);
+  }, [dbUser, supabaseConfig, isConfigValid]);
+
+  // Handle project type selection - creates project and returns to prompt input
+const handleProjectTypeSelect = useCallback(async (
+  projectType: 'frontend' | 'fullstack'
+) => {
+  if (!dbUser) {
+    console.error("User not authenticated");
+    return;
+  }
+
+  setIsLoading(true);
+  
+  try {
+    // Create project with selected type and scope
+    const projectData = {
+      userId: dbUser.id,
+      name: `${projectType === 'frontend' ? 'Frontend' : 'Full-Stack'} Project ${new Date().toLocaleDateString()}`,
+      description: prompt.length > 100 ? prompt.substring(0, 100) + "..." : prompt,
+      scope: projectType, // 🔑 This saves the scope to DB
+      status: "pending",
+      framework: "react",
+      template: "vite-react-ts",
+      deploymentUrl: "",
+      downloadUrl: "",
+      zipUrl: "",
+      buildId: "",
+      lastSessionId: `temp-${Date.now()}`,
+      messageCount: 0,
+      supabaseurl: supabaseConfig?.supabaseUrl || "",
+      aneonkey: supabaseConfig?.supabaseAnonKey || "",
+    };
+
+    const projectResponse = await axios.post<Project>(`${BASE_URL}/api/projects`, projectData);
+    const newProject = projectResponse.data;
+
+    // Add the new project to the projects list
+    setProjects(prev => [newProject, ...prev]);
+    
+    // Hide the selector
+    setShowProjectTypeSelector(false);
+    
+    // Set the current project ID and start the analyze workflow
+    setCurrentProjectId(newProject.id);
+    await startAnalyzeWorkflow(newProject.id, prompt);
+    
+  } catch (error) {
+    console.error("Error creating project:", error);
+    setIsLoading(false);
+  }
+}, [dbUser, supabaseConfig, prompt, startAnalyzeWorkflow]);
 
   // Handle feedback submission
   const handleFeedbackSubmit = useCallback(async (feedback: string) => {
@@ -934,117 +1080,71 @@ const Index = () => {
   }, [currentProjectId, dbUser]);
 
   // Generate final application
-  const generateApplication = useCallback(async () => {
-    if (!currentProjectId || !dbUser || !supabaseConfig) return;
+const generateApplication = useCallback(async () => {
+  if (!currentProjectId || !dbUser || !supabaseConfig) return;
 
-    const loadingMessage: WorkflowMessage = {
-      id: `loading-${Date.now()}`,
-      content: "Perfect! I'm now generating your complete application with the design choices we've finalized. This will include frontend generation and deployment...",
-      type: "assistant",
-      timestamp: new Date(),
-      isLoading: true,
-    };
+  // Find the current project to get its scope
+  const currentProject = projects.find(p => p.id === currentProjectId);
 
-    setWorkflowMessages(prev => [...prev, loadingMessage]);
-
-    try {
-      // Generate structure and backend first
-
-      // Navigate to chat page for frontend generation
-      navigate("/chatPage", {
-        state: {
-          projectId: currentProjectId,
-          existingProject: true,
-          clerkId: dbUser.clerkId,
-          userId: dbUser.id,
-          supabaseConfig: supabaseConfig,
-          fromWorkflow: true,
-        },
-      });
-
-    } catch (error) {
-      console.error("Error generating application:", error);
-      const errorMessage: WorkflowMessage = {
-        id: `error-${Date.now()}`,
-        content: "Sorry, I encountered an error while generating your application. Please try again.",
-        type: "assistant",
-        timestamp: new Date(),
-      };
-      setWorkflowMessages(prev => [...prev, errorMessage]);
-    }
-  }, [currentProjectId, dbUser, supabaseConfig, navigate]);
-
-  // Memoized handlers
-  const handlePromptChange = useCallback(
-    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      setPrompt(e.target.value);
+  // ✅ Navigate to chatPage with the existing project (like the old flow)
+  navigate("/chatPage", {
+    state: {
+      projectId: currentProjectId,
+      existingProject: true,
+      clerkId: dbUser.clerkId,
+      userId: dbUser.id,
+      supabaseConfig: supabaseConfig,
+      fromWorkflow: true, // This tells chatPage it came from the workflow
+      scope: currentProject?.scope || 'frontend', // Add scope here
     },
-    []
-  );
+  });
 
-  const handleProjectClick = useCallback(
-    (project: Project) => {
-      navigate("/chatPage", {
-        state: {
-          projectId: project.id,
-          existingProject: true,
-          clerkId: dbUser?.clerkId,
-          userId: dbUser?.id,
-          supabaseConfig: supabaseConfig,
-        },
-      });
+}, [currentProjectId, dbUser, supabaseConfig, navigate, projects]);
+  
+  // Fetch session information for projects (only if session support is available)
+  const fetchProjectSessions = useCallback(
+    async (projectIds: number[]) => {
+      if (projectIds.length === 0 || !hasSessionSupport) return;
+
+      setLoadingSessions(true);
+      try {
+        const sessionPromises = projectIds.map(async (projectId) => {
+          try {
+            // Check if there's an active session for this project
+            const response = await axios.get(
+              `${BASE_URL}/api/conversation/project-status?projectId=${projectId}`
+            );
+            return {
+              projectId,
+              sessionInfo: response.data as SessionInfo,
+            };
+          } catch (error) {
+            // If no session exists for this project, that's okay
+            return {
+              projectId,
+              sessionInfo: null,
+            };
+          }
+        });
+
+        const results = await Promise.all(sessionPromises);
+        const sessionsMap: Record<number, SessionInfo> = {};
+
+        results.forEach(({ projectId, sessionInfo }) => {
+          if (sessionInfo) {
+            sessionsMap[projectId] = sessionInfo;
+          }
+        });
+
+        setProjectSessions(sessionsMap);
+      } catch (error) {
+        console.error("Error fetching project sessions:", error);
+      } finally {
+        setLoadingSessions(false);
+      }
     },
-    [navigate, dbUser, supabaseConfig]
+    [hasSessionSupport]
   );
-
-  const handleContinueChat = useCallback(
-    (project: Project, e: React.MouseEvent<HTMLButtonElement>) => {
-      e.stopPropagation();
-      navigate("/chatPage", {
-        state: {
-          projectId: project.id,
-          existingProject: true,
-          clerkId: dbUser?.clerkId,
-          userId: dbUser?.id,
-          supabaseConfig: supabaseConfig,
-        },
-      });
-    },
-    [navigate, dbUser, supabaseConfig]
-  );
-
- const handleDeleteProject = useCallback(
-  async (projectId: number, e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-
-    if (!window.confirm("Are you sure you want to delete this project? This will also delete all associated messages.")) {
-      return;
-    }
-
-    try {
-      console.log(`🗑️ Deleting project ${projectId}...`);
-      
-      const response = await axios.delete(`${BASE_URL}/api/projects/${projectId}`);
-      console.log(`✅ Project ${projectId} deleted successfully:`, response.data);
-      
-      // Update local state
-      setProjects((prev) => prev.filter((p) => p.id !== projectId));
-      
-      // Show success message (optional)
-      // toast.success('Project deleted successfully');
-      
-    } catch (error) {
-      console.error("❌ Error deleting project:", error);
-      
-      // Show error to user
-      alert("Failed to delete project. Please try again.");
-      
-      // Optionally refetch projects to sync with backend
-      // await refetchProjects();
-    }
-  },
-  []
-);
 
   // Sync user with database and fetch projects
   useEffect(() => {
@@ -1052,31 +1152,61 @@ const Index = () => {
       if (!isLoaded || !clerkUser) return;
 
       try {
-        const backendUser = await syncUserWithBackend(clerkUser);
-        
-        if (!backendUser) {
-          console.error('❌ Failed to sync user with backend');
-          return;
+        // Create or update user in database
+        const userData = {
+          clerkId: clerkUser.id,
+          email: clerkUser.emailAddresses[0]?.emailAddress || "",
+          name: clerkUser.fullName || clerkUser.firstName || "User",
+          phoneNumber: clerkUser.phoneNumbers[0]?.phoneNumber || null,
+          profileImage: clerkUser.imageUrl || null,
+        };
+
+        let userResponse;
+        try {
+          userResponse = await axios.post<DbUser>(
+            `${BASE_URL}/api/users`,
+            userData
+          );
+        } catch (userError) {
+          console.warn(
+            "Users endpoint not available, using fallback user data"
+          );
+          // Create a fallback user object for development
+          userResponse = {
+            data: {
+              id: 1,
+              clerkId: clerkUser.id,
+              email: userData.email,
+              name: userData.name,
+              phoneNumber: userData.phoneNumber,
+              profileImage: userData.profileImage,
+            },
+          };
         }
 
-        if (!dbUser || dbUser.id !== backendUser.id) {
-          setDbUser(backendUser);
-          console.log('✅ Database user updated:', backendUser);
-        }
+        setDbUser({
+          ...userResponse.data,
+          profileImage: userResponse.data.profileImage || undefined
+        });
 
+        // Fetch user's projects
         setLoadingProjects(true);
         try {
           const projectsResponse = await axios.get<Project[]>(
-            `${BASE_URL}/api/projects/user/${backendUser.id}`
+            `${BASE_URL}/api/projects/user/${userResponse.data.id}`
           );
 
           const fetchedProjects = projectsResponse.data;
           setProjects(fetchedProjects);
-          console.log(`✅ Fetched ${fetchedProjects.length} projects for user ${backendUser.id}`);
 
+          // Fetch session information for all projects (if session support is available)
+          if (fetchedProjects.length > 0 && hasSessionSupport) {
+            const projectIds = fetchedProjects.map((p) => p.id);
+            await fetchProjectSessions(projectIds);
+          }
         } catch (projectError) {
           console.warn("Could not fetch projects:", projectError);
-          setProjects([]);
+          setProjects([]); // Set empty array as fallback
         }
       } catch (error) {
         console.error("Error syncing user or fetching projects:", error);
@@ -1086,24 +1216,68 @@ const Index = () => {
     };
 
     syncUserAndFetchProjects();
-  }, [clerkUser, isLoaded]);
+  }, [clerkUser, isLoaded, fetchProjectSessions, hasSessionSupport]);
 
-  // Memoized project cards
+  // Check backend capabilities on load
+  useEffect(() => {
+    checkBackendCapabilities();
+  }, [checkBackendCapabilities]);
+
+  // Refresh session data periodically (only if session support is available)
+  useEffect(() => {
+    if (projects.length === 0 || !hasSessionSupport) return;
+
+    const interval = setInterval(() => {
+      const projectIds = projects.map((p) => p.id);
+      fetchProjectSessions(projectIds);
+    }, 30000); // Refresh every 30 seconds
+
+    return () => clearInterval(interval);
+  }, [projects, fetchProjectSessions, hasSessionSupport]);
+
+  // Memoized project cards to prevent re-rendering on prompt change
   const memoizedProjectCards = useMemo(() => {
+    // Sort projects by activity or message count depending on session support
     const sortedProjects = [...projects].sort((a, b) => {
-      const aMessages = a.messageCount || 0;
-      const bMessages = b.messageCount || 0;
+      if (hasSessionSupport) {
+        const aSession = projectSessions[a.id];
+        const bSession = projectSessions[b.id];
 
-      if (aMessages !== bMessages) {
-        return bMessages - aMessages;
+        // Projects with active sessions first
+        if (aSession?.hasActiveConversation && !bSession?.hasActiveConversation)
+          return -1;
+        if (!aSession?.hasActiveConversation && bSession?.hasActiveConversation)
+          return 1;
+
+        // Then by last activity if both have sessions
+        if (aSession?.lastActivity && bSession?.lastActivity) {
+          return (
+            new Date(bSession.lastActivity).getTime() -
+            new Date(aSession.lastActivity).getTime()
+          );
+        }
+
+        // Projects with sessions before those without
+        if (aSession && !bSession) return -1;
+        if (!aSession && bSession) return 1;
+      } else {
+        // Sort by message count and last update for legacy mode
+        const aMessages = a.messageCount || 0;
+        const bMessages = b.messageCount || 0;
+
+        if (aMessages !== bMessages) {
+          return bMessages - aMessages; // More messages first
+        }
+
+        // Then by update time
+        const aTime = new Date(a.updatedAt || a.createdAt).getTime();
+        const bTime = new Date(b.updatedAt || b.createdAt).getTime();
+        if (aTime !== bTime) {
+          return bTime - aTime; // More recent first
+        }
       }
 
-      const aTime = new Date(a.updatedAt || a.createdAt).getTime();
-      const bTime = new Date(b.updatedAt || b.createdAt).getTime();
-      if (aTime !== bTime) {
-        return bTime - aTime;
-      }
-
+      // Finally by creation date (newest first)
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
 
@@ -1119,6 +1293,8 @@ const Index = () => {
           onProjectClick={handleProjectClick}
           onDeleteProject={handleDeleteProject}
           onContinueChat={handleContinueChat}
+          sessionInfo={projectSessions[project.id]}
+          hasSessionSupport={hasSessionSupport}
           onPreviewDesign={(designChoices) => {
             console.log('🎨 Opening design preview with:', designChoices);
             setSelectedDesignForPreview(designChoices);
@@ -1129,39 +1305,61 @@ const Index = () => {
     ));
   }, [
     projects,
+    projectSessions,
     handleProjectClick,
     handleDeleteProject,
     handleContinueChat,
+    hasSessionSupport,
   ]);
 
   // Memoized project stats
   const projectStats = useMemo(() => {
     const activeProjects = projects.filter((p) => p.status === "ready").length;
-    const projectsWithChats = projects.filter((p) => (p.messageCount || 0) > 0).length;
-    const totalMessages = projects.reduce((sum, p) => sum + (p.messageCount || 0), 0);
+
+    let projectsWithChats = 0;
+    let totalMessages = 0;
+
+    if (hasSessionSupport) {
+      projectsWithChats = Object.keys(projectSessions).length;
+      totalMessages = Object.values(projectSessions).reduce(
+        (sum, session) => sum + (session?.messageCount || 0),
+        0
+      );
+    } else {
+      projectsWithChats = projects.filter(
+        (p) => (p.messageCount || 0) > 0
+      ).length;
+      totalMessages = projects.reduce(
+        (sum, p) => sum + (p.messageCount || 0),
+        0
+      );
+    }
 
     return {
       count: projects.length,
       active: activeProjects,
       withChats: projectsWithChats,
       totalMessages,
-      text: `${projects.length} project${projects.length !== 1 ? "s" : ""} • ${activeProjects} ready`,
-      chatsText: projectsWithChats > 0 ? ` • ${projectsWithChats} with chats` : "",
+      text: `${projects.length} project${
+        projects.length !== 1 ? "s" : ""
+      } • ${activeProjects} ready`,
+      chatsText:
+        projectsWithChats > 0 ? ` • ${projectsWithChats} with chats` : "",
       messagesText: totalMessages > 0 ? ` • ${totalMessages} messages` : "",
     };
-  }, [projects]);
+  }, [projects, projectSessions, hasSessionSupport]);
 
   // Handle keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && prompt.trim() && !workflowActive) {
-        startWorkflow();
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && prompt.trim() && !workflowActive && !showProjectTypeSelector) {
+        handleSubmit();
       }
     };
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [prompt, startWorkflow, workflowActive]);
+  }, [prompt, handleSubmit, workflowActive, showProjectTypeSelector]);
 
   return (
     <>
@@ -1201,6 +1399,7 @@ const Index = () => {
           transition={{ duration: 0.8, delay: 0.2 }}
           className="absolute top-6 right-6 z-20 flex items-center gap-4"
         >
+          {/* Content only visible when signed in */}
           <SignedIn>
             <motion.button
               whileHover={{ scale: 1.05 }}
@@ -1249,6 +1448,35 @@ const Index = () => {
           </SignedIn>
         </motion.header>
 
+        {/* Backend Status Indicator */}
+        {backendStatus !== "checking" && (
+          <motion.div
+            initial={{ y: -20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.8, delay: 0.4 }}
+            className="absolute top-6 left-6 z-20"
+          >
+            <div
+              className={`px-3 py-2 rounded-lg border text-xs font-medium ${
+                backendStatus === "available"
+                  ? "bg-green-500/10 border-green-500/20 text-green-400"
+                  : "bg-yellow-500/10 border-yellow-500/20 text-yellow-400"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <div
+                  className={`w-2 h-2 rounded-full ${
+                    backendStatus === "available"
+                      ? "bg-green-500"
+                      : "bg-yellow-500"
+                  }`}
+                ></div>
+                {backendStatus === "available" ? "Full Features" : "Basic Mode"}
+              </div>
+            </div>
+          </motion.div>
+        )}
+
         {/* Main Content Container */}
         <div className="relative z-10 w-full max-w-7xl mx-auto px-6">
           {/* Title */}
@@ -1262,6 +1490,7 @@ const Index = () => {
             }}
             className="flex items-center justify-center mb-8"
           >
+            {/* Logo */}
             <motion.div
               animate={{
                 filter: [
@@ -1283,6 +1512,7 @@ const Index = () => {
               />
             </motion.div>
 
+            {/* Title */}
             <motion.h1
               className="text-6xl px-2 md:text-8xl bg-gradient-to-b tracking-tighter from-white via-white to-transparent bg-clip-text text-transparent font-bold"
               animate={{
@@ -1302,190 +1532,26 @@ const Index = () => {
             </motion.h1>
           </motion.div>
 
+          {/* Backend Status Message */}
+          {backendStatus === "limited" && (
+            <motion.div
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.8, delay: 1.0 }}
+              className="mb-8 text-center"
+            >
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-yellow-400 text-sm">
+                <AlertCircle className="w-4 h-4" />
+                Running in compatibility mode - some advanced features may be
+                unavailable
+              </div>
+            </motion.div>
+          )}
+
           {/* Content only visible when signed in */}
           <SignedIn>
-            {/* Configuration Required Message */}
-            {!isConfigValid && (
-              <motion.div
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.8, delay: 1.1 }}
-                className="mb-8 text-center"
-              >
-                <div className="inline-flex items-center gap-2 px-4 py-3 bg-orange-500/10 border border-orange-500/20 rounded-lg text-orange-400">
-                  <Database className="w-5 h-5" />
-                  <span className="text-sm font-medium">
-                    Backend configuration required to create projects
-                  </span>
-                  <button
-                    onClick={() => setShowSupabaseConfig(true)}
-                    className="ml-2 px-3 py-1 bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 text-xs rounded transition-colors"
-                  >
-                    Configure Now
-                  </button>
-                </div>
-              </motion.div>
-            )}
-
-            {/* Main content area - workflow or prompt input */}
-            {!workflowActive ? (
-              /* Initial Prompt Input Section */
-              <div className="flex flex-col items-center mb-12">
-                <motion.div
-                  initial={{ y: 30, opacity: 0, scale: 0.9 }}
-                  animate={{ y: 0, opacity: 1, scale: 1 }}
-                  transition={{
-                    duration: 1,
-                    ease: "easeOut",
-                    delay: 1.2,
-                  }}
-                  className="w-full max-w-3xl"
-                >
-                  {/* Image upload section */}
-                  <div className="mb-6">
-                    <label className="block text-sm font-medium text-neutral-300 mb-3">
-                      <ImageIcon className="w-4 h-4 inline mr-2" />
-                      Add reference images (optional)
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="file"
-                        multiple
-                        accept="image/*"
-                        onChange={handleImageSelect}
-                        className="hidden"
-                        id="image-upload"
-                        disabled={!isConfigValid}
-                      />
-                      <label
-                        htmlFor="image-upload"
-                        className={`flex items-center justify-center w-full p-6 border-2 border-dashed rounded-lg transition-all duration-300 cursor-pointer ${
-                          isConfigValid
-                            ? "border-neutral-600 hover:border-neutral-500 bg-neutral-900/30 hover:bg-neutral-800/50"
-                            : "border-neutral-700 bg-neutral-900/20 cursor-not-allowed"
-                        }`}
-                      >
-                        <div className="text-center">
-                          <Upload className="w-8 h-8 text-neutral-500 mx-auto mb-2" />
-                          <p className="text-sm text-neutral-400">
-                            {selectedImages.length > 0
-                              ? `${selectedImages.length} image${selectedImages.length > 1 ? 's' : ''} selected`
-                              : "Click to upload reference images"}
-                          </p>
-                          <p className="text-xs text-neutral-600 mt-1">
-                            PNG, JPG, GIF up to 3.75MB (max 5 images)
-                          </p>
-                        </div>
-                      </label>
-                    </div>
-
-                    {/* Selected images preview */}
-                    {selectedImages.length > 0 && (
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {selectedImages.map((image, index) => (
-                          <div
-                            key={index}
-                            className="relative w-16 h-16 bg-neutral-800 rounded-lg overflow-hidden"
-                          >
-                            <img
-                              src={URL.createObjectURL(image)}
-                              alt={`Preview ${index + 1}`}
-                              className="w-full h-full object-cover"
-                            />
-                            <button
-                              onClick={() => setSelectedImages(prev => prev.filter((_, i) => i !== index))}
-                              className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600 transition-colors"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <motion.textarea
-                    whileFocus={{
-                      scale: 1.02,
-                      boxShadow: "0 0 0 2px rgba(96, 165, 250, 0.3)",
-                    }}
-                    value={prompt}
-                    onChange={handlePromptChange}
-                    placeholder={
-                      !isConfigValid
-                        ? "Configure backend settings first to create projects..."
-                        : "Describe your app idea in detail... (Ctrl/Cmd + Enter to start design process)"
-                    }
-                    className="mb-4 border-2 focus:outline-0 border-neutral-400 rounded-lg text-white p-4 w-full h-36 bg-black/50 backdrop-blur-sm transition-all duration-300 placeholder-neutral-500 resize-none"
-                    disabled={!isConfigValid}
-                  />
-
-                  <motion.button
-                    initial={{ y: 30, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{
-                      duration: 1,
-                      ease: "easeOut",
-                      delay: 1.5,
-                    }}
-                    whileHover={{
-                      scale: isConfigValid && prompt.trim() ? 1.05 : 1,
-                      boxShadow:
-                        isConfigValid && prompt.trim()
-                          ? "0 10px 25px rgba(96, 165, 250, 0.3)"
-                          : "none",
-                    }}
-                    whileTap={{ scale: isConfigValid && prompt.trim() ? 0.95 : 1 }}
-                    className="w-full px-7 rounded-lg py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium flex items-center justify-center gap-2"
-                    onClick={startWorkflow}
-                    disabled={isLoading || !prompt.trim() || !isConfigValid}
-                  >
-                    <motion.span
-                      animate={
-                        isLoading
-                          ? {
-                              opacity: [1, 0.5, 1],
-                            }
-                          : {}
-                      }
-                      transition={
-                        isLoading
-                          ? {
-                              duration: 1,
-                              repeat: Infinity,
-                              ease: "easeInOut",
-                            }
-                          : {}
-                      }
-                      className="flex items-center gap-2"
-                    >
-                      {isLoading ? (
-                        <>
-                          <motion.div
-                            animate={{ rotate: 360 }}
-                            transition={{
-                              duration: 1,
-                              repeat: Infinity,
-                              ease: "linear",
-                            }}
-                            className="w-4 h-4 border-2 border-white border-t-transparent rounded-full"
-                          />
-                          Analyzing Design...
-                        </>
-                      ) : !isConfigValid ? (
-                        "Configure Backend First"
-                      ) : (
-                        <>
-                          <Sparkles className="w-4 h-4" />
-                          Start Design Process
-                        </>
-                      )}
-                    </motion.span>
-                  </motion.button>
-                </motion.div>
-              </div>
-            ) : (
-              /* Workflow Active - Design Process */
+            {workflowActive ? (
+              // Show the analyze/feedback workflow
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -1518,17 +1584,17 @@ const Index = () => {
                       </div>
 
                       {/* Messages */}
-                     <div className="p-4 space-y-4 max-h-96 overflow-y-auto hide-scrollbar">
-  <AnimatePresence>
-    {workflowMessages.map((message) => (
-      <motion.div
-        key={message.id}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className={`flex ${
-          message.type === "user" ? "justify-end" : "justify-start"
-        }`}
-      >
+                      <div className="p-4 space-y-4 max-h-96 overflow-y-auto hide-scrollbar">
+                        <AnimatePresence>
+                          {workflowMessages.map((message) => (
+                            <motion.div
+                              key={message.id}
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className={`flex ${
+                                message.type === "user" ? "justify-end" : "justify-start"
+                              }`}
+                            >
                               <div
                                 className={`max-w-[80%] p-3 rounded-lg ${
                                   message.type === "user"
@@ -1650,6 +1716,199 @@ const Index = () => {
                   </div>
                 </div>
               </motion.div>
+            ) : (
+              // Show either project type selector OR normal prompt input
+              <>
+                {/* Configuration Required Message */}
+                {!isConfigValid && (
+                  <motion.div
+                    initial={{ y: 20, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    transition={{ duration: 0.8, delay: 1.1 }}
+                    className="mb-8 text-center"
+                  >
+                    <div className="inline-flex items-center gap-2 px-4 py-3 bg-orange-500/10 border border-orange-500/20 rounded-lg text-orange-400">
+                      <Database className="w-5 h-5" />
+                      <span className="text-sm font-medium">
+                        Backend configuration required to create projects
+                      </span>
+                      <button
+                        onClick={() => setShowSupabaseConfig(true)}
+                        className="ml-2 px-3 py-1 bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 text-xs rounded transition-colors"
+                      >
+                        Configure Now
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* Show Project Type Selector or Normal Prompt Input */}
+                <div className="flex flex-col items-center mb-12">
+                  <motion.div
+                    initial={{ y: 30, opacity: 0, scale: 0.9 }}
+                    animate={{ y: 0, opacity: 1, scale: 1 }}
+                    transition={{
+                      duration: 1,
+                      ease: "easeOut",
+                      delay: 1.2,
+                    }}
+                    className="w-full max-w-4xl"
+                  >
+                    {showProjectTypeSelector ? (
+                      // Show Project Type Selector in place of prompt input
+                      <ProjectTypeSelector
+                        onProjectTypeSelect={handleProjectTypeSelect}
+                        isLoading={isLoading}
+                      />
+                    ) : (
+                      // Show Normal Prompt Input
+                      <>
+                        {/* Image upload section */}
+                        <div className="mb-6">
+                          <label className="block text-sm font-medium text-neutral-300 mb-3">
+                            <ImageIcon className="w-4 h-4 inline mr-2" />
+                            Add reference images (optional)
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="file"
+                              multiple
+                              accept="image/*"
+                              onChange={handleImageSelect}
+                              className="hidden"
+                              id="image-upload"
+                              disabled={!isConfigValid}
+                            />
+                            <label
+                              htmlFor="image-upload"
+                              className={`flex items-center justify-center w-full p-6 border-2 border-dashed rounded-lg transition-all duration-300 cursor-pointer ${
+                                isConfigValid
+                                  ? "border-neutral-600 hover:border-neutral-500 bg-neutral-900/30 hover:bg-neutral-800/50"
+                                  : "border-neutral-700 bg-neutral-900/20 cursor-not-allowed"
+                              }`}
+                            >
+                              <div className="text-center">
+                                <Upload className="w-8 h-8 text-neutral-500 mx-auto mb-2" />
+                                <p className="text-sm text-neutral-400">
+                                  {selectedImages.length > 0
+                                    ? `${selectedImages.length} image${selectedImages.length > 1 ? 's' : ''} selected`
+                                    : "Click to upload reference images"}
+                                </p>
+                                <p className="text-xs text-neutral-600 mt-1">
+                                  PNG, JPG, GIF up to 3.75MB (max 5 images)
+                                </p>
+                              </div>
+                            </label>
+                          </div>
+
+                          {/* Selected images preview */}
+                          {selectedImages.length > 0 && (
+                            <div className="mt-4 flex flex-wrap gap-2">
+                              {selectedImages.map((image, index) => (
+                                <div
+                                  key={index}
+                                  className="relative w-16 h-16 bg-neutral-800 rounded-lg overflow-hidden"
+                                >
+                                  <img
+                                    src={URL.createObjectURL(image)}
+                                    alt={`Preview ${index + 1}`}
+                                    className="w-full h-full object-cover"
+                                  />
+                                  <button
+                                    onClick={() => setSelectedImages(prev => prev.filter((_, i) => i !== index))}
+                                    className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600 transition-colors"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <motion.textarea
+                          whileFocus={{
+                            scale: 1.02,
+                            boxShadow: "0 0 0 2px rgba(96, 165, 250, 0.3)",
+                          }}
+                          value={prompt}
+                          onChange={handlePromptChange}
+                          placeholder={
+                            !isConfigValid
+                              ? "Configure backend settings first to create projects..."
+                              : "Describe your app idea in detail... (Ctrl/Cmd + Enter to choose project type)"
+                          }
+                          className="mb-4 border-2 focus:outline-0 border-neutral-400 rounded-lg text-white p-4 w-full h-36 bg-black/50 backdrop-blur-sm transition-all duration-300 placeholder-neutral-500 resize-none"
+                          disabled={!isConfigValid}
+                        />
+
+                        <motion.button
+                          initial={{ y: 30, opacity: 0 }}
+                          animate={{ y: 0, opacity: 1 }}
+                          transition={{
+                            duration: 1,
+                            ease: "easeOut",
+                            delay: 1.5,
+                          }}
+                          whileHover={{
+                            scale: isConfigValid && prompt.trim() ? 1.05 : 1,
+                            boxShadow:
+                              isConfigValid && prompt.trim()
+                                ? "0 10px 25px rgba(96, 165, 250, 0.3)"
+                                : "none",
+                          }}
+                          whileTap={{ scale: isConfigValid && prompt.trim() ? 0.95 : 1 }}
+                          className="w-full px-7 rounded-lg py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium flex items-center justify-center gap-2"
+                          onClick={handleSubmit}
+                          disabled={isLoading || !prompt.trim() || !isConfigValid}
+                        >
+                          <motion.span
+                            animate={
+                              isLoading
+                                ? {
+                                    opacity: [1, 0.5, 1],
+                                  }
+                                : {}
+                            }
+                            transition={
+                              isLoading
+                                ? {
+                                    duration: 1,
+                                    repeat: Infinity,
+                                    ease: "easeInOut",
+                                  }
+                                : {}
+                            }
+                            className="flex items-center gap-2"
+                          >
+                            {isLoading ? (
+                              <>
+                                <motion.div
+                                  animate={{ rotate: 360 }}
+                                  transition={{
+                                    duration: 1,
+                                    repeat: Infinity,
+                                    ease: "linear",
+                                  }}
+                                  className="w-4 h-4 border-2 border-white border-t-transparent rounded-full"
+                                />
+                                Creating Project...
+                              </>
+                            ) : !isConfigValid ? (
+                              "Configure Backend First"
+                            ) : (
+                              <>
+                                <Sparkles className="w-4 h-4" />
+                                Choose Project Type
+                              </>
+                            )}
+                          </motion.span>
+                        </motion.button>
+                      </>
+                    )}
+                  </motion.div>
+                </div>
+              </>
             )}
 
             {/* Projects Section */}
@@ -1675,6 +1934,7 @@ const Index = () => {
                   {projectStats.totalMessages > 0 && (
                     <div className="text-neutral-500 text-xs">
                       {projectStats.totalMessages} total messages
+                      {!hasSessionSupport && " (legacy)"}
                     </div>
                   )}
                 </div>
@@ -1693,9 +1953,27 @@ const Index = () => {
                   />
                 </div>
               ) : projects.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                  {memoizedProjectCards}
-                </div>
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {memoizedProjectCards}
+                  </div>
+                  {hasSessionSupport && loadingSessions && (
+                    <div className="flex items-center justify-center mt-4">
+                      <motion.div
+                        animate={{ rotate: 360 }}
+                        transition={{
+                          duration: 1,
+                          repeat: Infinity,
+                          ease: "linear",
+                        }}
+                        className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full mr-2"
+                      />
+                      <span className="text-neutral-400 text-sm">
+                        Loading chat sessions...
+                      </span>
+                    </div>
+                  )}
+                </>
               ) : (
                 <motion.div
                   initial={{ opacity: 0 }}
@@ -1767,6 +2045,10 @@ const Index = () => {
         designChoices={selectedDesignForPreview || {}}
         isOpen={showDesignPreview}
         onClose={() => setShowDesignPreview(false)}
+        onGenerate={() => {
+          setShowDesignPreview(false);
+          generateApplication();
+        }}
         projectName={selectedDesignForPreview ? "Design Preview" : "Project Preview"}
       />
     </>

@@ -14,6 +14,7 @@ export interface LocationState {
   clerkId?: string;
   userId?: number;
   fromWorkflow?: boolean;
+  scope?: 'frontend' | 'fullstack';
 }
 
 export interface Project {

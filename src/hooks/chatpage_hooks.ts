@@ -15,6 +15,8 @@ import type {
   LocationState
 } from '../types/index';
 
+
+
 export const useChatPageState = () => {
   // Basic states
   const [messages, setMessages] = useState<Message[]>([]);
@@ -31,8 +33,12 @@ export const useChatPageState = () => {
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [isModifying,setIsModifying] = useState(false);
   const [modificationHistory,setModificationHistory] = useState<string[]>([]);
-   const [canModify, setCanModify] = useState(false);
-const [showModificationPanel, setShowModificationPanel] = useState(false);
+  const [canModify, setCanModify] = useState(false);
+  const [showModificationPanel, setShowModificationPanel] = useState(false);
+  
+  // NEW: Add project scope state
+  const [projectScope, setProjectScope] = useState<'frontend' | 'fullstack'>('frontend');
+  
   // Workflow states
   const [isWorkflowActive, setIsWorkflowActive] = useState(false);
   const [currentWorkflowStep, setCurrentWorkflowStep] = useState<string>("");
@@ -41,6 +47,8 @@ const [showModificationPanel, setShowModificationPanel] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
 
   // Streaming states
+  const [streamingData, setStreamingData] = useState<any>(null);
+  const [isStreamingModification, setIsStreamingModification] = useState(false);
   const [isStreamingGeneration, setIsStreamingGeneration] = useState(false);
   const [streamingProgress, setStreamingProgress] = useState(0);
   const [streamingPhase, setStreamingPhase] = useState<string>("");
@@ -80,6 +88,9 @@ const [showModificationPanel, setShowModificationPanel] = useState(false);
     isRetrying, setIsRetrying,
     currentProject, setCurrentProject,
 
+    // NEW: Add project scope to return
+    projectScope, setProjectScope,
+
     // Workflow states
     isWorkflowActive, setIsWorkflowActive,
     currentWorkflowStep, setCurrentWorkflowStep,
@@ -104,12 +115,16 @@ const [showModificationPanel, setShowModificationPanel] = useState(false);
 
     // Project states
     currentProjectInfo, setCurrentProjectInfo,
-      isModifying, setIsModifying,
+    isModifying, setIsModifying,
     canModify, setCanModify,
     modificationHistory, setModificationHistory,
     showModificationPanel, setShowModificationPanel,
+    streamingData, setStreamingData,
+    isStreamingModification, setIsStreamingModification,
   };
 };
+
+// REPLACE the beginning of useChatPageLogic function (up to baseUrl) with this:
 
 export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => {
   const {
@@ -124,7 +139,6 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     setCurrentGeneratingFile,
     setStreamingCodeContent,
     setShowCodeStream,
-  
     setStreamingStats,
     setPreviewUrl,
     setProjectStatus,
@@ -139,6 +153,7 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     setPrompt,
     setIsRetrying,
     setIsNavigating,
+    streamingStats,
     workflowSteps,
     currentWorkflowStep,
     prompt,
@@ -150,9 +165,13 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     showCodeStream,
     previewUrl,
     streamingProgress,
-      isModifying, setIsModifying,
-  canModify, setCanModify,
-   
+    isModifying, setIsModifying,
+    canModify, setCanModify,
+    modificationHistory, setModificationHistory,
+    showModificationPanel, setShowModificationPanel,
+    streamingData, setStreamingData,
+    isStreamingModification, setIsStreamingModification,
+    projectScope, setProjectScope, // ADD this line
   } = state;
 
   // Refs
@@ -177,14 +196,61 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     clerkId,
     userId: passedUserId,
     fromWorkflow,
+    scope = 'frontend', 
   } = (location.state as LocationState) || {};
 
   const baseUrl = import.meta.env.VITE_BASE_URL;
-
-  // Auto-scroll to bottom
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, []);
+  // ADD this new function to get workflow steps based on scope
+  const getWorkflowSteps = useCallback((scope: 'frontend' | 'fullstack') => {
+    if (scope === 'frontend') {
+      return [
+        { 
+          name: "Design Generation", 
+          icon: "🎨", 
+          description: "Creating design system"
+        },
+        { 
+          name: "Frontend Generation", 
+          icon: "⚛️", 
+          description: "Creating user interface"
+        }
+      ];
+    } else {
+      return [
+        { 
+          name: "Design Generation", 
+          icon: "🎨", 
+          description: "Creating design system"
+        },
+        { 
+          name: "Structure Planning", 
+          icon: "📋", 
+          description: "Planning file structure"
+        },
+        { 
+          name: "Backend Generation", 
+          icon: "🔧", 
+          description: "Building server & database"
+        },
+        { 
+          name: "Frontend Generation", 
+          icon: "⚛️", 
+          description: "Creating user interface"
+        }
+      ];
+    }
+  }, []);
+
+  // ADD this useEffect to set scope on initialization
+  useEffect(() => {
+    if (scope && scope !== projectScope) {
+      console.log(`🎯 Setting project scope to: ${scope}`);
+      setProjectScope(scope);
+    }
+  }, [scope, projectScope, setProjectScope]);
 
   // Get current user ID
   const getCurrentUserId = useCallback((): number => {
@@ -216,13 +282,13 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
   if (!projectId || !modificationPrompt.trim()) return;
   
   setIsModifying(true);
-  (true);  // NEW
-  (null);            // NEW
+  setIsStreamingModification(true);  // NEW
+  setStreamingData(null);            // NEW
   setError("");
   
   try {
     console.log("🚀 Starting streaming modification request");
-    
+    console.log(getCurrentUserId())
     const response = await fetch(`${baseUrl}/api/modify/stream`, {
       method: "POST",
       headers: {
@@ -267,7 +333,7 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
             console.log(`📡 Streaming Event [${eventType}]:`, eventData);
             
             // Update streaming data for display
-            ({
+            setStreamingData({
               type: eventType,
               ...eventData,
               timestamp: new Date().toISOString()
@@ -275,7 +341,7 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
             
             // Handle different events
             if (eventType === 'complete') {
-              (false);
+              setIsStreamingModification(false);
               setIsModifying(false);
               
               // Update preview URL if new one is provided - THIS IS KEY FOR NEW DEPLOYMENT URL
@@ -295,7 +361,7 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
               setMessages(prev => [...prev, successMessage]);
               
             } else if (eventType === 'error') {
-              (false);
+              setIsStreamingModification(false);
               setIsModifying(false);
               setError(eventData.error || "Modification failed");
             }
@@ -310,7 +376,7 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
   } catch (error) {
     console.error("❌ Streaming modification failed:", error);
     setError("Failed to apply modification");
-    (false);
+    setIsStreamingModification(false);
     setIsModifying(false);
   }
 }, [
@@ -320,8 +386,8 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
   previewUrl,
   clerkId,
   setIsModifying,
-  ,   // NEW DEPENDENCY
-  ,             // NEW DEPENDENCY
+  setIsStreamingModification,   // NEW DEPENDENCY
+  setStreamingData,             // NEW DEPENDENCY
   setError,
   setPreviewUrl,
   setMessages
@@ -450,7 +516,7 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
 
   // ENHANCED: Streaming data handler with prominent code display
   const handleStreamingData = useCallback(
-    (data: StreamingProgressData) => {
+    (data: StreamingProgressData, projId: number) => {
       console.log("📡 Streaming data received:", data.type, data.message);
 
       switch (data.type) {
@@ -664,7 +730,7 @@ Your application is now live and ready to use!`,
     }
 
     try {
-      await axios.get(`${baseUrl}/health`, {
+      const healthResponse = await axios.get(`${baseUrl}/health`, {
         timeout: 10000,
       });
       setIsServerHealthy(true);
@@ -772,147 +838,205 @@ const loadProject = useCallback(
     [baseUrl, setMessages]
   );
 
-  // ENHANCED: Optimized streaming frontend generation
-  const startStreamingFrontendGeneration = useCallback(
-    async (projId: number) => {
-      console.log("🎨 Starting streaming frontend generation...");
-      
-      setIsStreamingGeneration(true);
-      setStreamingProgress(0);
-      setStreamingPhase("initializing");
-      setStreamingMessage("Starting application generation...");
-      
-      // Clear previous state and show code stream immediately
-      setStreamingCodeContent("");
-      setAccumulatedCodeContent("");
-      setGeneratedFiles([]);
-      setCurrentGeneratingFile(undefined);
-      setShowCodeStream(true); // Show immediately
-      
-      setStreamingStats({
-        totalCharacters: 0,
-        chunksReceived: 0,
-        estimatedTotalChunks: 0,
-        startTime: Date.now(),
+ const startStreamingFrontendGeneration = useCallback(
+  async (projId: number) => {
+    console.log(`🎨 Starting streaming ${projectScope} generation...`);
+    
+    setIsStreamingGeneration(true);
+    setStreamingProgress(0);
+    setStreamingPhase("initializing");
+    setStreamingMessage("Starting application generation...");
+    
+    // Clear previous state and show code stream immediately
+    setStreamingCodeContent("");
+    setAccumulatedCodeContent("");
+    setGeneratedFiles([]);
+    setCurrentGeneratingFile(undefined);
+    setShowCodeStream(true); // Show immediately
+    
+    setStreamingStats({
+      totalCharacters: 0,
+      chunksReceived: 0,
+      estimatedTotalChunks: 0,
+      startTime: Date.now(),
+    });
+
+    try {
+      console.log(`🎨 Starting streaming generation for project ${projId} with scope: ${projectScope}`);
+
+      if (!supabaseConfig) {
+        throw new Error("Supabase configuration is missing");
+      }
+
+      // 🔥 CHOOSE ROUTE BASED ON SCOPE
+      const apiRoute = projectScope === 'frontend' 
+        ? '/api/design/generateFrontendOnly'  // Frontend-only route
+        : '/api/design/generate-frontend';    // Fullstack route (main + admin)
+
+      console.log(`🎯 Using API route: ${apiRoute} for scope: ${projectScope}`);
+
+      const response = await fetch(`${baseUrl}${apiRoute}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          projectId: projId,
+          supabaseUrl: supabaseConfig.supabaseUrl,
+          supabaseAnonKey: supabaseConfig.supabaseAnonKey,
+          supabaseToken: supabaseConfig.supabaseToken,
+          databaseUrl: supabaseConfig.databaseUrl,
+          userId: getCurrentUserId(),
+          clerkId: clerkId,
+        }),
       });
 
-      try {
-        console.log(`🎨 Starting streaming generation for project ${projId}`);
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`);
+      }
 
-        if (!supabaseConfig) {
-          throw new Error("Supabase configuration is missing");
-        }
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error("No response body");
+      }
 
-        const response = await fetch(`${baseUrl}/api/design/generate-frontend`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            projectId: projId,
-            supabaseUrl: supabaseConfig.supabaseUrl,
-            supabaseAnonKey: supabaseConfig.supabaseAnonKey,
-            supabaseToken: supabaseConfig.supabaseToken,
-            databaseUrl: supabaseConfig.databaseUrl,
-            userId: getCurrentUserId(),
-            clerkId: clerkId,
-          }),
-        });
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let chunkCount = 0;
 
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`);
-        }
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
 
-        const reader = response.body?.getReader();
-        if (!reader) {
-          throw new Error("No response body");
-        }
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
 
-        const decoder = new TextDecoder();
-        let buffer = "";
-        let chunkCount = 0;
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() || "";
-
-          for (const line of lines) {
-            if (line.startsWith("data: ")) {
-              try {
-                const data: StreamingProgressData = JSON.parse(line.slice(6));
-                
-                // Process streaming data with proper throttling
-                chunkCount++;
-                if (chunkCount % 2 === 0 || data.type === "chunk" || data.type === "result") {
-                  handleStreamingData(data);
-                }
-              } catch (e) {
-                console.warn("Error parsing streaming data:", e);
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            try {
+              const data: StreamingProgressData = JSON.parse(line.slice(6));
+              
+              // Process streaming data with proper throttling
+              chunkCount++;
+              if (chunkCount % 2 === 0 || data.type === "chunk" || data.type === "result") {
+                handleStreamingData(data, projId);
               }
+            } catch (e) {
+              console.warn("Error parsing streaming data:", e);
             }
           }
-          
-          // Performance throttling
-          if (chunkCount % 10 === 0) {
-            await new Promise(resolve => setTimeout(resolve, 10));
-          }
+        }
+        
+        // Performance throttling
+        if (chunkCount % 10 === 0) {
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+      }
+
+      console.log(`✅ Streaming ${projectScope} generation completed`);
+    } catch (error) {
+      console.error(`❌ Streaming ${projectScope} generation failed:`, error);
+      const errorMessage = error instanceof Error ? error.message : "Application generation failed";
+      setError(errorMessage);
+      setIsStreamingGeneration(false);
+      setIsWorkflowActive(false);
+      setProjectStatus("error");
+      setShowCodeStream(false);
+
+      updateWorkflowStep("Frontend Generation", {
+        message: `❌ Failed: ${errorMessage}`,
+        isComplete: true,
+        error: errorMessage,
+      });
+    }
+  },
+  [baseUrl, supabaseConfig, getCurrentUserId, clerkId, updateWorkflowStep, handleStreamingData,
+   setIsStreamingGeneration, setStreamingProgress, setStreamingPhase, setStreamingMessage,
+   setStreamingStats, setError, setIsWorkflowActive, setProjectStatus, setStreamingCodeContent,
+   setAccumulatedCodeContent, setGeneratedFiles, setCurrentGeneratingFile, setShowCodeStream,
+   projectScope] // 🔥 ADD projectScope to dependencies
+);
+
+// REPLACE the entire startCompleteWorkflow function with this:
+
+const startCompleteWorkflow = useCallback(
+  async (userPrompt: string, projId: number) => {
+    console.log(`🚀 Starting ${projectScope} workflow for project ${projId} with prompt: "${userPrompt}"`);
+
+    if (isWorkflowActive || isGenerating.current) {
+      console.log("🔄 Workflow already in progress, skipping...");
+      return;
+    }
+
+    if (!supabaseConfig || !supabaseConfig.supabaseUrl || !supabaseConfig.supabaseAnonKey) {
+      setError("Supabase configuration is missing. Please ensure backend is properly configured.");
+      return;
+    }
+
+    resetStreamingState();
+
+    setIsWorkflowActive(true);
+    setIsLoading(true);
+    setError("");
+    setProjectStatus("loading");
+    setWorkflowProgress(0);
+    setWorkflowSteps([]);
+    isGenerating.current = true;
+
+    try {
+      // Get workflow steps based on scope
+      const workflowStepsForScope = getWorkflowSteps(projectScope);
+      const totalSteps = workflowStepsForScope.length;
+      
+      console.log(`📋 ${projectScope} workflow has ${totalSteps} steps:`, workflowStepsForScope.map(s => s.name));
+
+      if (projectScope === 'frontend') {
+        // FRONTEND ONLY WORKFLOW - 2 steps
+        
+        // Step 1: Design Generation (50% progress)
+        addWorkflowStep({
+          step: "Design Generation",
+          message: "Creating design files and structure...",
+          isComplete: false,
+        });
+        setWorkflowProgress(25);
+
+        const generateResponse = await axios.post(`${baseUrl}/api/design/generate`, {
+          projectId: projId,
+          prompt: userPrompt,
+          scope: projectScope, // Send scope to backend
+        });
+
+        if (!generateResponse.data.success) {
+          throw new Error(generateResponse.data.error || "Failed to generate design files");
         }
 
-        console.log("✅ Streaming frontend generation completed");
-      } catch (error) {
-        console.error("❌ Streaming frontend generation failed:", error);
-        const errorMessage = error instanceof Error ? error.message : "Application generation failed";
-        setError(errorMessage);
-        setIsStreamingGeneration(false);
-        setIsWorkflowActive(false);
-        setProjectStatus("error");
-        setShowCodeStream(false);
-
-        updateWorkflowStep("Frontend Generation", {
-          message: `❌ Failed: ${errorMessage}`,
+        updateWorkflowStep("Design Generation", {
+          message: `✅ Generated ${
+            generateResponse.data.files ? Object.keys(generateResponse.data.files).length : 0
+          } design files successfully!`,
           isComplete: true,
-          error: errorMessage,
+          data: generateResponse.data,
         });
-      }
-    },
-    [baseUrl, supabaseConfig, getCurrentUserId, clerkId, updateWorkflowStep, handleStreamingData,
-     setIsStreamingGeneration, setStreamingProgress, setStreamingPhase, setStreamingMessage,
-     setStreamingStats, setError, setIsWorkflowActive, setProjectStatus, setStreamingCodeContent,
-     setAccumulatedCodeContent, setGeneratedFiles, setCurrentGeneratingFile, setShowCodeStream]
-  );
+        setWorkflowProgress(50);
 
-  // Continue with other functions...
-  const startCompleteWorkflow = useCallback(
-    async (userPrompt: string, projId: number) => {
-      console.log(`🚀 Starting complete workflow for project ${projId} with prompt: "${userPrompt}"`);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
 
-      if (isWorkflowActive || isGenerating.current) {
-        console.log("🔄 Workflow already in progress, skipping...");
-        return;
-      }
+        // Step 2: Frontend Generation (streaming) - 100% progress
+        addWorkflowStep({
+          step: "Frontend Generation",
+          message: "Starting frontend generation with live deployment...",
+          isComplete: false,
+        });
 
-      if (!supabaseConfig || !supabaseConfig.supabaseUrl || !supabaseConfig.supabaseAnonKey) {
-        setError("Supabase configuration is missing. Please ensure backend is properly configured.");
-        return;
-      }
+        await startStreamingFrontendGeneration(projId);
 
-      resetStreamingState();
-
-      setIsWorkflowActive(true);
-      setIsLoading(true);
-      setError("");
-      setProjectStatus("loading");
-      setWorkflowProgress(0);
-      setWorkflowSteps([]);
-      isGenerating.current = true;
-
-      try {
-        // Step 1: Generate design files
+      } else {
+        // FULLSTACK WORKFLOW - 4 steps
+        
+        // Step 1: Design Generation (25% progress)
         addWorkflowStep({
           step: "Design Generation",
           message: "Creating design files and structure...",
@@ -923,6 +1047,7 @@ const loadProject = useCallback(
         const generateResponse = await axios.post(`${baseUrl}/api/design/generate`, {
           projectId: projId,
           prompt: userPrompt,
+          scope: projectScope, // Send scope to backend
         });
 
         if (!generateResponse.data.success) {
@@ -940,7 +1065,7 @@ const loadProject = useCallback(
 
         await new Promise((resolve) => setTimeout(resolve, 1000));
 
-        // Step 2: Plan structure
+        // Step 2: Plan structure (50% progress)
         addWorkflowStep({
           step: "Structure Planning",
           message: "Planning file structure and documentation...",
@@ -949,6 +1074,7 @@ const loadProject = useCallback(
 
         const planResponse = await axios.post(`${baseUrl}/api/design/plan-structure`, {
           projectId: projId,
+          scope: projectScope, // Send scope to backend
         });
 
         if (!planResponse.data.success) {
@@ -964,7 +1090,7 @@ const loadProject = useCallback(
 
         await new Promise((resolve) => setTimeout(resolve, 1000));
 
-        // Step 3: Generate backend
+        // Step 3: Generate backend (75% progress)
         addWorkflowStep({
           step: "Backend Generation",
           message: "Generating backend files, database schema, and API endpoints...",
@@ -973,6 +1099,7 @@ const loadProject = useCallback(
 
         const backendResponse = await axios.post(`${baseUrl}/api/design/generate-backend`, {
           projectId: projId,
+          scope: projectScope, // Send scope to backend
         });
 
         if (!backendResponse.data.success) {
@@ -990,7 +1117,7 @@ const loadProject = useCallback(
 
         await new Promise((resolve) => setTimeout(resolve, 1000));
 
-        // Step 4: Generate frontend (streaming)
+        // Step 4: Generate frontend (streaming) - 100% progress
         addWorkflowStep({
           step: "Frontend Generation",
           message: "Starting frontend generation with live deployment...",
@@ -998,29 +1125,31 @@ const loadProject = useCallback(
         });
 
         await startStreamingFrontendGeneration(projId);
-      } catch (error) {
-        console.error("❌ Workflow failed:", error);
-        const errorMessage = error instanceof Error ? error.message : "Workflow failed";
-        setError(errorMessage);
-        setIsWorkflowActive(false);
-        setProjectStatus("error");
-
-        if (currentWorkflowStep) {
-          updateWorkflowStep(currentWorkflowStep, {
-            message: `❌ Failed: ${errorMessage}`,
-            isComplete: true,
-            error: errorMessage,
-          });
-        }
-      } finally {
-        isGenerating.current = false;
-        setIsLoading(false);
       }
-    },
-    [isWorkflowActive, addWorkflowStep, updateWorkflowStep, currentWorkflowStep, baseUrl,
-     supabaseConfig, resetStreamingState, setIsWorkflowActive, setIsLoading, setError,
-     setProjectStatus, setWorkflowProgress, setWorkflowSteps, startStreamingFrontendGeneration]
-  );
+      
+    } catch (error) {
+      console.error("❌ Workflow failed:", error);
+      const errorMessage = error instanceof Error ? error.message : "Workflow failed";
+      setError(errorMessage);
+      setIsWorkflowActive(false);
+      setProjectStatus("error");
+
+      if (currentWorkflowStep) {
+        updateWorkflowStep(currentWorkflowStep, {
+          message: `❌ Failed: ${errorMessage}`,
+          isComplete: true,
+          error: errorMessage,
+        });
+      }
+    } finally {
+      isGenerating.current = false;
+      setIsLoading(false);
+    }
+  },
+  [projectScope, isWorkflowActive, addWorkflowStep, updateWorkflowStep, currentWorkflowStep, baseUrl,
+   supabaseConfig, resetStreamingState, setIsWorkflowActive, setIsLoading, setError,
+   setProjectStatus, setWorkflowProgress, setWorkflowSteps, startStreamingFrontendGeneration, getWorkflowSteps]
+);
 
   // Utility functions
   const clearConversation = useCallback(async () => {
@@ -1091,15 +1220,15 @@ useEffect(() => {
   };
 
   // More precise detection for actual refresh vs tab switch
-  const handleBeforeUnload = () => {
+  const handleBeforeUnload = (event: BeforeUnloadEvent) => {
     // This only triggers on actual page navigation/refresh/close
     handlePageUnload();
   };
 
-  const handlePageHide = () => {
+  const handlePageHide = (event: PageTransitionEvent) => {
     // Only stop if the page is NOT being persisted in cache
     // This means it's actually being closed/navigated away from
-    if ((isWorkflowActive || isStreamingGeneration) && projectId) {
+    if (!event.persisted && (isWorkflowActive || isStreamingGeneration) && projectId) {
       handlePageUnload();
     }
   };
@@ -1471,44 +1600,49 @@ useEffect(() => {
     };
   }, []);
 
-  return {
-    // Refs
-    messagesEndRef,
-    
-    // Location data
-    projectId,
-    existingProject,
-    supabaseConfig,
-    clerkId,
-    passedUserId,
-    fromWorkflow,
-    navPrompt,
-    baseUrl,
-    
-    // Enhanced functions
-    scrollToBottom,
-    getCurrentUserId,
-    addWorkflowStep,
-    updateWorkflowStep,
-    resetStreamingState,
-    handleStreamingData,
-    checkServerHealth,
-    loadProject,
-    loadProjectMessages,
-    startStreamingFrontendGeneration,
-    startCompleteWorkflow,
-    clearConversation,
-    stopWorkflow,
-    handlePromptChange,
-    handleSubmit,
-    handleKeyPress,
-    retryConnection,
-    formatDuration,
-    formatSpeed,
-    
-    // New enhanced functions
-    toggleCodeStreamVisibility,
-    shouldShowCodeStreamAsMain,
-     sendModificationRequest,
-  };
+ return {
+  // Refs
+  messagesEndRef,
+  
+  // Location data
+  projectId,
+  existingProject,
+  supabaseConfig,
+  clerkId,
+  passedUserId,
+  fromWorkflow,
+  navPrompt,
+  baseUrl,
+  
+  // NEW: Add scope data
+  scope,
+  projectScope,
+  getWorkflowSteps,
+  
+  // Enhanced functions
+  scrollToBottom,
+  getCurrentUserId,
+  addWorkflowStep,
+  updateWorkflowStep,
+  resetStreamingState,
+  handleStreamingData,
+  checkServerHealth,
+  loadProject,
+  loadProjectMessages,
+  startStreamingFrontendGeneration,
+  startCompleteWorkflow,
+  clearConversation,
+  stopWorkflow,
+  handlePromptChange,
+  handleSubmit,
+  handleKeyPress,
+  retryConnection,
+  formatDuration,
+  formatSpeed,
+  
+  // New enhanced functions
+  toggleCodeStreamVisibility,
+  shouldShowCodeStreamAsMain,
+  sendModificationRequest,
+};
 };
