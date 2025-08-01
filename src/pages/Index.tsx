@@ -21,7 +21,6 @@ import {
   Activity,
   AlertCircle,
   Database,
-  ArrowLeft,
   Send,
   CheckCircle,
   ArrowRight,
@@ -99,15 +98,6 @@ interface DesignChoices {
   components?: string[];
 }
 
-interface WorkflowStep {
-  step: string;
-  designChoices?: DesignChoices;
-  message: string;
-  readyToGenerate?: boolean;
-  needsMoreInfo?: boolean;
-  question?: string;
-  explanation?: string;
-}
 
 interface WorkflowMessage {
   id: string;
@@ -701,7 +691,6 @@ const Index = () => {
     null
   );
   const [showProjectTypeSelector, setShowProjectTypeSelector] = useState(false);
-  const [selectedProjectType, setSelectedProjectType] = useState<'frontend' | 'fullstack' | null>(null);
   const [isConfigValid, setIsConfigValid] = useState(false);
 
   // Workflow states
@@ -721,10 +710,6 @@ const Index = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom when messages change
-  const scrollToBottom = useCallback(() => {
-    // Commenting out auto-scroll behavior
-    // messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, []);
 
   // Load Supabase config from localStorage on mount
   useEffect(() => {
@@ -817,7 +802,7 @@ const Index = () => {
       formData.append('userId', dbUser!.id.toString());
       formData.append('projectId', projectId.toString());
       
-      selectedImages.forEach((image, index) => {
+      selectedImages.forEach((image) => {
         formData.append('images', image);
       });
 
