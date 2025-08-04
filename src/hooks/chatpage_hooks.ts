@@ -846,31 +846,43 @@ const loadProject = useCallback(
     try {
       console.log(`🎨 Starting streaming generation for project ${projId} with scope: ${projectScope}`);
 
-      if (!supabaseConfig) {
-        throw new Error("Supabase configuration is missing");
-      }
-
       // 🔥 CHOOSE ROUTE BASED ON SCOPE
       const apiRoute = projectScope === 'frontend' 
         ? '/api/design/generateFrontendOnly'  // Frontend-only route
         : '/api/design/generate-frontend';    // Fullstack route (main + admin)
 
       console.log(`🎯 Using API route: ${apiRoute} for scope: ${projectScope}`);
+      
+      // Only require supabaseConfig for fullstack projects
+      if (projectScope === 'fullstack' && !supabaseConfig) {
+        throw new Error("Supabase configuration is missing for fullstack project");
+      }
+      
+      // Prepare request body based on project scope
+      const requestBody = {
+        projectId: projId,
+        userId: getCurrentUserId(),
+        clerkId: clerkId,
+      };
+      
+      // Only include supabaseConfig for fullstack projects
+      if (projectScope === 'fullstack' && supabaseConfig) {
+        Object.assign(requestBody, {
+          supabaseUrl: supabaseConfig.supabaseUrl,
+          supabaseAnonKey: supabaseConfig.supabaseAnonKey,
+          supabaseToken: supabaseConfig.supabaseToken,
+          databaseUrl: supabaseConfig.databaseUrl,
+        });
+      }
+      
+      console.log("Request body prepared:", Object.keys(requestBody));
 
       const response = await fetch(`${baseUrl}${apiRoute}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          projectId: projId,
-          supabaseUrl: supabaseConfig.supabaseUrl,
-          supabaseAnonKey: supabaseConfig.supabaseAnonKey,
-          supabaseToken: supabaseConfig.supabaseToken,
-          databaseUrl: supabaseConfig.databaseUrl,
-          userId: getCurrentUserId(),
-          clerkId: clerkId,
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       if (!response.ok) {
@@ -952,10 +964,14 @@ const startCompleteWorkflow = useCallback(
       return;
     }
 
-    if (!supabaseConfig || !supabaseConfig.supabaseUrl || !supabaseConfig.supabaseAnonKey) {
-      setError("Supabase configuration is missing. Please ensure backend is properly configured.");
+    // Only require supabaseConfig for fullstack projects
+    if (projectScope === 'fullstack' && (!supabaseConfig || !supabaseConfig.supabaseUrl || !supabaseConfig.supabaseAnonKey)) {
+      setError("Supabase configuration is missing. Please ensure backend is properly configured for fullstack projects.");
       return;
     }
+    
+    // Log the project scope to help with debugging
+    console.log(`Project scope for workflow: ${projectScope}`);
 
     resetStreamingState();
 
@@ -1452,7 +1468,14 @@ useEffect(() => {
 
   const initialize = async () => {
     console.log("🚀 ChatPage initialization started");
-    console.log("🔍 Navigation state:", { fromWorkflow, navPrompt, projectId, existingProject });
+    console.log("🔍 Navigation state:", { 
+      fromWorkflow, 
+      navPrompt, 
+      projectId, 
+      existingProject,
+      scope,
+      supabaseConfig: supabaseConfig ? "exists" : "missing"
+    });
     
     if (fromWorkflow || navPrompt) {
       setIsNavigating(true);
@@ -1468,6 +1491,7 @@ useEffect(() => {
     try {
       if (fromWorkflow && projectId) {
         console.log("🎨 AUTO-STARTING WORKFLOW FROM INDEX PAGE");
+        console.log("Project scope for initialization:", scope);
         
         // Load the project first
         await loadProject(projectId);

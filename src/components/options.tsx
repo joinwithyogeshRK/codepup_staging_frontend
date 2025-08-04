@@ -4,17 +4,28 @@ import {
   Palette,
   Layers,
   Loader2,
-  ArrowRight
+  ArrowRight,
+  Database
 } from 'lucide-react';
+
+// Add CSS for shimmer animation
+const shimmerStyle = `
+  @keyframes shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+  }
+`;
 
 interface ProjectTypeSelectorProps {
   onProjectTypeSelect: (projectType: 'frontend' | 'fullstack') => Promise<void>;
   isLoading: boolean;
+  hasPrompt?: boolean;
 }
 
 const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
   onProjectTypeSelect,
   isLoading,
+  hasPrompt = false,
 }) => {
   const [selectedType, setSelectedType] = useState<'frontend' | 'fullstack' | null>(null);
 
@@ -26,15 +37,15 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
   const projectTypes = [
     {
       id: 'frontend' as const,
-      title: 'Frontend Only',
-      description: 'Create a beautiful frontend application with modern UI components',
+      title: 'Simple Website',
+      description: 'Perfect for portfolios, landing pages, blogs, and informational websites',
       icon: Palette,
       features: [
-        'React + TypeScript',
-        'Tailwind CSS Styling',
-        'Responsive Design',
-        'Component Library',
-        'Modern UI/UX'
+        'Personal portfolio sites',
+        'Company landing pages',
+        'Blogs and content sites',
+        'Brochure websites',
+        'Photo galleries'
       ],
       // Classy neutral colors matching your theme
       borderColor: 'border-neutral-700/50',
@@ -46,15 +57,15 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
     },
     {
       id: 'fullstack' as const,
-      title: 'Full-Stack App',
-      description: 'Complete application with frontend, backend, and database',
+      title: 'Interactive Website with Database',
+      description: 'Complete solution for websites that need user accounts and data storage',
       icon: Layers,
       features: [
-        'React Frontend',
-        'Supabase Backend',
-        'Database Schema',
-        'Authentication',
-        'Full CRUD Operations'
+        'Online stores and e-commerce',
+        'Booking and reservation systems',
+        'Customer accounts and profiles',
+        'Online learning platforms',
+        'Content management systems'
       ],
       // Classy neutral colors matching your theme
       borderColor: 'border-neutral-700/50',
@@ -68,6 +79,7 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
 
   return (
     <div className="w-full max-w-4xl mx-auto px-6">
+      <style>{shimmerStyle}</style>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -78,7 +90,9 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
           Choose Your Project Type
         </h2>
         <p className="text-neutral-400 text-lg max-w-2xl mx-auto">
-          Select the type of project you'd like to create based on your requirements
+          {hasPrompt 
+            ? "Select the type of project you'd like to create based on your requirements"
+            : "First, select the type of project you'd like to create. You'll enter details later."}
         </p>
       </motion.div>
 
@@ -94,23 +108,38 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: index * 0.1 }}
-              className={`relative overflow-hidden transition-all duration-300 ${
+              className={`relative overflow-hidden transition-all duration-300 h-[420px] w-full ${
                 isOtherSelected ? 'opacity-50 scale-95' : 'opacity-100 scale-100'
               }`}
             >
               <motion.button
                 onClick={() => handleTypeSelect(type.id)}
                 disabled={isLoading}
-                className={`w-full p-6 border ${type.borderColor} ${type.bgColor} ${type.hoverColor} 
-                  backdrop-blur-sm transition-all duration-300 text-left group relative rounded-xl
-                  ${isSelected ? 'ring-1 ring-neutral-600' : ''}
-                  ${isLoading ? 'cursor-not-allowed' : 'cursor-pointer hover:scale-[1.02] hover:shadow-xl hover:shadow-black/20'}
+                className={`w-full h-full p-6 border ${type.borderColor} bg-gradient-to-br ${
+                  type.id === 'frontend' 
+                    ? 'from-amber-900/40 via-orange-800/20 to-neutral-900/60' 
+                    : 'from-amber-900/40 via-purple-900/20 to-neutral-900/60'
+                } ${type.hoverColor} backdrop-blur-sm transition-all duration-300 text-left group relative rounded-xl
+                  ${isSelected ? 'ring-2 ring-amber-500 shadow-lg shadow-amber-500/20' : ''}
+                  ${isLoading ? 'cursor-not-allowed' : `cursor-pointer hover:scale-[1.03] hover:shadow-xl hover:border-opacity-70 ${
+                    type.id === 'frontend' 
+                      ? 'hover:border-amber-500/60 hover:shadow-amber-900/30' 
+                      : 'hover:border-amber-500/60 hover:shadow-purple-900/30'
+                  } hover:shadow-lg`}
                 `}
                 whileHover={!isLoading ? { y: -2 } : {}}
                 whileTap={!isLoading ? { scale: 0.98 } : {}}
               >
                 {/* Subtle hover gradient */}
-                <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                <div className="absolute inset-0 bg-gradient-to-br from-yellow-500/10 via-orange-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300" />
+                
+                {/* Subtle shimmer effect */}
+                <div className="absolute inset-0 overflow-hidden">
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-amber-500/5 to-transparent" style={{
+                    backgroundSize: "200% 100%",
+                    animation: "shimmer 3s infinite"
+                  }} />
+                </div>
                 
                 {/* Loading Overlay */}
                 {isLoading && isSelected && (
@@ -122,16 +151,29 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
                   </div>
                 )}
 
+
                 {/* Content */}
-                <div className="relative z-10">
+                <div className="relative z-10 flex flex-col h-full justify-between">
                   <div className="flex items-start justify-between mb-4">
-                    <div className="p-3 rounded-lg bg-neutral-800/50 border border-neutral-700/30">
-                      <Icon className={`w-8 h-8 ${type.accentColor}`} />
+                    <div className={`p-4 rounded-xl bg-gradient-to-br ${
+                      type.id === 'frontend' 
+                        ? 'from-amber-700/30 via-orange-800/20 to-amber-900/30' 
+                        : 'from-amber-700/30 via-purple-800/20 to-amber-900/30'
+                    } border border-amber-700/30`}>
+                      <Icon className="w-10 h-10 text-amber-400" />
                     </div>
                     {!isLoading && (
                       <ArrowRight className={`w-5 h-5 ${type.textColor} opacity-0 group-hover:opacity-100 transition-all duration-300 transform group-hover:translate-x-1`} />
                     )}
                   </div>
+                  
+                  {/* Supabase Account Requirement Tag - Moved to top */}
+                  {type.id === 'fullstack' && (
+                    <div className="mb-3 py-1 px-2 bg-red-900/30 border border-red-800/30 rounded text-xs text-red-400 inline-flex items-center">
+                      <Database className="w-3 h-3 mr-1" />
+                      Requires Supabase Account
+                    </div>
+                  )}
 
                   <h3 className={`text-xl font-semibold ${type.accentColor} mb-2`}>
                     {type.title}
@@ -143,7 +185,7 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
 
                   <div className="space-y-2">
                     <h4 className={`text-sm font-medium ${type.textColor} mb-2`}>
-                      Includes:
+                      Examples:
                     </h4>
                     <ul className="space-y-1">
                       {type.features.map((feature, featureIndex) => (
@@ -154,6 +196,7 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
                       ))}
                     </ul>
                   </div>
+
 
                   {/* Selection Indicator */}
                   {isSelected && !isLoading && (

@@ -690,7 +690,8 @@ const Index = () => {
   const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig | null>(
     null
   );
-  const [showProjectTypeSelector, setShowProjectTypeSelector] = useState(false);
+  const [showProjectTypeSelector, setShowProjectTypeSelector] = useState(true); // Show by default
+  const [selectedProjectType, setSelectedProjectType] = useState<'frontend' | 'fullstack' | null>(null);
   const [isConfigValid, setIsConfigValid] = useState(false);
 
   // Workflow states
@@ -710,6 +711,19 @@ const Index = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom when messages change
+
+  // Global error handler
+  useEffect(() => {
+    const handleErrors = (event: ErrorEvent) => {
+      console.log("Global error caught:", event.error);
+    };
+    
+    window.addEventListener('error', handleErrors);
+    
+    return () => {
+      window.removeEventListener('error', handleErrors);
+    };
+  }, []);
 
   // Load Supabase config from localStorage on mount
   useEffect(() => {
@@ -929,22 +943,65 @@ const Index = () => {
     [hasSessionSupport]
   );
 
-  // Show project type selector instead of prompt when user clicks start
+  // Handle the prompt submission (after project type selection)
   const handleSubmit = useCallback(async () => {
     if (!dbUser) {
       console.error("User not authenticated");
       return;
     }
-
-    // Check if Supabase config is required and valid
-    if (!supabaseConfig || !isConfigValid) {
+    
+    if (!selectedProjectType) {
+      console.error("No project type selected");
+      return;
+    }
+    
+    // For fullstack projects, check if Supabase config is valid
+    if (selectedProjectType === 'fullstack' && (!supabaseConfig || !isConfigValid)) {
+      // Show Supabase configuration modal for fullstack projects
       setShowSupabaseConfig(true);
       return;
     }
-
-    // Show project type selector
-    setShowProjectTypeSelector(true);
-  }, [dbUser, supabaseConfig, isConfigValid]);
+    
+    setIsLoading(true);
+    
+    try {
+      // Create project with selected type and scope
+      const projectData = {
+        userId: dbUser.id,
+        name: `${selectedProjectType === 'frontend' ? 'Frontend' : 'Full-Stack'} Project ${new Date().toLocaleDateString()}`,
+        description: prompt.length > 100 ? prompt.substring(0, 100) + "..." : prompt,
+        scope: selectedProjectType, // 🔑 This saves the scope to DB
+        status: "pending",
+        framework: "react",
+        template: "vite-react-ts",
+        deploymentUrl: "",
+        downloadUrl: "",
+        zipUrl: "",
+        buildId: "",
+        lastSessionId: `temp-${Date.now()}`,
+        messageCount: 0,
+        // Only include Supabase config for fullstack projects
+        ...(selectedProjectType === 'fullstack' && {
+          supabaseurl: supabaseConfig?.supabaseUrl || "",
+          aneonkey: supabaseConfig?.supabaseAnonKey || "",
+        })
+      };
+      
+      const projectResponse = await axios.post<Project>(`${BASE_URL}/api/projects`, projectData);
+      const newProject = projectResponse.data;
+      
+      // Add the new project to the projects list
+      setProjects(prev => [newProject, ...prev]);
+      
+      // Set the current project ID and start the analyze workflow
+      setCurrentProjectId(newProject.id);
+      await startAnalyzeWorkflow(newProject.id, prompt);
+      
+    } catch (error) {
+      console.error("Error creating project:", error);
+      setIsLoading(false);
+    }
+  }, [dbUser, supabaseConfig, isConfigValid, prompt, startAnalyzeWorkflow, selectedProjectType]);
 
   // Handle project type selection - creates project and returns to prompt input
 const handleProjectTypeSelect = useCallback(async (
@@ -955,46 +1012,18 @@ const handleProjectTypeSelect = useCallback(async (
     return;
   }
 
-  setIsLoading(true);
+  // Save the selected project type
+  setSelectedProjectType(projectType);
   
-  try {
-    // Create project with selected type and scope
-    const projectData = {
-      userId: dbUser.id,
-      name: `${projectType === 'frontend' ? 'Frontend' : 'Full-Stack'} Project ${new Date().toLocaleDateString()}`,
-      description: prompt.length > 100 ? prompt.substring(0, 100) + "..." : prompt,
-      scope: projectType, // 🔑 This saves the scope to DB
-      status: "pending",
-      framework: "react",
-      template: "vite-react-ts",
-      deploymentUrl: "",
-      downloadUrl: "",
-      zipUrl: "",
-      buildId: "",
-      lastSessionId: `temp-${Date.now()}`,
-      messageCount: 0,
-      supabaseurl: supabaseConfig?.supabaseUrl || "",
-      aneonkey: supabaseConfig?.supabaseAnonKey || "",
-    };
-
-    const projectResponse = await axios.post<Project>(`${BASE_URL}/api/projects`, projectData);
-    const newProject = projectResponse.data;
-
-    // Add the new project to the projects list
-    setProjects(prev => [newProject, ...prev]);
-    
-    // Hide the selector
-    setShowProjectTypeSelector(false);
-    
-    // Set the current project ID and start the analyze workflow
-    setCurrentProjectId(newProject.id);
-    await startAnalyzeWorkflow(newProject.id, prompt);
-    
-  } catch (error) {
-    console.error("Error creating project:", error);
-    setIsLoading(false);
+  // For fullstack projects, check if Supabase config is valid
+  if (projectType === 'fullstack' && (!supabaseConfig || !isConfigValid)) {
+    // Show Supabase configuration modal for fullstack projects only
+    setShowSupabaseConfig(true);
   }
-}, [dbUser, supabaseConfig, prompt, startAnalyzeWorkflow]);
+  
+  // Hide the project type selector and show the prompt input
+  setShowProjectTypeSelector(false);
+}, [dbUser, supabaseConfig, isConfigValid]);
 
   // Handle feedback submission
   const handleFeedbackSubmit = useCallback(async (feedback: string) => {
@@ -1066,11 +1095,36 @@ const handleProjectTypeSelect = useCallback(async (
 
   // Generate final application
 const generateApplication = useCallback(async () => {
-  if (!currentProjectId || !dbUser || !supabaseConfig) return;
-
-  // Find the current project to get its scope
+  console.log("Generate Application called with values:", { 
+    currentProjectId, 
+    dbUser: dbUser ? "exists" : "null", 
+    supabaseConfig: supabaseConfig ? "exists" : "null" 
+  });
+  
+  // Find the current project to get its scope (moved here to check scope before guard clause)
   const currentProject = projects.find(p => p.id === currentProjectId);
-
+  const projectScope = currentProject?.scope || 'frontend';
+  
+  console.log("Project scope:", projectScope);
+  
+  // For frontend-only projects, we don't need supabaseConfig
+  if (!currentProjectId || !dbUser || (projectScope === 'fullstack' && !supabaseConfig)) {
+    console.log("Guard clause triggered - missing:", {
+      currentProjectId: !currentProjectId,
+      dbUser: !dbUser,
+      supabaseConfig: projectScope === 'fullstack' && !supabaseConfig
+    });
+    return;
+  }
+  
+  console.log("Guard clause passed");
+  
+  // We already found the current project above
+  console.log("Found project:", currentProject);
+  
+  // Log navigation attempt
+  console.log("Attempting navigation to ChatPage");
+  
   // ✅ Navigate to chatPage with the existing project (like the old flow)
   navigate("/chatPage", {
     state: {
@@ -1390,7 +1444,7 @@ const generateApplication = useCallback(async () => {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => setShowSupabaseConfig(true)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all duration-200 ${
+              className={`hidden flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all duration-200 ${
                 isConfigValid
                   ? "bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20"
                   : "bg-orange-500/10 border-orange-500/20 text-orange-400 hover:bg-orange-500/20"
@@ -1439,7 +1493,7 @@ const generateApplication = useCallback(async () => {
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.8, delay: 0.4 }}
-            className="absolute top-6 left-6 z-20"
+            className="absolute top-6 left-6 z-20 hidden"
           >
             <div
               className={`px-3 py-2 rounded-lg border text-xs font-medium ${
@@ -1613,7 +1667,11 @@ const generateApplication = useCallback(async () => {
                             animate={{ opacity: 1, scale: 1 }}
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
-                            onClick={generateApplication}
+                            onClick={(e) => {
+                              console.log("Button clicked");
+                              e.preventDefault(); // Prevent any default behavior
+                              generateApplication();
+                            }}
                             className="w-full px-4 py-3 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white rounded-lg font-medium transition-all duration-200 flex items-center justify-center gap-2"
                           >
                             <CheckCircle className="w-5 h-5" />
@@ -1704,24 +1762,24 @@ const generateApplication = useCallback(async () => {
             ) : (
               // Show either project type selector OR normal prompt input
               <>
-                {/* Configuration Required Message */}
-                {!isConfigValid && (
+                {/* Optional Backend Configuration Message (shown when full-stack is selected) */}
+                {selectedProjectType === 'fullstack' && !isConfigValid && (
                   <motion.div
                     initial={{ y: 20, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
-                    transition={{ duration: 0.8, delay: 1.1 }}
+                    transition={{ duration: 0.8, delay: 0.3 }}
                     className="mb-8 text-center"
                   >
-                    <div className="inline-flex items-center gap-2 px-4 py-3 bg-orange-500/10 border border-orange-500/20 rounded-lg text-orange-400">
+                    <div className="inline-flex items-center gap-2 px-4 py-3 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-400">
                       <Database className="w-5 h-5" />
                       <span className="text-sm font-medium">
-                        Backend configuration required to create projects
+                        Backend configuration required for full-stack projects
                       </span>
                       <button
                         onClick={() => setShowSupabaseConfig(true)}
-                        className="ml-2 px-3 py-1 bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 text-xs rounded transition-colors"
+                        className="ml-2 px-3 py-1 bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 text-xs rounded transition-colors"
                       >
-                        Configure Now
+                        Configure
                       </button>
                     </div>
                   </motion.div>
@@ -1740,14 +1798,33 @@ const generateApplication = useCallback(async () => {
                     className="w-full max-w-4xl"
                   >
                     {showProjectTypeSelector ? (
-                      // Show Project Type Selector in place of prompt input
+                      // Show Project Type Selector FIRST
                       <ProjectTypeSelector
                         onProjectTypeSelect={handleProjectTypeSelect}
                         isLoading={isLoading}
+                        hasPrompt={false}
                       />
                     ) : (
-                      // Show Normal Prompt Input
+                      // After project type selection, show prompt input
                       <>
+                        {/* Project type indicator */}
+                        <div className="mb-6 flex items-center justify-center">
+                          <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-400">
+                            <span className="text-sm font-medium">
+                              Creating {selectedProjectType === 'frontend' ? 'Frontend-Only' : 'Full-Stack'} Project
+                            </span>
+                            <button
+                              onClick={() => {
+                                setShowProjectTypeSelector(true);
+                                setSelectedProjectType(null);
+                              }}
+                              className="ml-2 px-2 py-1 bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 text-xs rounded transition-colors"
+                            >
+                              Change
+                            </button>
+                          </div>
+                        </div>
+                        
                         {/* Image upload section */}
                         <div className="mb-6">
                           <label className="block text-sm font-medium text-neutral-300 mb-3">
@@ -1762,15 +1839,10 @@ const generateApplication = useCallback(async () => {
                               onChange={handleImageSelect}
                               className="hidden"
                               id="image-upload"
-                              disabled={!isConfigValid}
                             />
                             <label
                               htmlFor="image-upload"
-                              className={`flex items-center justify-center w-full p-6 border-2 border-dashed rounded-lg transition-all duration-300 cursor-pointer ${
-                                isConfigValid
-                                  ? "border-neutral-600 hover:border-neutral-500 bg-neutral-900/30 hover:bg-neutral-800/50"
-                                  : "border-neutral-700 bg-neutral-900/20 cursor-not-allowed"
-                              }`}
+                              className="flex items-center justify-center w-full p-6 border-2 border-dashed rounded-lg transition-all duration-300 cursor-pointer border-neutral-600 hover:border-neutral-500 bg-neutral-900/30 hover:bg-neutral-800/50"
                             >
                               <div className="text-center">
                                 <Upload className="w-8 h-8 text-neutral-500 mx-auto mb-2" />
@@ -1818,13 +1890,8 @@ const generateApplication = useCallback(async () => {
                           }}
                           value={prompt}
                           onChange={handlePromptChange}
-                          placeholder={
-                            !isConfigValid
-                              ? "Configure backend settings first to create projects..."
-                              : "Describe your app idea in detail... (Ctrl/Cmd + Enter to choose project type)"
-                          }
+                          placeholder="Describe your app idea in detail..."
                           className="mb-4 border-2 focus:outline-0 border-neutral-400 rounded-lg text-white p-4 w-full h-36 bg-black/50 backdrop-blur-sm transition-all duration-300 placeholder-neutral-500 resize-none"
-                          disabled={!isConfigValid}
                         />
 
                         <motion.button
@@ -1833,19 +1900,16 @@ const generateApplication = useCallback(async () => {
                           transition={{
                             duration: 1,
                             ease: "easeOut",
-                            delay: 1.5,
+                            delay: 0.5,
                           }}
                           whileHover={{
-                            scale: isConfigValid && prompt.trim() ? 1.05 : 1,
-                            boxShadow:
-                              isConfigValid && prompt.trim()
-                                ? "0 10px 25px rgba(96, 165, 250, 0.3)"
-                                : "none",
+                            scale: prompt.trim() ? 1.05 : 1,
+                            boxShadow: prompt.trim() ? "0 10px 25px rgba(96, 165, 250, 0.3)" : "none",
                           }}
-                          whileTap={{ scale: isConfigValid && prompt.trim() ? 0.95 : 1 }}
+                          whileTap={{ scale: prompt.trim() ? 0.95 : 1 }}
                           className="w-full px-7 rounded-lg py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium flex items-center justify-center gap-2"
                           onClick={handleSubmit}
-                          disabled={isLoading || !prompt.trim() || !isConfigValid}
+                          disabled={isLoading || !prompt.trim()}
                         >
                           <motion.span
                             animate={
@@ -1879,12 +1943,10 @@ const generateApplication = useCallback(async () => {
                                 />
                                 Creating Project...
                               </>
-                            ) : !isConfigValid ? (
-                              "Configure Backend First"
                             ) : (
                               <>
                                 <Sparkles className="w-4 h-4" />
-                                Choose Project Type
+                                Create Project
                               </>
                             )}
                           </motion.span>
