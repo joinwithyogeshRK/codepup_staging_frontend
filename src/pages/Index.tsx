@@ -1,4 +1,10 @@
-import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import axios from "axios";
 import {
   SignedIn,
@@ -7,8 +13,8 @@ import {
   useUser,
   UserButton,
 } from "@clerk/clerk-react";
-import ProjectTypeSelector from "../components/options"
-import ExpandableDesignPreview from './design-preview';
+import ProjectTypeSelector from "../components/options";
+import ExpandableDesignPreview from "./design-preview";
 import { motion, AnimatePresence } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -46,7 +52,7 @@ interface Project {
   status?: string;
   lastSessionId?: string;
   messageCount?: number;
-  scope?: 'frontend' | 'fullstack'; // Add this line
+  scope?: "frontend" | "fullstack";
 }
 
 interface DbUser {
@@ -98,7 +104,6 @@ interface DesignChoices {
   components?: string[];
 }
 
-
 interface WorkflowMessage {
   id: string;
   content: string;
@@ -114,8 +119,8 @@ const BASE_URL = import.meta.env.VITE_BASE_URL;
 
 // Helper function to extract colors from design choices
 const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
-  console.log('🎨 Extracting colors from designChoices:', designChoices);
-  
+  console.log("🎨 Extracting colors from designChoices:", designChoices);
+
   // Try to get colors from different possible sources
   const colors = {
     primary: designChoices.colorScheme?.primary,
@@ -126,160 +131,185 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
   };
 
   // If colorScheme is empty, try to use recommendedColors
-  if (designChoices.recommendedColors && designChoices.recommendedColors.length > 0) {
-    console.log('🎨 Using recommendedColors:', designChoices.recommendedColors);
+  if (
+    designChoices.recommendedColors &&
+    designChoices.recommendedColors.length > 0
+  ) {
+    console.log("🎨 Using recommendedColors:", designChoices.recommendedColors);
     colors.primary = colors.primary || designChoices.recommendedColors[0];
     colors.secondary = colors.secondary || designChoices.recommendedColors[1];
     colors.accent = colors.accent || designChoices.recommendedColors[2];
   }
 
   // If still no colors, try allColorOptions
-  if (!colors.primary && designChoices.allColorOptions && designChoices.allColorOptions.length > 0) {
-    console.log('🎨 Using allColorOptions:', designChoices.allColorOptions);
+  if (
+    !colors.primary &&
+    designChoices.allColorOptions &&
+    designChoices.allColorOptions.length > 0
+  ) {
+    console.log("🎨 Using allColorOptions:", designChoices.allColorOptions);
     colors.primary = designChoices.allColorOptions[0];
     colors.secondary = designChoices.allColorOptions[1];
     colors.accent = designChoices.allColorOptions[2];
   }
 
-  console.log('🎨 Extracted colors:', colors);
+  console.log("🎨 Extracted colors:", colors);
   return colors;
 };
 
 // --- Memoized Components ---
-const ColorPalette = React.memo(({ colors }: { colors: DesignChoices['colorScheme'] }) => {
-  if (!colors) return null;
+const ColorPalette = React.memo(
+  ({ colors }: { colors: DesignChoices["colorScheme"] }) => {
+    if (!colors) return null;
 
-  return (
-    <div className="flex items-center gap-2 p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50">
-      <Palette className="w-4 h-4 text-neutral-400" />
-      <span className="text-xs text-neutral-400 font-medium">Colors:</span>
-      <div className="flex gap-1">
-        {colors.primary && (
-          <div 
-            className="w-6 h-6 rounded-full border-2 border-white/20"
-            style={{ backgroundColor: colors.primary }}
-            title={`Primary: ${colors.primary}`}
-          />
-        )}
-        {colors.secondary && (
-          <div 
-            className="w-6 h-6 rounded-full border-2 border-white/20"
-            style={{ backgroundColor: colors.secondary }}
-            title={`Secondary: ${colors.secondary}`}
-          />
-        )}
-        {colors.accent && (
-          <div 
-            className="w-6 h-6 rounded-full border-2 border-white/20"
-            style={{ backgroundColor: colors.accent }}
-            title={`Accent: ${colors.accent}`}
-          />
-        )}
+    return (
+      <div className="flex items-center gap-2 p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50">
+        <Palette className="w-4 h-4 text-neutral-400" />
+        <span className="text-xs text-neutral-400 font-medium">Colors:</span>
+        <div className="flex gap-1">
+          {colors.primary && (
+            <div
+              className="w-6 h-6 rounded-full border-2 border-white/20"
+              style={{ backgroundColor: colors.primary }}
+              title={`Primary: ${colors.primary}`}
+            />
+          )}
+          {colors.secondary && (
+            <div
+              className="w-6 h-6 rounded-full border-2 border-white/20"
+              style={{ backgroundColor: colors.secondary }}
+              title={`Secondary: ${colors.secondary}`}
+            />
+          )}
+          {colors.accent && (
+            <div
+              className="w-6 h-6 rounded-full border-2 border-white/20"
+              style={{ backgroundColor: colors.accent }}
+              title={`Accent: ${colors.accent}`}
+            />
+          )}
+        </div>
       </div>
-    </div>
-  );
-});
+    );
+  }
+);
 
 ColorPalette.displayName = "ColorPalette";
 
-const DesignPreview = React.memo(({ designChoices }: { designChoices: DesignChoices }) => {
-  console.log('🖼️ DesignPreview received designChoices:', designChoices);
-  
-  // Extract colors using the helper function
-  const extractedColors = extractColorsFromDesignChoices(designChoices);
-  
-  const primaryColor = extractedColors.primary || '#3B82F6';
-  const secondaryColor = extractedColors.secondary || '#10B981';
-  const accentColor = extractedColors.accent || '#F59E0B';
+const DesignPreview = React.memo(
+  ({ designChoices }: { designChoices: DesignChoices }) => {
+    console.log("🖼️ DesignPreview received designChoices:", designChoices);
 
-  console.log('🖼️ DesignPreview using colors:', {
-    primary: primaryColor,
-    secondary: secondaryColor,
-    accent: accentColor
-  });
+    // Extract colors using the helper function
+    const extractedColors = extractColorsFromDesignChoices(designChoices);
 
-  return (
-    <motion.div 
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className="p-4 bg-gradient-to-br from-neutral-900/50 to-neutral-800/50 rounded-xl border border-neutral-700/50 backdrop-blur-sm"
-    >
-      <div className="flex items-center gap-2 mb-3">
-        <Sparkles className="w-4 h-4 text-yellow-400" />
-        <h3 className="text-sm font-medium text-white">Design Preview</h3>
-      </div>
-      
-      {/* Mock UI Preview */}
-      <div className="relative w-full h-32 bg-white rounded-lg overflow-hidden shadow-lg">
-        {/* Header */}
-        <div 
-          className="h-8 flex items-center px-3"
-          style={{ backgroundColor: primaryColor }}
-        >
-          <div className="flex gap-1">
-            <div className="w-2 h-2 bg-white/80 rounded-full"></div>
-            <div className="w-2 h-2 bg-white/80 rounded-full"></div>
-            <div className="w-2 h-2 bg-white/80 rounded-full"></div>
+    const primaryColor = extractedColors.primary || "#3B82F6";
+    const secondaryColor = extractedColors.secondary || "#10B981";
+    const accentColor = extractedColors.accent || "#F59E0B";
+
+    console.log("🖼️ DesignPreview using colors:", {
+      primary: primaryColor,
+      secondary: secondaryColor,
+      accent: accentColor,
+    });
+
+    return (
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="p-4 bg-gradient-to-br from-neutral-900/50 to-neutral-800/50 rounded-xl border border-neutral-700/50 backdrop-blur-sm"
+      >
+        <div className="flex items-center gap-2 mb-3">
+          <Sparkles className="w-4 h-4 text-yellow-400" />
+          <h3 className="text-sm font-medium text-white">Design Preview</h3>
+        </div>
+
+        {/* Mock UI Preview */}
+        <div className="relative w-full h-32 bg-white rounded-lg overflow-hidden shadow-lg">
+          {/* Header */}
+          <div
+            className="h-8 flex items-center px-3"
+            style={{ backgroundColor: primaryColor }}
+          >
+            <div className="flex gap-1">
+              <div className="w-2 h-2 bg-white/80 rounded-full"></div>
+              <div className="w-2 h-2 bg-white/80 rounded-full"></div>
+              <div className="w-2 h-2 bg-white/80 rounded-full"></div>
+            </div>
+          </div>
+
+          {/* Content Area */}
+          <div className="p-3 space-y-2">
+            <div
+              className="h-3 rounded"
+              style={{ backgroundColor: secondaryColor, width: "60%" }}
+            ></div>
+            <div
+              className="h-2 bg-gray-200 rounded"
+              style={{ width: "80%" }}
+            ></div>
+            <div
+              className="h-2 bg-gray-200 rounded"
+              style={{ width: "40%" }}
+            ></div>
+
+            {/* Accent elements */}
+            <div className="flex gap-2 mt-3">
+              <div
+                className="w-8 h-4 rounded"
+                style={{ backgroundColor: accentColor }}
+              ></div>
+              <div
+                className="w-6 h-4 rounded"
+                style={{ backgroundColor: primaryColor, opacity: 0.7 }}
+              ></div>
+            </div>
           </div>
         </div>
-        
-        {/* Content Area */}
-        <div className="p-3 space-y-2">
-          <div 
-            className="h-3 rounded"
-            style={{ backgroundColor: secondaryColor, width: '60%' }}
-          ></div>
-          <div className="h-2 bg-gray-200 rounded" style={{ width: '80%' }}></div>
-          <div className="h-2 bg-gray-200 rounded" style={{ width: '40%' }}></div>
-          
-          {/* Accent elements */}
-          <div className="flex gap-2 mt-3">
-            <div 
-              className="w-8 h-4 rounded"
-              style={{ backgroundColor: accentColor }}
-            ></div>
-            <div 
-              className="w-6 h-4 rounded"
-              style={{ backgroundColor: primaryColor, opacity: 0.7 }}
-            ></div>
-          </div>
-        </div>
-      </div>
 
-      {/* Design Details */}
-      <div className="mt-3 space-y-2">
-        {(designChoices.businessType || designChoices.businessName) && (
-          <div className="text-xs text-neutral-300">
-            <span className="text-neutral-500">Business:</span> {designChoices.businessName || designChoices.businessType}
-          </div>
-        )}
-        {(designChoices.style || designChoices.recommendedLayout) && (
-          <div className="text-xs text-neutral-300">
-            <span className="text-neutral-500">Style:</span> {designChoices.recommendedLayout || designChoices.style}
-          </div>
-        )}
-        {designChoices.vibe && (
-          <div className="text-xs text-neutral-300">
-            <span className="text-neutral-500">Vibe:</span> {designChoices.vibe}
-          </div>
-        )}
-        <ColorPalette colors={extractedColors} />
-        {(designChoices.features || designChoices.differentSections) && (
-          <div className="text-xs text-neutral-300">
-            <span className="text-neutral-500">Features:</span> {
-              (designChoices.differentSections || designChoices.features || [])
+        {/* Design Details */}
+        <div className="mt-3 space-y-2">
+          {(designChoices.businessType || designChoices.businessName) && (
+            <div className="text-xs text-neutral-300">
+              <span className="text-neutral-500">Business:</span>{" "}
+              {designChoices.businessName || designChoices.businessType}
+            </div>
+          )}
+          {(designChoices.style || designChoices.recommendedLayout) && (
+            <div className="text-xs text-neutral-300">
+              <span className="text-neutral-500">Style:</span>{" "}
+              {designChoices.recommendedLayout || designChoices.style}
+            </div>
+          )}
+          {designChoices.vibe && (
+            <div className="text-xs text-neutral-300">
+              <span className="text-neutral-500">Vibe:</span>{" "}
+              {designChoices.vibe}
+            </div>
+          )}
+          <ColorPalette colors={extractedColors} />
+          {(designChoices.features || designChoices.differentSections) && (
+            <div className="text-xs text-neutral-300">
+              <span className="text-neutral-500">Features:</span>{" "}
+              {(designChoices.differentSections || designChoices.features || [])
                 .slice(0, 2)
-                .join(', ')
-            }
-            {(designChoices.differentSections || designChoices.features || []).length > 2 && 
-              ` +${(designChoices.differentSections || designChoices.features || []).length - 2} more`
-            }
-          </div>
-        )}
-      </div>
-    </motion.div>
-  );
-});
+                .join(", ")}
+              {(designChoices.differentSections || designChoices.features || [])
+                .length > 2 &&
+                ` +${
+                  (
+                    designChoices.differentSections ||
+                    designChoices.features ||
+                    []
+                  ).length - 2
+                } more`}
+            </div>
+          )}
+        </div>
+      </motion.div>
+    );
+  }
+);
 
 DesignPreview.displayName = "DesignPreview";
 
@@ -311,44 +341,55 @@ const ProjectCard = React.memo(
     const designChoices = useMemo(() => {
       try {
         if (project.description) {
-          console.log('🔍 ProjectCard - Raw project.description:', project.description);
-          
+          console.log(
+            "🔍 ProjectCard - Raw project.description:",
+            project.description
+          );
+
           // Try to parse as JSON first
           try {
             const parsed = JSON.parse(project.description);
-            console.log('🔍 ProjectCard - Parsed JSON:', parsed);
-            
+            console.log("🔍 ProjectCard - Parsed JSON:", parsed);
+
             // Check different possible structures
             let choices = null;
-            
+
             if (parsed.structure?.designChoices) {
               choices = parsed.structure.designChoices;
-              console.log('🔍 ProjectCard - Found in structure.designChoices:', choices);
+              console.log(
+                "🔍 ProjectCard - Found in structure.designChoices:",
+                choices
+              );
             } else if (parsed.designChoices) {
               choices = parsed.designChoices;
-              console.log('🔍 ProjectCard - Found in designChoices:', choices);
+              console.log("🔍 ProjectCard - Found in designChoices:", choices);
             } else if (parsed.businessType || parsed.recommendedColors) {
               // Direct structure match
               choices = parsed;
-              console.log('🔍 ProjectCard - Using direct structure:', choices);
+              console.log("🔍 ProjectCard - Using direct structure:", choices);
             }
-            
+
             if (choices) {
-              console.log('🔍 ProjectCard - Final design choices:', choices);
+              console.log("🔍 ProjectCard - Final design choices:", choices);
               return choices;
             }
           } catch (parseError) {
-            console.log('🔍 ProjectCard - JSON parse failed, trying as text');
+            console.log("🔍 ProjectCard - JSON parse failed, trying as text");
           }
-          
+
           // If JSON parsing fails, try to extract from text
-          if (project.description.includes('businessType') || project.description.includes('recommendedColors')) {
-            console.log('🔍 ProjectCard - Found design keywords in description text');
+          if (
+            project.description.includes("businessType") ||
+            project.description.includes("recommendedColors")
+          ) {
+            console.log(
+              "🔍 ProjectCard - Found design keywords in description text"
+            );
             // Could add more sophisticated text parsing here if needed
           }
         }
       } catch (error) {
-        console.error('🔍 ProjectCard - Error parsing design choices:', error);
+        console.error("🔍 ProjectCard - Error parsing design choices:", error);
       }
       return null;
     }, [project.description]);
@@ -371,10 +412,12 @@ const ProjectCard = React.memo(
       >
         {/* Gradient overlay based on design colors */}
         {cardColors?.primary && (
-          <div 
+          <div
             className="absolute inset-0 opacity-5 group-hover:opacity-10 transition-opacity duration-300"
-            style={{ 
-              background: `linear-gradient(135deg, ${cardColors.primary}20, ${cardColors.secondary || cardColors.primary}10)`
+            style={{
+              background: `linear-gradient(135deg, ${cardColors.primary}20, ${
+                cardColors.secondary || cardColors.primary
+              }10)`,
             }}
           />
         )}
@@ -433,19 +476,19 @@ const ProjectCard = React.memo(
           {cardColors && (
             <div className="absolute top-2 right-2 flex gap-1">
               {cardColors.primary && (
-                <div 
+                <div
                   className="w-3 h-3 rounded-full border border-white/50"
                   style={{ backgroundColor: cardColors.primary }}
                 />
               )}
               {cardColors.secondary && (
-                <div 
+                <div
                   className="w-3 h-3 rounded-full border border-white/50"
                   style={{ backgroundColor: cardColors.secondary }}
                 />
               )}
               {cardColors.accent && (
-                <div 
+                <div
                   className="w-3 h-3 rounded-full border border-white/50"
                   style={{ backgroundColor: cardColors.accent }}
                 />
@@ -490,12 +533,14 @@ const ProjectCard = React.memo(
             <div className="text-xs space-y-1">
               {designChoices.businessName && (
                 <div className="text-neutral-300">
-                  <span className="text-neutral-500">Business:</span> {designChoices.businessName}
+                  <span className="text-neutral-500">Business:</span>{" "}
+                  {designChoices.businessName}
                 </div>
               )}
               {designChoices.recommendedLayout && (
                 <div className="text-neutral-300">
-                  <span className="text-neutral-500">Layout:</span> {designChoices.recommendedLayout}
+                  <span className="text-neutral-500">Layout:</span>{" "}
+                  {designChoices.recommendedLayout}
                 </div>
               )}
               {cardColors && (
@@ -503,19 +548,19 @@ const ProjectCard = React.memo(
                   <span className="text-neutral-500">Colors:</span>
                   <div className="flex gap-1">
                     {cardColors.primary && (
-                      <div 
+                      <div
                         className="w-3 h-3 rounded-full border border-white/20"
                         style={{ backgroundColor: cardColors.primary }}
                       />
                     )}
                     {cardColors.secondary && (
-                      <div 
+                      <div
                         className="w-3 h-3 rounded-full border border-white/20"
                         style={{ backgroundColor: cardColors.secondary }}
                       />
                     )}
                     {cardColors.accent && (
-                      <div 
+                      <div
                         className="w-3 h-3 rounded-full border border-white/20"
                         style={{ backgroundColor: cardColors.accent }}
                       />
@@ -617,55 +662,63 @@ const ProjectCard = React.memo(
 ProjectCard.displayName = "ProjectCard";
 
 // Feedback Input Component
-const FeedbackInput = React.memo(({ 
-  onSubmit, 
-  isLoading 
-}: { 
-  onSubmit: (feedback: string) => void;
-  isLoading: boolean;
-}) => {
-  const [feedback, setFeedback] = useState("");
+const FeedbackInput = React.memo(
+  ({
+    onSubmit,
+    isLoading,
+  }: {
+    onSubmit: (feedback: string) => void;
+    isLoading: boolean;
+  }) => {
+    const [feedback, setFeedback] = useState("");
 
-  const handleSubmit = useCallback((e: React.FormEvent) => {
-    e.preventDefault();
-    if (feedback.trim() && !isLoading) {
-      onSubmit(feedback.trim());
-      setFeedback("");
-    }
-  }, [feedback, isLoading, onSubmit]);
+    const handleSubmit = useCallback(
+      (e: React.FormEvent) => {
+        e.preventDefault();
+        if (feedback.trim() && !isLoading) {
+          onSubmit(feedback.trim());
+          setFeedback("");
+        }
+      },
+      [feedback, isLoading, onSubmit]
+    );
 
-  const handleKeyPress = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit(e as any);
-    }
-  }, [handleSubmit]);
+    const handleKeyPress = useCallback(
+      (e: React.KeyboardEvent) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          handleSubmit(e as any);
+        }
+      },
+      [handleSubmit]
+    );
 
-  return (
-    <form onSubmit={handleSubmit} className="flex gap-2">
-      <input
-        type="text"
-        value={feedback}
-        onChange={(e) => setFeedback(e.target.value)}
-        onKeyPress={handleKeyPress}
-        placeholder="Share your feedback or ask questions..."
-        className="flex-1 px-3 py-2 bg-neutral-800/50 border border-neutral-600/50 rounded-lg text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
-        disabled={isLoading}
-      />
-      <button
-        type="submit"
-        disabled={!feedback.trim() || isLoading}
-        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-600 disabled:cursor-not-allowed text-white rounded-lg transition-colors duration-200 flex items-center gap-2"
-      >
-        {isLoading ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : (
-          <Send className="w-4 h-4" />
-        )}
-      </button>
-    </form>
-  );
-});
+    return (
+      <form onSubmit={handleSubmit} className="flex gap-2">
+        <input
+          type="text"
+          value={feedback}
+          onChange={(e) => setFeedback(e.target.value)}
+          onKeyPress={handleKeyPress}
+          placeholder="Share your feedback or ask questions..."
+          className="flex-1 px-3 py-2 bg-neutral-800/50 border border-neutral-600/50 rounded-lg text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
+          disabled={isLoading}
+        />
+        <button
+          type="submit"
+          disabled={!feedback.trim() || isLoading}
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-600 disabled:cursor-not-allowed text-white rounded-lg transition-colors duration-200 flex items-center gap-2"
+        >
+          {isLoading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Send className="w-4 h-4" />
+          )}
+        </button>
+      </form>
+    );
+  }
+);
 
 FeedbackInput.displayName = "FeedbackInput";
 
@@ -690,40 +743,33 @@ const Index = () => {
   const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig | null>(
     null
   );
-  const [showProjectTypeSelector, setShowProjectTypeSelector] = useState(true); // Show by default
-  const [selectedProjectType, setSelectedProjectType] = useState<'frontend' | 'fullstack' | null>(null);
+  const [showProjectTypeSelector, setShowProjectTypeSelector] = useState(true);
+  const [selectedProjectType, setSelectedProjectType] = useState<
+    "frontend" | "fullstack" | null
+  >(null);
   const [isConfigValid, setIsConfigValid] = useState(false);
 
   // Workflow states
   const [workflowActive, setWorkflowActive] = useState<boolean>(false);
-  const [workflowMessages, setWorkflowMessages] = useState<WorkflowMessage[]>([]);
+  const [workflowMessages, setWorkflowMessages] = useState<WorkflowMessage[]>(
+    []
+  );
   const [currentStep, setCurrentStep] = useState<string>("analyze");
-  const [designChoices, setDesignChoices] = useState<DesignChoices | null>(null);
+  const [designChoices, setDesignChoices] = useState<DesignChoices | null>(
+    null
+  );
   const [readyToGenerate, setReadyToGenerate] = useState<boolean>(false);
-  const [isProcessingFeedback, setIsProcessingFeedback] = useState<boolean>(false);
+  const [isProcessingFeedback, setIsProcessingFeedback] =
+    useState<boolean>(false);
   const [currentProjectId, setCurrentProjectId] = useState<number | null>(null);
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
   const [showDesignPreview, setShowDesignPreview] = useState(false);
-  const [selectedDesignForPreview, setSelectedDesignForPreview] = useState<DesignChoices | null>(null);
+  const [selectedDesignForPreview, setSelectedDesignForPreview] =
+    useState<DesignChoices | null>(null);
 
   const navigate = useNavigate();
   const { user: clerkUser, isLoaded } = useUser();
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  // Auto-scroll to bottom when messages change
-
-  // Global error handler
-  useEffect(() => {
-    const handleErrors = (event: ErrorEvent) => {
-      console.log("Global error caught:", event.error);
-    };
-    
-    window.addEventListener('error', handleErrors);
-    
-    return () => {
-      window.removeEventListener('error', handleErrors);
-    };
-  }, []);
 
   // Load Supabase config from localStorage on mount
   useEffect(() => {
@@ -776,10 +822,13 @@ const Index = () => {
   }, []);
 
   // Handle image selection
-  const handleImageSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    setSelectedImages(files.slice(0, 5)); // Limit to 5 images
-  }, []);
+  const handleImageSelect = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(e.target.files || []);
+      setSelectedImages(files.slice(0, 5)); // Limit to 5 images
+    },
+    []
+  );
 
   // Reset workflow
   const resetWorkflow = useCallback(() => {
@@ -794,78 +843,84 @@ const Index = () => {
   }, []);
 
   // Start analyze workflow after project creation
-  const startAnalyzeWorkflow = useCallback(async (projectId: number, userPrompt: string) => {
-    setWorkflowActive(true);
-    setWorkflowMessages([]);
-    setDesignChoices(null);
-    setReadyToGenerate(false);
+  const startAnalyzeWorkflow = useCallback(
+    async (projectId: number, userPrompt: string) => {
+      setWorkflowActive(true);
+      setWorkflowMessages([]);
+      setDesignChoices(null);
+      setReadyToGenerate(false);
 
-    try {
-      // Add user message to workflow
-      const userMessage: WorkflowMessage = {
-        id: `user-${Date.now()}`,
-        content: userPrompt,
-        type: "user",
-        timestamp: new Date(),
-      };
-      setWorkflowMessages([userMessage]);
+      try {
+        // Add user message to workflow
+        const userMessage: WorkflowMessage = {
+          id: `user-${Date.now()}`,
+          content: userPrompt,
+          type: "user",
+          timestamp: new Date(),
+        };
+        setWorkflowMessages([userMessage]);
 
-      // Call analyze endpoint
-      const formData = new FormData();
-      formData.append('prompt', userPrompt);
-      formData.append('userId', dbUser!.id.toString());
-      formData.append('projectId', projectId.toString());
-      
-      selectedImages.forEach((image) => {
-        formData.append('images', image);
-      });
+        // Call analyze endpoint
+        const formData = new FormData();
+        formData.append("prompt", userPrompt);
+        formData.append("userId", dbUser!.id.toString());
+        formData.append("projectId", projectId.toString());
 
-      console.log('🚀 Starting analyze workflow...');
-      const analyzeResponse = await axios.post(
-        `${BASE_URL}/api/design/analyze`,
-        formData,
-        {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
+        selectedImages.forEach((image, index) => {
+          formData.append("images", image);
+        });
+
+        console.log("🚀 Starting analyze workflow...");
+        const analyzeResponse = await axios.post(
+          `${BASE_URL}/api/design/analyze`,
+          formData,
+          {
+            headers: {
+              "Content-Type": "multipart/form-data",
+            },
+          }
+        );
+
+        if (analyzeResponse.data.success) {
+          let processedDesignChoices = analyzeResponse.data.designChoices;
+
+          if (processedDesignChoices && !processedDesignChoices.colorScheme) {
+            const extractedColors = extractColorsFromDesignChoices(
+              processedDesignChoices
+            );
+            processedDesignChoices.colorScheme = extractedColors;
+          }
+
+          const assistantMessage: WorkflowMessage = {
+            id: `assistant-${Date.now()}`,
+            content: analyzeResponse.data.message,
+            type: "assistant",
+            timestamp: new Date(),
+            step: analyzeResponse.data.step,
+            designChoices: processedDesignChoices,
+          };
+
+          setWorkflowMessages((prev) => [...prev, assistantMessage]);
+          setCurrentStep(analyzeResponse.data.step);
+          setDesignChoices(processedDesignChoices);
+          setReadyToGenerate(analyzeResponse.data.readyToGenerate || false);
         }
-      );
-
-      if (analyzeResponse.data.success) {
-        let processedDesignChoices = analyzeResponse.data.designChoices;
-        
-        if (processedDesignChoices && !processedDesignChoices.colorScheme) {
-          const extractedColors = extractColorsFromDesignChoices(processedDesignChoices);
-          processedDesignChoices.colorScheme = extractedColors;
-        }
-
-        const assistantMessage: WorkflowMessage = {
-          id: `assistant-${Date.now()}`,
-          content: analyzeResponse.data.message,
+      } catch (error) {
+        console.error("Error starting analyze workflow:", error);
+        const errorMessage: WorkflowMessage = {
+          id: `error-${Date.now()}`,
+          content:
+            "Sorry, I encountered an error while analyzing your request. Please try again.",
           type: "assistant",
           timestamp: new Date(),
-          step: analyzeResponse.data.step,
-          designChoices: processedDesignChoices,
         };
-
-        setWorkflowMessages(prev => [...prev, assistantMessage]);
-        setCurrentStep(analyzeResponse.data.step);
-        setDesignChoices(processedDesignChoices);
-        setReadyToGenerate(analyzeResponse.data.readyToGenerate || false);
+        setWorkflowMessages((prev) => [...prev, errorMessage]);
+      } finally {
+        setIsLoading(false);
       }
-    } catch (error) {
-      console.error("Error starting analyze workflow:", error);
-      const errorMessage: WorkflowMessage = {
-        id: `error-${Date.now()}`,
-        content: "Sorry, I encountered an error while analyzing your request. Please try again.",
-        type: "assistant",
-        timestamp: new Date(),
-      };
-      setWorkflowMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [dbUser, selectedImages]);
+    },
+    [dbUser, selectedImages]
+  );
 
   // Memoized handlers to prevent unnecessary re-renders
   const handlePromptChange = useCallback(
@@ -882,35 +937,53 @@ const Index = () => {
         state: {
           projectId: project.id,
           existingProject: true,
-          scope:project.scope,
+          scope: project.scope,
           sessionId: hasSessionSupport
             ? projectSessions[project.id]?.sessionId
             : project.lastSessionId,
           supabaseConfig: supabaseConfig,
+          clerkId: clerkUser?.id,
+          userId: dbUser?.id,
         },
       });
     },
-    [navigate, projectSessions, hasSessionSupport, supabaseConfig]
+    [
+      navigate,
+      projectSessions,
+      hasSessionSupport,
+      supabaseConfig,
+      clerkUser?.id,
+      dbUser?.id,
+    ]
   );
 
   // Updated handleContinueChat to pass Supabase config
- const handleContinueChat = useCallback(
-  (project: Project, e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    navigate("/chatPage", {
-      state: {
-        projectId: project.id,
-        existingProject: true,
-        sessionId: hasSessionSupport
-          ? projectSessions[project.id]?.sessionId
-          : project.lastSessionId,
-        supabaseConfig: supabaseConfig,
-        scope: project.scope || 'frontend', // Add scope here
-      },
-    });
-  },
-  [navigate, projectSessions, hasSessionSupport, supabaseConfig]
-);
+  const handleContinueChat = useCallback(
+    (project: Project, e: React.MouseEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+      navigate("/chatPage", {
+        state: {
+          projectId: project.id,
+          existingProject: true,
+          sessionId: hasSessionSupport
+            ? projectSessions[project.id]?.sessionId
+            : project.lastSessionId,
+          supabaseConfig: supabaseConfig,
+          scope: project.scope || "frontend",
+          clerkId: clerkUser?.id,
+          userId: dbUser?.id,
+        },
+      });
+    },
+    [
+      navigate,
+      projectSessions,
+      hasSessionSupport,
+      supabaseConfig,
+      clerkUser?.id,
+      dbUser?.id,
+    ]
+  );
 
   const handleDeleteProject = useCallback(
     async (projectId: number, e: React.MouseEvent<HTMLButtonElement>) => {
@@ -943,203 +1016,198 @@ const Index = () => {
     [hasSessionSupport]
   );
 
-  // Handle the prompt submission (after project type selection)
+  // Show project type selector instead of prompt when user clicks start
   const handleSubmit = useCallback(async () => {
     if (!dbUser) {
       console.error("User not authenticated");
       return;
     }
-    
-    if (!selectedProjectType) {
-      console.error("No project type selected");
-      return;
-    }
-    
-    // For fullstack projects, check if Supabase config is valid
-    if (selectedProjectType === 'fullstack' && (!supabaseConfig || !isConfigValid)) {
-      // Show Supabase configuration modal for fullstack projects
+
+    // Check if Supabase config is required and valid
+    if (!supabaseConfig || !isConfigValid) {
       setShowSupabaseConfig(true);
       return;
     }
-    
-    setIsLoading(true);
-    
-    try {
-      // Create project with selected type and scope
-      const projectData = {
-        userId: dbUser.id,
-        name: `${selectedProjectType === 'frontend' ? 'Frontend' : 'Full-Stack'} Project ${new Date().toLocaleDateString()}`,
-        description: prompt.length > 100 ? prompt.substring(0, 100) + "..." : prompt,
-        scope: selectedProjectType, // 🔑 This saves the scope to DB
-        status: "pending",
-        framework: "react",
-        template: "vite-react-ts",
-        deploymentUrl: "",
-        downloadUrl: "",
-        zipUrl: "",
-        buildId: "",
-        lastSessionId: `temp-${Date.now()}`,
-        messageCount: 0,
-        // Only include Supabase config for fullstack projects
-        ...(selectedProjectType === 'fullstack' && {
-          supabaseurl: supabaseConfig?.supabaseUrl || "",
-          aneonkey: supabaseConfig?.supabaseAnonKey || "",
-        })
-      };
-      
-      const projectResponse = await axios.post<Project>(`${BASE_URL}/api/projects`, projectData);
-      const newProject = projectResponse.data;
-      
-      // Add the new project to the projects list
-      setProjects(prev => [newProject, ...prev]);
-      
-      // Set the current project ID and start the analyze workflow
-      setCurrentProjectId(newProject.id);
-      await startAnalyzeWorkflow(newProject.id, prompt);
-      
-    } catch (error) {
-      console.error("Error creating project:", error);
-      setIsLoading(false);
+
+    // If we have a project created but workflow not active yet, activate it and start analyze
+    if (currentProjectId && !workflowActive && prompt.trim()) {
+      console.log("🚀 Activating workflow and starting analyze...");
+      setWorkflowActive(true);
+      setWorkflowMessages([]);
+      setDesignChoices(null);
+      setReadyToGenerate(false);
+      await startAnalyzeWorkflow(currentProjectId, prompt);
+      return;
     }
-  }, [dbUser, supabaseConfig, isConfigValid, prompt, startAnalyzeWorkflow, selectedProjectType]);
+
+    // If workflow is already active, this shouldn't happen but just in case
+    if (workflowActive && currentProjectId && prompt.trim()) {
+      await startAnalyzeWorkflow(currentProjectId, prompt);
+    }
+  }, [
+    dbUser,
+    supabaseConfig,
+    isConfigValid,
+    currentProjectId,
+    workflowActive,
+    prompt,
+    startAnalyzeWorkflow,
+  ]);
 
   // Handle project type selection - creates project and returns to prompt input
-const handleProjectTypeSelect = useCallback(async (
-  projectType: 'frontend' | 'fullstack'
-) => {
-  if (!dbUser) {
-    console.error("User not authenticated");
-    return;
-  }
+  const handleProjectTypeSelect = useCallback(
+    async (projectType: "frontend" | "fullstack") => {
+      if (!dbUser) {
+        console.error("User not authenticated");
+        return;
+      }
 
-  // Save the selected project type
-  setSelectedProjectType(projectType);
-  
-  // For fullstack projects, check if Supabase config is valid
-  if (projectType === 'fullstack' && (!supabaseConfig || !isConfigValid)) {
-    // Show Supabase configuration modal for fullstack projects only
-    setShowSupabaseConfig(true);
-  }
-  
-  // Hide the project type selector and show the prompt input
-  setShowProjectTypeSelector(false);
-}, [dbUser, supabaseConfig, isConfigValid]);
+      setSelectedProjectType(projectType);
+      setIsLoading(true);
 
-  // Handle feedback submission
-  const handleFeedbackSubmit = useCallback(async (feedback: string) => {
-    if (!currentProjectId || !dbUser) return;
-
-    setIsProcessingFeedback(true);
-
-    const userMessage: WorkflowMessage = {
-      id: `user-${Date.now()}`,
-      content: feedback,
-      type: "user",
-      timestamp: new Date(),
-    };
-
-    setWorkflowMessages(prev => [...prev, userMessage]);
-
-    try {
-      console.log('💬 Submitting feedback:', feedback);
-      const feedbackResponse = await axios.post(
-        `${BASE_URL}/api/design/feedback`,
-        {
-          feedback,
-          userId: dbUser.id.toString(),
-          projectId: currentProjectId,
-        }
-      );
-
-      console.log('📊 Feedback response:', feedbackResponse.data);
-
-      if (feedbackResponse.data.success) {
-        // Process the design choices from the response
-        let processedDesignChoices = feedbackResponse.data.designChoices;
-        
-        // If designChoices doesn't have a proper colorScheme, create one from API response
-        if (processedDesignChoices && !processedDesignChoices.colorScheme) {
-          const extractedColors = extractColorsFromDesignChoices(processedDesignChoices);
-          processedDesignChoices.colorScheme = extractedColors;
-        }
-
-        console.log('🎨 Updated design choices:', processedDesignChoices);
-
-        const assistantMessage: WorkflowMessage = {
-          id: `assistant-${Date.now()}`,
-          content: feedbackResponse.data.message,
-          type: "assistant",
-          timestamp: new Date(),
-          step: feedbackResponse.data.step,
-          designChoices: processedDesignChoices,
+      try {
+        // Create project with selected type and scope
+        const projectData = {
+          userId: dbUser.id,
+          name: `${
+            projectType === "frontend" ? "Frontend" : "Full-Stack"
+          } Project ${new Date().toLocaleDateString()}`,
+          description: "", // Empty description initially
+          scope: projectType,
+          status: "pending",
+          framework: "react",
+          template: "vite-react-ts",
+          deploymentUrl: "",
+          downloadUrl: "",
+          zipUrl: "",
+          buildId: "",
+          lastSessionId: `temp-${Date.now()}`,
+          messageCount: 0,
+          supabaseurl: supabaseConfig?.supabaseUrl || "",
+          aneonkey: supabaseConfig?.supabaseAnonKey || "",
         };
 
-        setWorkflowMessages(prev => [...prev, assistantMessage]);
-        setCurrentStep(feedbackResponse.data.step);
-        setDesignChoices(processedDesignChoices);
-        setReadyToGenerate(feedbackResponse.data.readyToGenerate || false);
+        const projectResponse = await axios.post<Project>(
+          `${BASE_URL}/api/projects`,
+          projectData
+        );
+        const newProject = projectResponse.data;
+
+        // Add the new project to the projects list
+        setProjects((prev) => [newProject, ...prev]);
+
+        // Set the current project ID but DON'T activate workflow yet
+        setCurrentProjectId(newProject.id);
+        setShowProjectTypeSelector(false); // Hide the project type selector
+
+        // Clear the old prompt so user can enter new one
+        setPrompt("");
+
+        // DON'T set workflowActive here - let user enter prompt first
+      } catch (error) {
+        console.error("Error creating project:", error);
+      } finally {
+        setIsLoading(false);
       }
-    } catch (error) {
-      console.error("Error processing feedback:", error);
-      const errorMessage: WorkflowMessage = {
-        id: `error-${Date.now()}`,
-        content: "Sorry, I encountered an error processing your feedback. Please try again.",
-        type: "assistant",
+    },
+    [dbUser, supabaseConfig]
+  );
+
+  // Handle feedback submission
+  const handleFeedbackSubmit = useCallback(
+    async (feedback: string) => {
+      if (!currentProjectId || !dbUser) return;
+
+      setIsProcessingFeedback(true);
+
+      const userMessage: WorkflowMessage = {
+        id: `user-${Date.now()}`,
+        content: feedback,
+        type: "user",
         timestamp: new Date(),
       };
-      setWorkflowMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setIsProcessingFeedback(false);
-    }
-  }, [currentProjectId, dbUser]);
+
+      setWorkflowMessages((prev) => [...prev, userMessage]);
+
+      try {
+        console.log("💬 Submitting feedback:", feedback);
+        const feedbackResponse = await axios.post(
+          `${BASE_URL}/api/design/feedback`,
+          {
+            feedback,
+            userId: dbUser.id.toString(),
+            projectId: currentProjectId,
+          }
+        );
+
+        console.log("📊 Feedback response:", feedbackResponse.data);
+
+        if (feedbackResponse.data.success) {
+          // Process the design choices from the response
+          let processedDesignChoices = feedbackResponse.data.designChoices;
+
+          // If designChoices doesn't have a proper colorScheme, create one from API response
+          if (processedDesignChoices && !processedDesignChoices.colorScheme) {
+            const extractedColors = extractColorsFromDesignChoices(
+              processedDesignChoices
+            );
+            processedDesignChoices.colorScheme = extractedColors;
+          }
+
+          console.log("🎨 Updated design choices:", processedDesignChoices);
+
+          const assistantMessage: WorkflowMessage = {
+            id: `assistant-${Date.now()}`,
+            content: feedbackResponse.data.message,
+            type: "assistant",
+            timestamp: new Date(),
+            step: feedbackResponse.data.step,
+            designChoices: processedDesignChoices,
+          };
+
+          setWorkflowMessages((prev) => [...prev, assistantMessage]);
+          setCurrentStep(feedbackResponse.data.step);
+          setDesignChoices(processedDesignChoices);
+          setReadyToGenerate(feedbackResponse.data.readyToGenerate || false);
+        }
+      } catch (error) {
+        console.error("Error processing feedback:", error);
+        const errorMessage: WorkflowMessage = {
+          id: `error-${Date.now()}`,
+          content:
+            "Sorry, I encountered an error processing your feedback. Please try again.",
+          type: "assistant",
+          timestamp: new Date(),
+        };
+        setWorkflowMessages((prev) => [...prev, errorMessage]);
+      } finally {
+        setIsProcessingFeedback(false);
+      }
+    },
+    [currentProjectId, dbUser]
+  );
 
   // Generate final application
-const generateApplication = useCallback(async () => {
-  console.log("Generate Application called with values:", { 
-    currentProjectId, 
-    dbUser: dbUser ? "exists" : "null", 
-    supabaseConfig: supabaseConfig ? "exists" : "null" 
-  });
-  
-  // Find the current project to get its scope (moved here to check scope before guard clause)
-  const currentProject = projects.find(p => p.id === currentProjectId);
-  const projectScope = currentProject?.scope || 'frontend';
-  
-  console.log("Project scope:", projectScope);
-  
-  // For frontend-only projects, we don't need supabaseConfig
-  if (!currentProjectId || !dbUser || (projectScope === 'fullstack' && !supabaseConfig)) {
-    console.log("Guard clause triggered - missing:", {
-      currentProjectId: !currentProjectId,
-      dbUser: !dbUser,
-      supabaseConfig: projectScope === 'fullstack' && !supabaseConfig
-    });
-    return;
-  }
-  
-  console.log("Guard clause passed");
-  
-  // We already found the current project above
-  console.log("Found project:", currentProject);
-  
-  // Log navigation attempt
-  console.log("Attempting navigation to ChatPage");
-  
-  // ✅ Navigate to chatPage with the existing project (like the old flow)
-  navigate("/chatPage", {
-    state: {
-      projectId: currentProjectId,
-      existingProject: true,
-      clerkId: dbUser.clerkId,
-      userId: dbUser.id,
-      supabaseConfig: supabaseConfig,
-      fromWorkflow: true, // This tells chatPage it came from the workflow
-      scope: currentProject?.scope || 'frontend', // Add scope here
-    },
-  });
+  const generateApplication = useCallback(async () => {
+    if (!currentProjectId || !dbUser || !supabaseConfig) return;
 
-}, [currentProjectId, dbUser, supabaseConfig, navigate, projects]);
-  
+    // Find the current project to get its scope
+    const currentProject = projects.find((p) => p.id === currentProjectId);
+
+    // ✅ Navigate to chatPage with the existing project (like the old flow)
+    navigate("/chatPage", {
+      state: {
+        projectId: currentProjectId,
+        existingProject: true,
+        clerkId: dbUser.clerkId,
+        userId: dbUser.id,
+        supabaseConfig: supabaseConfig,
+        fromWorkflow: true, // This tells chatPage it came from the workflow
+        scope: currentProject?.scope || "frontend", // Add scope here
+      },
+    });
+  }, [currentProjectId, dbUser, supabaseConfig, navigate, projects]);
+
   // Fetch session information for projects (only if session support is available)
   const fetchProjectSessions = useCallback(
     async (projectIds: number[]) => {
@@ -1200,42 +1268,76 @@ const generateApplication = useCallback(async () => {
           profileImage: clerkUser.imageUrl || null,
         };
 
+        console.log("🔑 Attempting to create/update user:", userData);
+
         let userResponse;
         try {
+          // Try to create/update user
           userResponse = await axios.post<DbUser>(
             `${BASE_URL}/api/users`,
             userData
           );
-        } catch (userError) {
-          console.warn(
-            "Users endpoint not available, using fallback user data"
+          console.log(
+            "✅ User created/updated successfully:",
+            userResponse.data
           );
-          // Create a fallback user object for development
-          userResponse = {
-            data: {
-              id: 1,
-              clerkId: clerkUser.id,
-              email: userData.email,
-              name: userData.name,
-              phoneNumber: userData.phoneNumber,
-              profileImage: userData.profileImage,
-            },
-          };
+        } catch (userError) {
+          console.error("❌ User creation failed:", userError);
+
+          // Check if it's a 404 (endpoint doesn't exist) vs other errors
+          if (
+            axios.isAxiosError(userError) &&
+            userError.response?.status === 404
+          ) {
+            console.warn(
+              "Users endpoint not available, using fallback user data"
+            );
+            // Create a fallback user object for development
+            userResponse = {
+              data: {
+                id: Math.floor(Math.random() * 1000), // Random ID for development
+                clerkId: clerkUser.id,
+                email: userData.email,
+                name: userData.name,
+                phoneNumber: userData.phoneNumber,
+                profileImage: userData.profileImage,
+              },
+            };
+          } else {
+            // For other errors, try to fetch existing user
+            try {
+              console.log("🔍 Trying to fetch existing user...");
+              userResponse = await axios.get<DbUser>(
+                `${BASE_URL}/api/users/${clerkUser.id}`
+              );
+              console.log("✅ Found existing user:", userResponse.data);
+            } catch (fetchError) {
+              console.error("❌ Could not fetch existing user:", fetchError);
+              throw fetchError; // Re-throw to be caught by outer try-catch
+            }
+          }
         }
 
         setDbUser({
           ...userResponse.data,
-          profileImage: userResponse.data.profileImage || undefined
+          profileImage: userResponse.data.profileImage || undefined,
         });
+
+        console.log("🗂️ User set in state:", userResponse.data);
 
         // Fetch user's projects
         setLoadingProjects(true);
         try {
+          console.log(
+            "📋 Fetching projects for user ID:",
+            userResponse.data.id
+          );
           const projectsResponse = await axios.get<Project[]>(
             `${BASE_URL}/api/projects/user/${userResponse.data.id}`
           );
 
           const fetchedProjects = projectsResponse.data;
+          console.log("✅ Projects fetched:", fetchedProjects.length);
           setProjects(fetchedProjects);
 
           // Fetch session information for all projects (if session support is available)
@@ -1248,7 +1350,11 @@ const generateApplication = useCallback(async () => {
           setProjects([]); // Set empty array as fallback
         }
       } catch (error) {
-        console.error("Error syncing user or fetching projects:", error);
+        console.error("❌ Critical error in user sync:", error);
+        // Show user-friendly error message
+        alert(
+          "There was an error setting up your account. Please refresh the page and try again."
+        );
       } finally {
         setLoadingProjects(false);
       }
@@ -1335,7 +1441,7 @@ const generateApplication = useCallback(async () => {
           sessionInfo={projectSessions[project.id]}
           hasSessionSupport={hasSessionSupport}
           onPreviewDesign={(designChoices) => {
-            console.log('🎨 Opening design preview with:', designChoices);
+            console.log("🎨 Opening design preview with:", designChoices);
             setSelectedDesignForPreview(designChoices);
             setShowDesignPreview(true);
           }}
@@ -1391,7 +1497,13 @@ const generateApplication = useCallback(async () => {
   // Handle keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && prompt.trim() && !workflowActive && !showProjectTypeSelector) {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key === "Enter" &&
+        prompt.trim() &&
+        !workflowActive &&
+        !showProjectTypeSelector
+      ) {
         handleSubmit();
       }
     };
@@ -1415,12 +1527,20 @@ const generateApplication = useCallback(async () => {
               key={i}
               className="absolute w-1 h-1 bg-blue-500/20 rounded-full"
               initial={{
-                x: Math.random() * (typeof window !== 'undefined' ? window.innerWidth : 1920),
-                y: Math.random() * (typeof window !== 'undefined' ? window.innerHeight : 1080),
+                x:
+                  Math.random() *
+                  (typeof window !== "undefined" ? window.innerWidth : 1920),
+                y:
+                  Math.random() *
+                  (typeof window !== "undefined" ? window.innerHeight : 1080),
               }}
               animate={{
-                x: Math.random() * (typeof window !== 'undefined' ? window.innerWidth : 1920),
-                y: Math.random() * (typeof window !== 'undefined' ? window.innerHeight : 1080),
+                x:
+                  Math.random() *
+                  (typeof window !== "undefined" ? window.innerWidth : 1920),
+                y:
+                  Math.random() *
+                  (typeof window !== "undefined" ? window.innerHeight : 1080),
               }}
               transition={{
                 duration: Math.random() * 20 + 10,
@@ -1444,7 +1564,7 @@ const generateApplication = useCallback(async () => {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => setShowSupabaseConfig(true)}
-              className={`hidden flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all duration-200 ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all duration-200 ${
                 isConfigValid
                   ? "bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20"
                   : "bg-orange-500/10 border-orange-500/20 text-orange-400 hover:bg-orange-500/20"
@@ -1493,7 +1613,7 @@ const generateApplication = useCallback(async () => {
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.8, delay: 0.4 }}
-            className="absolute top-6 left-6 z-20 hidden"
+            className="absolute top-6 left-6 z-20"
           >
             <div
               className={`px-3 py-2 rounded-lg border text-xs font-medium ${
@@ -1631,7 +1751,9 @@ const generateApplication = useCallback(async () => {
                               initial={{ opacity: 0, y: 10 }}
                               animate={{ opacity: 1, y: 0 }}
                               className={`flex ${
-                                message.type === "user" ? "justify-end" : "justify-start"
+                                message.type === "user"
+                                  ? "justify-end"
+                                  : "justify-start"
                               }`}
                             >
                               <div
@@ -1667,11 +1789,7 @@ const generateApplication = useCallback(async () => {
                             animate={{ opacity: 1, scale: 1 }}
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
-                            onClick={(e) => {
-                              console.log("Button clicked");
-                              e.preventDefault(); // Prevent any default behavior
-                              generateApplication();
-                            }}
+                            onClick={generateApplication}
                             className="w-full px-4 py-3 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white rounded-lg font-medium transition-all duration-200 flex items-center justify-center gap-2"
                           >
                             <CheckCircle className="w-5 h-5" />
@@ -1679,7 +1797,10 @@ const generateApplication = useCallback(async () => {
                             <ArrowRight className="w-4 h-4" />
                           </motion.button>
                         ) : (
-                          <FeedbackInput onSubmit={handleFeedbackSubmit} isLoading={isProcessingFeedback} />
+                          <FeedbackInput
+                            onSubmit={handleFeedbackSubmit}
+                            isLoading={isProcessingFeedback}
+                          />
                         )}
                       </div>
                     </div>
@@ -1694,7 +1815,7 @@ const generateApplication = useCallback(async () => {
                         transition={{ delay: 0.3 }}
                       >
                         <DesignPreview designChoices={designChoices} />
-                        
+
                         {/* Preview button */}
                         <motion.button
                           initial={{ opacity: 0, scale: 0.95 }}
@@ -1702,7 +1823,10 @@ const generateApplication = useCallback(async () => {
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={() => {
-                            console.log('🎨 Opening expandable design preview with:', designChoices);
+                            console.log(
+                              "🎨 Opening expandable design preview with:",
+                              designChoices
+                            );
                             setSelectedDesignForPreview(designChoices);
                             setShowDesignPreview(true);
                           }}
@@ -1713,7 +1837,7 @@ const generateApplication = useCallback(async () => {
                         </motion.button>
                       </motion.div>
                     )}
-                    
+
                     {/* Progress indicator */}
                     <motion.div
                       initial={{ opacity: 0, x: 20 }}
@@ -1726,32 +1850,58 @@ const generateApplication = useCallback(async () => {
                         Progress
                       </h4>
                       <div className="space-y-2">
-                        <div className={`flex items-center gap-2 text-sm ${
-                          currentStep === "analyze" ? "text-blue-400" : 
-                          currentStep === "feedback" || readyToGenerate ? "text-green-400" : "text-neutral-500"
-                        }`}>
-                          <div className={`w-2 h-2 rounded-full ${
-                            currentStep === "analyze" ? "bg-blue-400" : 
-                            currentStep === "feedback" || readyToGenerate ? "bg-green-400" : "bg-neutral-600"
-                          }`} />
+                        <div
+                          className={`flex items-center gap-2 text-sm ${
+                            currentStep === "analyze"
+                              ? "text-blue-400"
+                              : currentStep === "feedback" || readyToGenerate
+                              ? "text-green-400"
+                              : "text-neutral-500"
+                          }`}
+                        >
+                          <div
+                            className={`w-2 h-2 rounded-full ${
+                              currentStep === "analyze"
+                                ? "bg-blue-400"
+                                : currentStep === "feedback" || readyToGenerate
+                                ? "bg-green-400"
+                                : "bg-neutral-600"
+                            }`}
+                          />
                           Design Analysis
                         </div>
-                        <div className={`flex items-center gap-2 text-sm ${
-                          currentStep === "feedback" ? "text-blue-400" : 
-                          readyToGenerate ? "text-green-400" : "text-neutral-500"
-                        }`}>
-                          <div className={`w-2 h-2 rounded-full ${
-                            currentStep === "feedback" ? "bg-blue-400" : 
-                            readyToGenerate ? "bg-green-400" : "bg-neutral-600"
-                          }`} />
+                        <div
+                          className={`flex items-center gap-2 text-sm ${
+                            currentStep === "feedback"
+                              ? "text-blue-400"
+                              : readyToGenerate
+                              ? "text-green-400"
+                              : "text-neutral-500"
+                          }`}
+                        >
+                          <div
+                            className={`w-2 h-2 rounded-full ${
+                              currentStep === "feedback"
+                                ? "bg-blue-400"
+                                : readyToGenerate
+                                ? "bg-green-400"
+                                : "bg-neutral-600"
+                            }`}
+                          />
                           Refinement
                         </div>
-                        <div className={`flex items-center gap-2 text-sm ${
-                          readyToGenerate ? "text-blue-400" : "text-neutral-500"
-                        }`}>
-                          <div className={`w-2 h-2 rounded-full ${
-                            readyToGenerate ? "bg-blue-400" : "bg-neutral-600"
-                          }`} />
+                        <div
+                          className={`flex items-center gap-2 text-sm ${
+                            readyToGenerate
+                              ? "text-blue-400"
+                              : "text-neutral-500"
+                          }`}
+                        >
+                          <div
+                            className={`w-2 h-2 rounded-full ${
+                              readyToGenerate ? "bg-blue-400" : "bg-neutral-600"
+                            }`}
+                          />
                           Generation Ready
                         </div>
                       </div>
@@ -1762,24 +1912,24 @@ const generateApplication = useCallback(async () => {
             ) : (
               // Show either project type selector OR normal prompt input
               <>
-                {/* Optional Backend Configuration Message (shown when full-stack is selected) */}
-                {selectedProjectType === 'fullstack' && !isConfigValid && (
+                {/* Configuration Required Message */}
+                {!isConfigValid && (
                   <motion.div
                     initial={{ y: 20, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
-                    transition={{ duration: 0.8, delay: 0.3 }}
+                    transition={{ duration: 0.8, delay: 1.1 }}
                     className="mb-8 text-center"
                   >
-                    <div className="inline-flex items-center gap-2 px-4 py-3 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-400">
+                    <div className="inline-flex items-center gap-2 px-4 py-3 bg-orange-500/10 border border-orange-500/20 rounded-lg text-orange-400">
                       <Database className="w-5 h-5" />
                       <span className="text-sm font-medium">
-                        Backend configuration required for full-stack projects
+                        Backend configuration required to create projects
                       </span>
                       <button
                         onClick={() => setShowSupabaseConfig(true)}
-                        className="ml-2 px-3 py-1 bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 text-xs rounded transition-colors"
+                        className="ml-2 px-3 py-1 bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 text-xs rounded transition-colors"
                       >
-                        Configure
+                        Configure Now
                       </button>
                     </div>
                   </motion.div>
@@ -1798,33 +1948,14 @@ const generateApplication = useCallback(async () => {
                     className="w-full max-w-4xl"
                   >
                     {showProjectTypeSelector ? (
-                      // Show Project Type Selector FIRST
+                      // Show Project Type Selector in place of prompt input
                       <ProjectTypeSelector
                         onProjectTypeSelect={handleProjectTypeSelect}
                         isLoading={isLoading}
-                        hasPrompt={false}
                       />
                     ) : (
-                      // After project type selection, show prompt input
+                      // Show Normal Prompt Input
                       <>
-                        {/* Project type indicator */}
-                        <div className="mb-6 flex items-center justify-center">
-                          <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-400">
-                            <span className="text-sm font-medium">
-                              Creating {selectedProjectType === 'frontend' ? 'Frontend-Only' : 'Full-Stack'} Project
-                            </span>
-                            <button
-                              onClick={() => {
-                                setShowProjectTypeSelector(true);
-                                setSelectedProjectType(null);
-                              }}
-                              className="ml-2 px-2 py-1 bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 text-xs rounded transition-colors"
-                            >
-                              Change
-                            </button>
-                          </div>
-                        </div>
-                        
                         {/* Image upload section */}
                         <div className="mb-6">
                           <label className="block text-sm font-medium text-neutral-300 mb-3">
@@ -1839,16 +1970,23 @@ const generateApplication = useCallback(async () => {
                               onChange={handleImageSelect}
                               className="hidden"
                               id="image-upload"
+                              disabled={!isConfigValid}
                             />
                             <label
                               htmlFor="image-upload"
-                              className="flex items-center justify-center w-full p-6 border-2 border-dashed rounded-lg transition-all duration-300 cursor-pointer border-neutral-600 hover:border-neutral-500 bg-neutral-900/30 hover:bg-neutral-800/50"
+                              className={`flex items-center justify-center w-full p-6 border-2 border-dashed rounded-lg transition-all duration-300 cursor-pointer ${
+                                isConfigValid
+                                  ? "border-neutral-600 hover:border-neutral-500 bg-neutral-900/30 hover:bg-neutral-800/50"
+                                  : "border-neutral-700 bg-neutral-900/20 cursor-not-allowed"
+                              }`}
                             >
                               <div className="text-center">
                                 <Upload className="w-8 h-8 text-neutral-500 mx-auto mb-2" />
                                 <p className="text-sm text-neutral-400">
                                   {selectedImages.length > 0
-                                    ? `${selectedImages.length} image${selectedImages.length > 1 ? 's' : ''} selected`
+                                    ? `${selectedImages.length} image${
+                                        selectedImages.length > 1 ? "s" : ""
+                                      } selected`
                                     : "Click to upload reference images"}
                                 </p>
                                 <p className="text-xs text-neutral-600 mt-1">
@@ -1872,7 +2010,11 @@ const generateApplication = useCallback(async () => {
                                     className="w-full h-full object-cover"
                                   />
                                   <button
-                                    onClick={() => setSelectedImages(prev => prev.filter((_, i) => i !== index))}
+                                    onClick={() =>
+                                      setSelectedImages((prev) =>
+                                        prev.filter((_, i) => i !== index)
+                                      )
+                                    }
                                     className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600 transition-colors"
                                   >
                                     ×
@@ -1890,8 +2032,13 @@ const generateApplication = useCallback(async () => {
                           }}
                           value={prompt}
                           onChange={handlePromptChange}
-                          placeholder="Describe your app idea in detail..."
+                          placeholder={
+                            !isConfigValid
+                              ? "Configure backend settings first to create projects..."
+                              : "Describe your app idea in detail... (Ctrl/Cmd + Enter to choose project type)"
+                          }
                           className="mb-4 border-2 focus:outline-0 border-neutral-400 rounded-lg text-white p-4 w-full h-36 bg-black/50 backdrop-blur-sm transition-all duration-300 placeholder-neutral-500 resize-none"
+                          disabled={!isConfigValid}
                         />
 
                         <motion.button
@@ -1900,16 +2047,23 @@ const generateApplication = useCallback(async () => {
                           transition={{
                             duration: 1,
                             ease: "easeOut",
-                            delay: 0.5,
+                            delay: 1.5,
                           }}
                           whileHover={{
-                            scale: prompt.trim() ? 1.05 : 1,
-                            boxShadow: prompt.trim() ? "0 10px 25px rgba(96, 165, 250, 0.3)" : "none",
+                            scale: isConfigValid && prompt.trim() ? 1.05 : 1,
+                            boxShadow:
+                              isConfigValid && prompt.trim()
+                                ? "0 10px 25px rgba(96, 165, 250, 0.3)"
+                                : "none",
                           }}
-                          whileTap={{ scale: prompt.trim() ? 0.95 : 1 }}
+                          whileTap={{
+                            scale: isConfigValid && prompt.trim() ? 0.95 : 1,
+                          }}
                           className="w-full px-7 rounded-lg py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium flex items-center justify-center gap-2"
                           onClick={handleSubmit}
-                          disabled={isLoading || !prompt.trim()}
+                          disabled={
+                            isLoading || !prompt.trim() || !isConfigValid
+                          }
                         >
                           <motion.span
                             animate={
@@ -1941,12 +2095,21 @@ const generateApplication = useCallback(async () => {
                                   }}
                                   className="w-4 h-4 border-2 border-white border-t-transparent rounded-full"
                                 />
-                                Creating Project...
+                                {workflowActive
+                                  ? "Analyzing..."
+                                  : "Creating Project..."}
+                              </>
+                            ) : !isConfigValid ? (
+                              "Configure Backend First"
+                            ) : workflowActive ? (
+                              <>
+                                <Sparkles className="w-4 h-4" />
+                                Generate Design
                               </>
                             ) : (
                               <>
                                 <Sparkles className="w-4 h-4" />
-                                Create Project
+                                Generate
                               </>
                             )}
                           </motion.span>
@@ -2086,7 +2249,7 @@ const generateApplication = useCallback(async () => {
         onSubmit={handleSupabaseConfigSubmit}
         initialConfig={supabaseConfig || {}}
       />
-      
+
       {/* Expandable Design Preview Modal */}
       <ExpandableDesignPreview
         designChoices={selectedDesignForPreview || {}}
@@ -2096,7 +2259,9 @@ const generateApplication = useCallback(async () => {
           setShowDesignPreview(false);
           generateApplication();
         }}
-        projectName={selectedDesignForPreview ? "Design Preview" : "Project Preview"}
+        projectName={
+          selectedDesignForPreview ? "Design Preview" : "Project Preview"
+        }
       />
     </>
   );
