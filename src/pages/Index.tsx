@@ -744,9 +744,9 @@ const Index = () => {
     null
   );
   const [showProjectTypeSelector, setShowProjectTypeSelector] = useState(true);
-  const [selectedProjectType, setSelectedProjectType] = useState<
-    "frontend" | "fullstack" | null
-  >(null);
+  // const [selectedProjectType, setSelectedProjectType] = useState<
+  //   "frontend" | "fullstack" | null
+  // >(null);
   const [isConfigValid, setIsConfigValid] = useState(false);
 
   // Workflow states
@@ -866,7 +866,7 @@ const Index = () => {
         formData.append("userId", dbUser!.id.toString());
         formData.append("projectId", projectId.toString());
 
-        selectedImages.forEach((image, index) => {
+        selectedImages.forEach((image) => {
           formData.append("images", image);
         });
 
@@ -1062,7 +1062,7 @@ const Index = () => {
         return;
       }
 
-      setSelectedProjectType(projectType);
+      // setSelectedProjectType(projectType);
       setIsLoading(true);
 
       try {
