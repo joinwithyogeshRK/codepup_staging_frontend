@@ -22,6 +22,8 @@ export interface Project {
   name?: string;
   description?: string;
   deploymentUrl?: string;
+  previewUrl?: string;
+  url?: string;
   status?: "pending" | "building" | "ready" | "error";
   createdAt?: string;
   updatedAt?: string;

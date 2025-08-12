@@ -15,8 +15,6 @@ import type {
   LocationState
 } from '../types/index';
 
-
-
 export const useChatPageState = () => {
   // Basic states
   const [messages, setMessages] = useState<Message[]>([]);
@@ -47,8 +45,15 @@ export const useChatPageState = () => {
   const [isNavigating, setIsNavigating] = useState(false);
 
   // Streaming states
-  const [streamingData, setStreamingData] = useState<any>(null);
-  const [isStreamingModification, setIsStreamingModification] = useState(false);
+ // Streaming states
+const [streamingData, setStreamingData] = useState<any>(null);
+const [isStreamingModification, setIsStreamingModification] = useState(false);
+const [selectedImages, setSelectedImages] = useState<File[]>([]);
+const fileInputRef = useRef<HTMLInputElement>(null);
+// NEW: Asset upload states
+const [selectedAssets, setSelectedAssets] = useState<File[]>([]);
+const assetInputRef = useRef<HTMLInputElement>(null);
+const [uploadMode, setUploadMode] = useState<'images' | 'assets'>('images');
   const [isStreamingGeneration, setIsStreamingGeneration] = useState(false);
   const [streamingProgress, setStreamingProgress] = useState(0);
   const [streamingPhase, setStreamingPhase] = useState<string>("");
@@ -121,6 +126,12 @@ export const useChatPageState = () => {
     showModificationPanel, setShowModificationPanel,
     streamingData, setStreamingData,
     isStreamingModification, setIsStreamingModification,
+      selectedImages, setSelectedImages,
+  fileInputRef,
+   selectedAssets, setSelectedAssets,
+  assetInputRef,
+  uploadMode, setUploadMode,
+    
   };
 };
 
@@ -153,6 +164,7 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     setPrompt,
     setIsRetrying,
     setIsNavigating,
+    // streamingStats,
     workflowSteps,
     currentWorkflowStep,
     prompt,
@@ -166,7 +178,16 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     streamingProgress,
     isModifying, setIsModifying,
     canModify, setCanModify,
-    projectScope, setProjectScope
+    // modificationHistory, setModificationHistory,
+    // showModificationPanel, setShowModificationPanel,
+    // streamingData, setStreamingData,
+    // isStreamingModification, setIsStreamingModification,
+    projectScope, setProjectScope, // ADD this line
+    selectedImages, setSelectedImages,
+  // fileInputRef,
+    selectedAssets, setSelectedAssets,
+  // assetInputRef,
+  uploadMode, setUploadMode,
   } = state;
 
   // Refs
@@ -199,6 +220,7 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, []);
   // ADD this new function to get workflow steps based on scope
+  
   const getWorkflowSteps = useCallback((scope: 'frontend' | 'fullstack') => {
     if (scope === 'frontend') {
       return [
@@ -248,7 +270,7 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
   }, [scope, projectScope, setProjectScope]);
 
   // Get current user ID
-  const getCurrentUserId = useCallback((): number => {
+  const getCurrentUserId = useCallback(() => {
     if (passedUserId) {
       return passedUserId;
     }
@@ -268,33 +290,51 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
       return parseInt(storedUserId);
     }
 
-    return 1;
   }, [passedUserId]);
 // In hooks/useChatPage.ts
 // FIND your existing sendModificationRequest function and REPLACE it with this:
 
-const sendModificationRequest = useCallback(async (modificationPrompt: string) => {
+const sendModificationRequest = useCallback(async (modificationPrompt: string, images: File[] = [], assets: File[] = [])  => {
   if (!projectId || !modificationPrompt.trim()) return;
   
   setIsModifying(true);
+  // setIsStreamingModification(true);  // NEW
+  // setStreamingData(null);            // NEW
   setError("");
   
   try {
     console.log("🚀 Starting streaming modification request");
     console.log(getCurrentUserId())
-    const response = await fetch(`${baseUrl}/api/modify/stream`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        prompt: modificationPrompt,
-        userId: getCurrentUserId(),
-        deployedUrl: previewUrl,
-        projectId: projectId,
-        clerkId: clerkId,
-      }),
-    });
+   // Create FormData to handle both text and images
+// Create FormData to handle both text and files
+const formData = new FormData();
+formData.append('prompt', modificationPrompt);
+formData.append('userId', getCurrentUserId().toString());
+formData.append('deployedUrl', previewUrl);
+formData.append('projectId', projectId.toString());
+if (clerkId) {
+  formData.append('clerkId', clerkId);
+}
+
+// Determine which endpoint to use and add appropriate files
+let apiEndpoint = `${baseUrl}/api/modify/stream`;
+if (assets && assets.length > 0) {
+  // Use asset endpoint for assets
+  apiEndpoint = `${baseUrl}/api/modify/assets/stream`;
+  assets.forEach((asset) => {
+    formData.append('assets', asset);
+  });
+} else if (images && images.length > 0) {
+  // Use regular endpoint for images
+  images.forEach((image) => {
+    formData.append('images', image);
+  });
+}
+
+const response = await fetch(apiEndpoint, {
+  method: "POST",
+  body: formData,
+});
 
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
@@ -325,9 +365,16 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
             const eventData = JSON.parse(dataLine.slice(6));
             console.log(`📡 Streaming Event [${eventType}]:`, eventData);
             
+            // Update streaming data for display
+            // setStreamingData({
+            //   type: eventType,
+            //   ...eventData,
+            //   timestamp: new Date().toISOString()
+            // });
             
             // Handle different events
             if (eventType === 'complete') {
+              // setIsStreamingModification(false);
               setIsModifying(false);
               
               // Update preview URL if new one is provided - THIS IS KEY FOR NEW DEPLOYMENT URL
@@ -347,6 +394,7 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
               setMessages(prev => [...prev, successMessage]);
               
             } else if (eventType === 'error') {
+              // setIsStreamingModification(false);
               setIsModifying(false);
               setError(eventData.error || "Modification failed");
             }
@@ -361,6 +409,7 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
   } catch (error) {
     console.error("❌ Streaming modification failed:", error);
     setError("Failed to apply modification");
+    // setIsStreamingModification(false);
     setIsModifying(false);
   }
 }, [
@@ -370,7 +419,11 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
   previewUrl,
   clerkId,
   setIsModifying,
+  // setIsStreamingModification,   // NEW DEPENDENCY
+  // setStreamingData,    
+  selectedImages,         // NEW DEPENDENCY
   setError,
+    selectedAssets, 
   setPreviewUrl,
   setMessages
 ]);
@@ -454,6 +507,102 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
     setShowCodeStream,
   ]);
 
+  // NEW: Add these image handling functions
+const handleImageSelect = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+  const files = Array.from(event.target.files || []);
+  const validImages = files.filter(file => {
+    const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    
+    if (!validTypes.includes(file.type)) {
+      setError(`Invalid file type: ${file.name}. Use JPG, PNG, GIF, or WebP.`);
+      return false;
+    }
+    
+    if (file.size > maxSize) {
+      setError(`File too large: ${file.name}. Maximum size is 5MB.`);
+      return false;
+    }
+    
+    return true;
+  });
+  
+  setSelectedImages(prev => [...prev, ...validImages].slice(0, 10)); // Max 10 images
+  
+  // Clear the input
+  if (event.target) {
+    event.target.value = '';
+  }
+}, [setSelectedImages, setError]);
+
+const removeImage = useCallback((index: number) => {
+  setSelectedImages(prev => prev.filter((_, i) => i !== index));
+}, [setSelectedImages]);
+
+const clearSelectedImages = useCallback(() => {
+  setSelectedImages([]);
+}, [setSelectedImages]);
+
+// NEW: Asset handling functions
+const handleAssetSelect = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+  const files = Array.from(event.target.files || []);
+  const validAssets = files.filter(file => {
+    const validTypes = [
+      // Images (Claude-supported)
+      'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+      // Images (basic integration) - EXPANDED ICO SUPPORT
+      'image/svg+xml', 
+      'image/ico',           // Standard ICO
+      'image/x-icon',        // Alternative ICO
+      'image/vnd.microsoft.icon', // Microsoft ICO
+      'image/bmp', 'image/tiff',
+      // Other assets
+      'application/pdf', 'text/plain', 'application/json',
+      'audio/mpeg', 'audio/wav', 'audio/ogg', 
+      'video/mp4', 'video/webm',
+      'font/woff', 'font/woff2', 'font/ttf', 'font/otf',
+      'text/css', 'application/javascript', 'application/zip'
+    ];
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    
+    // Check file type
+    if (!validTypes.includes(file.type)) {
+      console.log(`🚫 Invalid asset type: ${file.name} (${file.type})`);
+      setError(`Invalid asset type: ${file.name} (${file.type}). Check supported formats.`);
+      return false;
+    }
+    
+    // Check file size
+    if (file.size > maxSize) {
+      setError(`Asset too large: ${file.name}. Maximum size is 10MB.`);
+      return false;
+    }
+    
+    console.log(`✅ Valid asset: ${file.name} (${file.type})`);
+    return true;
+  });
+  
+  setSelectedAssets(prev => [...prev, ...validAssets].slice(0, 20)); // Max 20 assets
+  
+  if (event.target) {
+    event.target.value = '';
+  }
+}, [setSelectedAssets, setError]);
+
+const removeAsset = useCallback((index: number) => {
+  setSelectedAssets(prev => prev.filter((_, i) => i !== index));
+}, [setSelectedAssets]);
+
+const clearSelectedAssets = useCallback(() => {
+  setSelectedAssets([]);
+}, [setSelectedAssets]);
+
+const toggleUploadMode = useCallback(() => {
+  setUploadMode(prev => prev === 'images' ? 'assets' : 'images');
+  // Clear current selections when switching modes
+  setSelectedImages([]);
+  setSelectedAssets([]);
+}, [setUploadMode, setSelectedImages, setSelectedAssets]);
   // ENHANCED: Improved chunk processing for better file display
   const processChunkQueue = useCallback(async () => {
     if (isProcessingQueue.current || chunkProcessingQueue.current.length === 0) {
@@ -498,7 +647,7 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string) =
 
   // ENHANCED: Streaming data handler with prominent code display
   const handleStreamingData = useCallback(
-    (data: StreamingProgressData) => {
+    (data: StreamingProgressData, _projId: number) => {
       console.log("📡 Streaming data received:", data.type, data.message);
 
       switch (data.type) {
@@ -751,10 +900,41 @@ const loadProject = useCallback(
     currentProjectId.current = projId;
 
     try {
-      const res = await axios.get<Project>(`${baseUrl}/api/projects/${projId}`);
-      const project = res.data;
+      const res = await axios.get(`${baseUrl}/api/projects/container/${projId}`);
+      const responseData = res.data;
 
-      console.log(`📂 Project ${projId} loaded:`, project);
+      console.log(`📂 Project ${projId} response:`, responseData);
+      console.log("🔍 DEBUG - Response type:", typeof responseData);
+      console.log("🔍 DEBUG - Is string:", typeof responseData === 'string');
+
+      let project: Project;
+      let deploymentUrl: string;
+
+      // Handle different response formats
+      if (typeof responseData === 'string') {
+        // Backend returns just the URL string
+        console.log("✅ Backend returned URL string directly");
+        deploymentUrl = responseData.trim();
+        
+        // Create a project object
+        project = {
+          id: projId,
+          name: `Project ${projId}`,
+          deploymentUrl: deploymentUrl,
+          status: "ready"
+        };
+      } else if (responseData && typeof responseData === 'object') {
+        // Backend returns an object
+        console.log("✅ Backend returned project object");
+        project = responseData;
+        deploymentUrl = project.deploymentUrl || project.previewUrl || project.url || '';
+      } else {
+        throw new Error("Invalid response format from backend");
+      }
+
+      console.log(`📂 Processed project:`, project);
+      console.log(`🔗 Deployment URL:`, deploymentUrl);
+
       setCurrentProject(project);
       setCurrentProjectInfo({
         id: projId,
@@ -762,14 +942,16 @@ const loadProject = useCallback(
         isVerified: true,
       });
 
-      if (project.deploymentUrl) {
-        setPreviewUrl(project.deploymentUrl);
+      if (deploymentUrl && deploymentUrl.trim().length > 0) {
+        const trimmedUrl = deploymentUrl.trim();
+        console.log("✅ Setting preview URL:", trimmedUrl);
+        setPreviewUrl(trimmedUrl);
         setProjectStatus("ready");
         setCanModify(true);
-        console.log("🔧 Setting canModify to TRUE for project with deploymentUrl:", project.deploymentUrl); // DEBUG LOG
+        console.log("🔧 ✅ Setting canModify to TRUE for project with URL:", trimmedUrl);
       } else {
         setProjectStatus("idle");
-        console.log("🔧 NOT setting canModify - no deploymentUrl. Project:", project); // DEBUG LOG
+        console.log("🔧 ❌ NOT setting canModify - no valid URL found");
       }
     } catch (error) {
       console.error(`❌ Failed to load project ${projId}:`, error);
@@ -781,8 +963,8 @@ const loadProject = useCallback(
       setProjectStatus("error");
     }
   },
-  [baseUrl, projectStatus, setError, setProjectStatus, setCurrentProject, 
-   setCurrentProjectInfo, setPreviewUrl, setCanModify]
+  [baseUrl, projectStatus, setError, setProjectStatus, setCurrentProject,
+    setCurrentProjectInfo, setPreviewUrl, setCanModify]
 );
 
   // Load project messages
@@ -846,43 +1028,31 @@ const loadProject = useCallback(
     try {
       console.log(`🎨 Starting streaming generation for project ${projId} with scope: ${projectScope}`);
 
+      if (!supabaseConfig) {
+        throw new Error("Supabase configuration is missing");
+      }
+
       // 🔥 CHOOSE ROUTE BASED ON SCOPE
       const apiRoute = projectScope === 'frontend' 
         ? '/api/design/generateFrontendOnly'  // Frontend-only route
         : '/api/design/generate-frontend';    // Fullstack route (main + admin)
 
       console.log(`🎯 Using API route: ${apiRoute} for scope: ${projectScope}`);
-      
-      // Only require supabaseConfig for fullstack projects
-      if (projectScope === 'fullstack' && !supabaseConfig) {
-        throw new Error("Supabase configuration is missing for fullstack project");
-      }
-      
-      // Prepare request body based on project scope
-      const requestBody = {
-        projectId: projId,
-        userId: getCurrentUserId(),
-        clerkId: clerkId,
-      };
-      
-      // Only include supabaseConfig for fullstack projects
-      if (projectScope === 'fullstack' && supabaseConfig) {
-        Object.assign(requestBody, {
-          supabaseUrl: supabaseConfig.supabaseUrl,
-          supabaseAnonKey: supabaseConfig.supabaseAnonKey,
-          supabaseToken: supabaseConfig.supabaseToken,
-          databaseUrl: supabaseConfig.databaseUrl,
-        });
-      }
-      
-      console.log("Request body prepared:", Object.keys(requestBody));
 
       const response = await fetch(`${baseUrl}${apiRoute}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(requestBody),
+        body: JSON.stringify({
+          projectId: projId,
+          supabaseUrl: supabaseConfig.supabaseUrl,
+          supabaseAnonKey: supabaseConfig.supabaseAnonKey,
+          supabaseToken: supabaseConfig.supabaseToken,
+          databaseUrl: supabaseConfig.databaseUrl,
+          userId: getCurrentUserId(),
+          clerkId: clerkId,
+        }),
       });
 
       if (!response.ok) {
@@ -915,7 +1085,7 @@ const loadProject = useCallback(
               // Process streaming data with proper throttling
               chunkCount++;
               if (chunkCount % 2 === 0 || data.type === "chunk" || data.type === "result") {
-                handleStreamingData(data);
+                handleStreamingData(data, projId);
               }
             } catch (e) {
               console.warn("Error parsing streaming data:", e);
@@ -964,14 +1134,10 @@ const startCompleteWorkflow = useCallback(
       return;
     }
 
-    // Only require supabaseConfig for fullstack projects
-    if (projectScope === 'fullstack' && (!supabaseConfig || !supabaseConfig.supabaseUrl || !supabaseConfig.supabaseAnonKey)) {
-      setError("Supabase configuration is missing. Please ensure backend is properly configured for fullstack projects.");
+    if (!supabaseConfig || !supabaseConfig.supabaseUrl || !supabaseConfig.supabaseAnonKey) {
+      setError("Supabase configuration is missing. Please ensure backend is properly configured.");
       return;
     }
-    
-    // Log the project scope to help with debugging
-    console.log(`Project scope for workflow: ${projectScope}`);
 
     resetStreamingState();
 
@@ -1218,7 +1384,7 @@ useEffect(() => {
   };
 
   // More precise detection for actual refresh vs tab switch
-  const handleBeforeUnload = () => {
+  const handleBeforeUnload = (_event: BeforeUnloadEvent) => {
     // This only triggers on actual page navigation/refresh/close
     handlePageUnload();
   };
@@ -1325,31 +1491,46 @@ useEffect(() => {
 }, []); // Empty dependency array - only runs on actual unmount
 
 // Place these useEffect hooks right before your return statement in useChatPageLogic
-  const handleSubmit = useCallback(async () => {
+const handleSubmit = useCallback(async () => {
   if (!prompt.trim() || isLoading || isStreamingGeneration || isWorkflowActive) return;
-  
-  console.log("🔍 DEBUG handleSubmit - canModify:", canModify); // ADD THIS DEBUG LINE
-  
-  if (canModify && !isWorkflowActive && !isStreamingGeneration) {
-    console.log("✅ Using MODIFICATION path");
-    
-    // ADD USER MESSAGE IMMEDIATELY (before the API call)
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      content: prompt,
-      type: "user", 
-      timestamp: new Date(),
-    };
-    setMessages((prev) => [...prev, userMessage]);
-    
-    const currentPrompt = prompt;
-    setPrompt("");
-    
-    await sendModificationRequest(currentPrompt);
-    return;
+ 
+  console.log("🔍 DEBUG handleSubmit - canModify:", canModify);
+  console.log("🖼️ DEBUG handleSubmit - selectedImages:", selectedImages.length);
+ 
+ if (canModify && !isWorkflowActive && !isStreamingGeneration) {
+  console.log("✅ Using MODIFICATION path");
+  console.log("🔍 Upload mode:", uploadMode);
+ 
+  // Create user message that includes file info based on upload mode
+  let fileInfo = '';
+  if (uploadMode === 'images' && selectedImages.length > 0) {
+    fileInfo = `\n\n📎 ${selectedImages.length} image${selectedImages.length > 1 ? 's' : ''} attached`;
+  } else if (uploadMode === 'assets' && selectedAssets.length > 0) {
+    fileInfo = `\n\n📁 ${selectedAssets.length} asset${selectedAssets.length > 1 ? 's' : ''} attached`;
   }
+  
+  const userMessage: Message = {
+    id: Date.now().toString(),
+    content: prompt + fileInfo,
+    type: "user",
+    timestamp: new Date(),
+  };
+  setMessages((prev) => [...prev, userMessage]);
+ 
+  const currentPrompt = prompt;
+  const currentImages = uploadMode === 'images' ? [...selectedImages] : [];
+  const currentAssets = uploadMode === 'assets' ? [...selectedAssets] : [];
+  
+  // Clear prompt and files immediately
+  setPrompt("");
+  setSelectedImages([]);
+  setSelectedAssets([]);
+ 
+  await sendModificationRequest(currentPrompt, currentImages, currentAssets);
+  return;
+}
 
-  console.log("⚠️ Using WORKFLOW path"); // ADD THIS DEBUG LINE
+  console.log("⚠️ Using WORKFLOW path");
   console.log("📝 User submitted prompt:", prompt);
   setIsLoading(true);
   setError("");
@@ -1364,6 +1545,10 @@ useEffect(() => {
   setMessages((prev) => [...prev, newMessage]);
   const currentPrompt = prompt;
   setPrompt("");
+  // Clear images for workflow path too (though they won't be used)
+// Clear files for workflow path too (though they won't be used)
+setSelectedImages([]);
+setSelectedAssets([]);
 
   try {
     if (projectId) {
@@ -1386,19 +1571,26 @@ useEffect(() => {
   } finally {
     setIsLoading(false);
   }
-}, [  prompt, 
-  isLoading, 
-  isModifying,           // NEW
-  canModify,             // NEW
-  isWorkflowActive, 
-  isStreamingGeneration, 
-  projectId, 
-  startCompleteWorkflow, 
-  sendModificationRequest, // NEW
-  setIsLoading, 
-  setError, 
-  setMessages, 
-  setPrompt]);
+},[
+  prompt,
+  isLoading,
+  isModifying,
+  canModify,
+  isWorkflowActive,
+  isStreamingGeneration,
+  projectId,
+  selectedImages,
+  selectedAssets,        // NEW: Add selectedAssets
+  uploadMode,            // NEW: Add uploadMode
+  startCompleteWorkflow,
+  sendModificationRequest,
+  setIsLoading,
+  setError,
+  setMessages,
+  setPrompt,
+  setSelectedImages,
+  setSelectedAssets,     // NEW: Add setSelectedAssets
+]);
 
   const handleKeyPress = useCallback(
     (e: React.KeyboardEvent) => {
@@ -1468,14 +1660,7 @@ useEffect(() => {
 
   const initialize = async () => {
     console.log("🚀 ChatPage initialization started");
-    console.log("🔍 Navigation state:", { 
-      fromWorkflow, 
-      navPrompt, 
-      projectId, 
-      existingProject,
-      scope,
-      supabaseConfig: supabaseConfig ? "exists" : "missing"
-    });
+    console.log("🔍 Navigation state:", { fromWorkflow, navPrompt, projectId, existingProject });
     
     if (fromWorkflow || navPrompt) {
       setIsNavigating(true);
@@ -1491,7 +1676,6 @@ useEffect(() => {
     try {
       if (fromWorkflow && projectId) {
         console.log("🎨 AUTO-STARTING WORKFLOW FROM INDEX PAGE");
-        console.log("Project scope for initialization:", scope);
         
         // Load the project first
         await loadProject(projectId);
@@ -1650,5 +1834,12 @@ useEffect(() => {
   toggleCodeStreamVisibility,
   shouldShowCodeStreamAsMain,
   sendModificationRequest,
+  handleImageSelect,
+  removeImage,
+  clearSelectedImages,
+  handleAssetSelect,
+  removeAsset,
+  clearSelectedAssets,
+  toggleUploadMode,
 };
 };

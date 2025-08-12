@@ -1,6 +1,7 @@
-// components/ChatPage.tsx - ENHANCED WITH DEPLOY BUTTON
+// components/ChatPage.tsx - COMBINED WITH ALL FUNCTIONALITIES
 
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useContext, useEffect, useState, useCallback, useRef } from "react";
+import { MyContext } from "../context/FrontendStructureContext";
 import {
   Send,
   Code,
@@ -16,13 +17,21 @@ import {
   Monitor,
   Rocket, // Added for deploy button
   CheckCircle, // Added for success states
+  Plus, // Added for image upload
 } from "lucide-react";
-import { StreamingCodeDisplay } from "./streaming";
+import { 
+  StreamingCodeDisplay
+  // FileCompletionTracker 
+} from "./streaming";
 import { useChatPageState, useChatPageLogic } from "../hooks/chatpage_hooks";
 import { v4 as uuidv4 } from "uuid";
 import CopyLinkButton from "../components/CopyToClip";
+import type { ContextValue } from "../types/index";
 
 const ChatPage: React.FC = () => {
+  const context = useContext(MyContext);
+  const { /* value */ } = context as ContextValue;
+  
   // Use custom hooks for state and logic
   const state = useChatPageState();
   const logic = useChatPageLogic(state);
@@ -39,59 +48,80 @@ const ChatPage: React.FC = () => {
   const [isDeploying, setIsDeploying] = useState(false);
   const [deploymentUrl, setDeploymentUrl] = useState<string | null>(null);
   const [deployError, setDeployError] = useState<string | null>(null);
-  const [lastDeployTime] = useState<Date | null>(null);
+  const [lastDeployTime, setLastDeployTime] = useState<Date | null>(null);
 
-  const {
-    // State
-    messages,
-    prompt,
-    isLoading,
-    previewUrl,
-    error,
-    projectStatus,
-    isStreamingResponse,
-    isServerHealthy,
-    isRetrying,
-    currentProject,
-    isWorkflowActive,
-    currentWorkflowStep,
-    workflowProgress,
-    workflowSteps,
-    isNavigating,
-    isStreamingGeneration,
-    streamingProgress,
-    streamingPhase,
-    streamingCodeContent,
-    generatedFiles,
-    currentGeneratingFile,
-    showCodeStream,
-    currentProjectInfo,
-    streamingData,
-    isStreamingModification,
-    isModifying,
-    projectScope,
-    setPreviewUrl,
-    setMessages,
+const {
+  // State
+  messages,
+  prompt,
+  isLoading,
+  previewUrl,
+  error,
+  projectStatus,
+  isStreamingResponse,
+  isServerHealthy,
+  isRetrying,
+  currentProject,
+  isWorkflowActive,
+  currentWorkflowStep,
+  workflowProgress,
+  workflowSteps,
+  isNavigating,
+  isStreamingGeneration,
+  streamingProgress,
+  streamingPhase,
+  // streamingMessage,
+  // streamingStats,
+  // showStreamingDetails,
+  streamingCodeContent,
+  generatedFiles,
+  currentGeneratingFile,
+  showCodeStream,
+  currentProjectInfo,
+  streamingData,
+  isStreamingModification,
+  isModifying,
+  projectScope,
+  selectedImages, 
+  // setSelectedImages,
+  fileInputRef,
+  // NEW: Add asset state
+  selectedAssets,
+  assetInputRef,
+  uploadMode,
+  setPreviewUrl,
+  setMessages,
+  setError,
+} = state;
 
-
-    setError,
-  } = state;
-
-  const {
-    // Functions
-    scrollToBottom,
-    clearConversation,
-    stopWorkflow,
-    handlePromptChange,
-    handleSubmit,
-    handleKeyPress,
-    retryConnection,
-    messagesEndRef,
-    projectId,
-    fromWorkflow,
-    existingProject,
-    getWorkflowSteps,
-  } = logic;
+ const {
+  // Functions
+  scrollToBottom,
+  clearConversation,
+  stopWorkflow,
+  handlePromptChange,
+  handleSubmit,
+  handleKeyPress,
+  retryConnection,
+  // formatDuration,
+  // formatSpeed,
+  messagesEndRef,
+  projectId,
+  // passedUserId,
+  // clerkId,
+  fromWorkflow,
+  existingProject,
+  // scope,
+  getWorkflowSteps,
+  handleImageSelect,
+  removeImage,
+  clearSelectedImages,
+  // NEW: Add asset functions
+  handleAssetSelect,
+  removeAsset,
+  clearSelectedAssets,
+  toggleUploadMode,
+} = logic;
 
   // Deploy function
   const handleDeploy = useCallback(async () => {
@@ -137,9 +167,8 @@ const ChatPage: React.FC = () => {
       const deployedUrl = await response.json();
 
       setShareAbleUrl(deployedUrl);
-      // console.log(`✅ Deployment successful: ${deployedUrl}`);
-      // setDeploymentUrl(deployedUrl);
-      // setLastDeployTime(new Date());
+      setDeploymentUrl(deployedUrl);
+      setLastDeployTime(new Date());
 
       // Add success message to chat
       const successMessage = {
@@ -255,72 +284,6 @@ const ChatPage: React.FC = () => {
     },
     [previewUrl, generateCacheBustingUrl, setPreviewUrl]
   );
-
-  // Handle modification complete with enhanced iframe refresh
-  // const handleModificationComplete = useCallback(
-  //   (data: any) => {
-  //     console.log("✅ Modification complete, refreshing preview...", data);
-
-  //     // Update preview URL if provided
-  //     if (data.previewUrl) {
-  //       setPreviewUrl(data.previewUrl);
-  //     }
-
-  //     // Force comprehensive iframe refresh after a delay
-  //     setTimeout(() => {
-  //       forceIframeRefresh("all");
-  //     }, 1000);
-
-  //     // Show success message
-  //     const successMessage = {
-  //       id: uuidv4(),
-  //       type: "assistant" as const,
-  //       content: `✅ Modification complete! ${
-  //         data.filesUpdated || 0
-  //       } files updated${
-  //         data.hotReload ? " with hot reload" : ""
-  //       }. Preview refreshed automatically.`,
-  //       timestamp: new Date(),
-  //       workflowStep:
-  //         data.containerStatus === "open"
-  //           ? "Hot Reload Complete"
-  //           : "Container Restart Complete",
-  //     };
-  //     setMessages((prev: any) => [...prev, successMessage]);
-  //   },
-  //   [forceIframeRefresh, setPreviewUrl, setMessages]
-  // );
-
-  // // Enhanced SSE message handler
-  // const handleSSEMessage = useCallback(
-  //   (eventType: string, data: any) => {
-  //     switch (eventType) {
-  //       case "progress":
-  //         // Handle progress updates
-  //         break;
-
-  //       case "complete":
-  //         setIsStreamingModification(false);
-  //         setIsModifying(false);
-
-  //         // Handle iframe refresh on completion
-  //         handleModificationComplete(data);
-  //         break;
-
-  //       case "error":
-  //         setIsStreamingModification(false);
-  //         setIsModifying(false);
-  //         setError(data.error || "Modification failed");
-  //         break;
-  //     }
-  //   },
-  //   [
-  //     handleModificationComplete,
-  //     setIsStreamingModification,
-  //     setIsModifying,
-  //     setError,
-  //   ]
-  // );
 
   // Generate cache-busted preview URL
   const cacheBustedPreviewUrl = React.useMemo(() => {
@@ -944,84 +907,270 @@ const ChatPage: React.FC = () => {
         </div>
 
         {/* Input Area */}
-        <div className="p-4 bg-black/30 backdrop-blur-sm border-t border-slate-700/50">
-          <div className="relative">
-            <textarea
-              className="w-full bg-black/50 border border-slate-600/50 rounded-xl text-white p-3 pr-10 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 resize-none transition-all duration-200 placeholder-slate-400 text-sm"
-              value={prompt}
-              onChange={handlePromptChange}
-              onKeyPress={handleKeyPress}
-              placeholder={
-                isServerHealthy === false
-                  ? "Server offline..."
-                  : isWorkflowActive || isStreamingGeneration
-                  ? "Workflow in progress..."
-                  : isModifying || isStreamingModification
-                  ? "Modification in progress..."
-                  : isDeploying
-                  ? "Deployment in progress..."
-                  : "Describe your project or changes..."
-              }
-              rows={2}
-              disabled={
-                isLoading ||
-                projectStatus === "loading" ||
-                projectStatus === "fetching" ||
-                isStreamingResponse ||
-                isStreamingGeneration ||
-                isWorkflowActive ||
-                isNavigating ||
-                isServerHealthy === false ||
-                isModifying ||
-                isStreamingModification ||
-                isDeploying
-              }
-              maxLength={1000}
-            />
-            <button
-              onClick={handleSubmit}
-              disabled={
-                isLoading ||
-                projectStatus === "loading" ||
-                projectStatus === "fetching" ||
-                isStreamingResponse ||
-                isStreamingGeneration ||
-                isWorkflowActive ||
-                isNavigating ||
-                isServerHealthy === false ||
-                isModifying ||
-                isStreamingModification ||
-                isDeploying
-              }
-              className="absolute bottom-2 right-2 p-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-600 disabled:cursor-not-allowed rounded-lg transition-colors duration-200"
-            >
-              {isLoading ||
-              isStreamingResponse ||
-              isStreamingGeneration ||
-              isWorkflowActive ||
-              isModifying ||
-              isStreamingModification ||
-              isDeploying ? (
-                <Loader2 className="w-4 h-4 text-white animate-spin" />
-              ) : (
-                <Send className="w-4 h-4 text-white" />
-              )}
-            </button>
-          </div>
-          <div className="flex items-center justify-between mt-2 text-xs text-slate-400">
-            <span>
-              {isServerHealthy === false
-                ? "Server offline - check connection"
-                : isWorkflowActive || isStreamingGeneration
-                ? "Complete workflow in progress..."
-                : isDeploying
-                ? "Deployment in progress..."
-                : "Enter to send, Shift+Enter for new line"}
-            </span>
-            <span>{prompt.length}/1000</span>
-          </div>
-        </div>
+     
+<div className="p-4 bg-black/30 backdrop-blur-sm border-t border-slate-700/50">
+  {/* File Preview Area - Shows images or assets based on upload mode */}
+  {((uploadMode === 'images' && selectedImages.length > 0) || 
+    (uploadMode === 'assets' && selectedAssets.length > 0)) && (
+    <div className="mb-3 p-2 bg-slate-800/50 rounded-lg border border-slate-600/50">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs text-slate-300">
+          {uploadMode === 'images' 
+            ? `${selectedImages.length} image${selectedImages.length > 1 ? "s" : ""} selected`
+            : `${selectedAssets.length} asset${selectedAssets.length > 1 ? "s" : ""} selected`
+          }
+        </span>
+        <button
+          onClick={() => uploadMode === 'images' ? clearSelectedImages() : clearSelectedAssets()}
+          className="text-xs text-red-400 hover:text-red-300"
+        >
+          Clear all
+        </button>
       </div>
+      <div className="flex gap-2 overflow-x-auto">
+        {uploadMode === 'images' ? (
+          // Image previews
+          selectedImages.map((image, index) => (
+            <div key={index} className="relative flex-shrink-0">
+              <img
+                src={URL.createObjectURL(image)}
+                alt={`Preview ${index + 1}`}
+                className="w-12 h-12 object-cover rounded border border-slate-600"
+              />
+              <button
+                onClick={() => removeImage(index)}
+                className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full text-xs flex items-center justify-center"
+              >
+                ×
+              </button>
+            </div>
+          ))
+        ) : (
+          // Asset previews
+          selectedAssets.map((asset, index) => (
+            <div key={index} className="relative flex-shrink-0">
+              <div className="w-12 h-12 bg-slate-700 rounded border border-slate-600 flex items-center justify-center">
+                {asset.type.startsWith('image/') ? (
+                  <img
+                    src={URL.createObjectURL(asset)}
+                    alt={asset.name}
+                    className="w-full h-full object-cover rounded"
+                  />
+                ) : (
+                  <span className="text-xs text-slate-300 font-mono">
+                    {asset.name.split('.').pop()?.toUpperCase() || 'FILE'}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => removeAsset(index)}
+                className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full text-xs flex items-center justify-center"
+              >
+                ×
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  )}
+
+  <div className="relative">
+    <textarea
+      className="w-full bg-black/50 border border-slate-600/50 rounded-xl text-white p-3 pr-32 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 resize-none transition-all duration-200 placeholder-slate-400 text-sm"
+      value={prompt}
+      onChange={handlePromptChange}
+      onKeyPress={handleKeyPress}
+      placeholder={
+        isServerHealthy === false
+          ? "Server offline..."
+          : isWorkflowActive || isStreamingGeneration
+          ? "Workflow in progress..."
+          : isModifying || isStreamingModification
+          ? "Modification in progress..."
+          : isDeploying
+          ? "Deployment in progress..."
+          : uploadMode === 'images'
+          ? "Describe your project or changes... (Images mode)"
+          : "Describe your project or changes... (Assets mode)"
+      }
+      rows={2}
+      disabled={
+        isLoading ||
+        projectStatus === "loading" ||
+        projectStatus === "fetching" ||
+        isStreamingResponse ||
+        isStreamingGeneration ||
+        isWorkflowActive ||
+        isNavigating ||
+        isServerHealthy === false ||
+        isModifying ||
+        isStreamingModification ||
+        isDeploying
+      }
+      maxLength={1000}
+    />
+
+    {/* Upload Mode Toggle */}
+    <div className="absolute bottom-2 right-20 flex items-center bg-slate-700/50 rounded-lg p-1">
+      <button
+        onClick={toggleUploadMode}
+        disabled={
+          isLoading ||
+          projectStatus === "loading" ||
+          projectStatus === "fetching" ||
+          isStreamingResponse ||
+          isStreamingGeneration ||
+          isWorkflowActive ||
+          isNavigating ||
+          isServerHealthy === false ||
+          isModifying ||
+          isStreamingModification ||
+          isDeploying
+        }
+        className={`px-2 py-1 text-xs rounded transition-colors duration-200 ${
+          uploadMode === 'images' 
+            ? 'bg-blue-600 text-white' 
+            : 'text-slate-400 hover:text-white'
+        }`}
+        title="Switch to image upload"
+      >
+        🖼️
+      </button>
+      <button
+        onClick={toggleUploadMode}
+        disabled={
+          isLoading ||
+          projectStatus === "loading" ||
+          projectStatus === "fetching" ||
+          isStreamingResponse ||
+          isStreamingGeneration ||
+          isWorkflowActive ||
+          isNavigating ||
+          isServerHealthy === false ||
+          isModifying ||
+          isStreamingModification ||
+          isDeploying
+        }
+        className={`px-2 py-1 text-xs rounded transition-colors duration-200 ${
+          uploadMode === 'assets' 
+            ? 'bg-purple-600 text-white' 
+            : 'text-slate-400 hover:text-white'
+        }`}
+        title="Switch to asset upload"
+      >
+        📁
+      </button>
+    </div>
+
+    {/* File Upload Inputs */}
+    <input
+      type="file"
+      ref={fileInputRef}
+      onChange={handleImageSelect}
+      accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml,image/ico,image/x-icon,image/vnd.microsoft.icon,image/bmp,image/tiff"
+      multiple
+      className="hidden"
+    />
+    <input
+      type="file"
+      ref={assetInputRef}
+      onChange={handleAssetSelect}
+      accept="image/*,application/pdf,text/plain,application/json,audio/*,video/*,font/*,text/css,application/javascript,application/zip"
+      multiple
+      className="hidden"
+    />
+
+    {/* Upload Button */}
+    <button
+      onClick={() => uploadMode === 'images' ? fileInputRef.current?.click() : assetInputRef.current?.click()}
+      disabled={
+        isLoading ||
+        projectStatus === "loading" ||
+        projectStatus === "fetching" ||
+        isStreamingResponse ||
+        isStreamingGeneration ||
+        isWorkflowActive ||
+        isNavigating ||
+        isServerHealthy === false ||
+        isModifying ||
+        isStreamingModification ||
+        isDeploying
+      }
+      className={`absolute bottom-2 right-12 p-1.5 rounded-lg transition-colors duration-200 ${
+        uploadMode === 'images'
+          ? 'bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700'
+          : 'bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700'
+      } disabled:cursor-not-allowed`}
+      title={uploadMode === 'images' ? 'Add images' : 'Add assets (fonts, media, docs, etc.)'}
+    >
+      <Plus className="w-4 h-4 text-white" />
+    </button>
+
+    {/* SEND BUTTON - THIS WAS MISSING! */}
+    <button
+      onClick={handleSubmit}
+      disabled={
+        !prompt.trim() ||
+        isLoading ||
+        projectStatus === "loading" ||
+        projectStatus === "fetching" ||
+        isStreamingResponse ||
+        isStreamingGeneration ||
+        isWorkflowActive ||
+        isNavigating ||
+        isServerHealthy === false ||
+        isModifying ||
+        isStreamingModification ||
+        isDeploying
+      }
+      className={`absolute bottom-2 right-2 p-1.5 rounded-lg transition-colors duration-200 ${
+        prompt.trim() && 
+        !isLoading && 
+        projectStatus !== "loading" && 
+        projectStatus !== "fetching" && 
+        !isStreamingResponse && 
+        !isStreamingGeneration && 
+        !isWorkflowActive && 
+        !isNavigating && 
+        isServerHealthy !== false && 
+        !isModifying && 
+        !isStreamingModification && 
+        !isDeploying
+          ? 'bg-blue-600 hover:bg-blue-500 text-white'
+          : 'bg-slate-700 text-slate-400 cursor-not-allowed'
+      }`}
+      title="Send message"
+    >
+      {isLoading || 
+       isStreamingResponse || 
+       isStreamingGeneration || 
+       isWorkflowActive || 
+       isModifying || 
+       isStreamingModification ? (
+        <Loader2 className="w-4 h-4 animate-spin" />
+      ) : (
+        <Send className="w-4 h-4" />
+      )}
+    </button>
+  </div>
+  
+  <div className="flex items-center justify-between mt-2 text-xs text-slate-400">
+    <span>
+      {isServerHealthy === false
+        ? "Server offline - check connection"
+        : isWorkflowActive || isStreamingGeneration
+        ? "Complete workflow in progress..."
+        : isDeploying
+        ? "Deployment in progress..."
+        : uploadMode === 'images'
+        ? "Images mode • Enter to send, Shift+Enter for new line"
+        : "Assets mode • Enter to send, Shift+Enter for new line"}
+    </span>
+    <span>{prompt.length}/1000</span>
+  </div>
+</div>
+</div>
 
       {/* Preview Section - 75% width */}
       <div className="w-3/4 flex flex-col bg-slate-900/50">
