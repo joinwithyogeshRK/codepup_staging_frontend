@@ -20,17 +20,18 @@ import {
   Plus, // Added for image upload
 } from "lucide-react";
 import { 
-  StreamingCodeDisplay
-  // FileCompletionTracker 
+  StreamingCodeDisplay, 
+  FileCompletionTracker 
 } from "./streaming";
 import { useChatPageState, useChatPageLogic } from "../hooks/chatpage_hooks";
 import { v4 as uuidv4 } from "uuid";
 import CopyLinkButton from "../components/CopyToClip";
 import type { ContextValue } from "../types/index";
+// Close upload menu when clicking outside
 
 const ChatPage: React.FC = () => {
   const context = useContext(MyContext);
-  const { /* value */ } = context as ContextValue;
+  const { value } = context as ContextValue;
   
   // Use custom hooks for state and logic
   const state = useChatPageState();
@@ -70,9 +71,9 @@ const {
   isStreamingGeneration,
   streamingProgress,
   streamingPhase,
-  // streamingMessage,
-  // streamingStats,
-  // showStreamingDetails,
+  streamingMessage,
+  streamingStats,
+  showStreamingDetails,
   streamingCodeContent,
   generatedFiles,
   currentGeneratingFile,
@@ -83,7 +84,7 @@ const {
   isModifying,
   projectScope,
   selectedImages, 
-  // setSelectedImages,
+  setSelectedImages,
   fileInputRef,
   // NEW: Add asset state
   selectedAssets,
@@ -92,6 +93,8 @@ const {
   setPreviewUrl,
   setMessages,
   setError,
+  showUploadMenu,
+setShowUploadMenu,
 } = state;
 
  const {
@@ -103,15 +106,15 @@ const {
   handleSubmit,
   handleKeyPress,
   retryConnection,
-  // formatDuration,
-  // formatSpeed,
+  formatDuration,
+  formatSpeed,
   messagesEndRef,
   projectId,
-  // passedUserId,
-  // clerkId,
+  passedUserId,
+  clerkId,
   fromWorkflow,
   existingProject,
-  // scope,
+  scope,
   getWorkflowSteps,
   handleImageSelect,
   removeImage,
@@ -120,9 +123,25 @@ const {
   handleAssetSelect,
   removeAsset,
   clearSelectedAssets,
-  toggleUploadMode,
+ toggleUploadMenu,
+selectUploadMode,
 } = logic;
+useEffect(() => {
+  const handleClickOutside = (event: MouseEvent) => {
+    if (showUploadMenu) {
+      const target = event.target as Element;
+      const uploadButton = target.closest('[data-upload-menu]');
+      if (!uploadButton) {
+        setShowUploadMenu(false);
+      }
+    }
+  };
 
+  document.addEventListener('mousedown', handleClickOutside);
+  return () => {
+    document.removeEventListener('mousedown', handleClickOutside);
+  };
+}, [showUploadMenu, setShowUploadMenu]);
   // Deploy function
   const handleDeploy = useCallback(async () => {
     if (!projectId) {
@@ -1011,57 +1030,7 @@ const {
       maxLength={1000}
     />
 
-    {/* Upload Mode Toggle */}
-    <div className="absolute bottom-2 right-20 flex items-center bg-slate-700/50 rounded-lg p-1">
-      <button
-        onClick={toggleUploadMode}
-        disabled={
-          isLoading ||
-          projectStatus === "loading" ||
-          projectStatus === "fetching" ||
-          isStreamingResponse ||
-          isStreamingGeneration ||
-          isWorkflowActive ||
-          isNavigating ||
-          isServerHealthy === false ||
-          isModifying ||
-          isStreamingModification ||
-          isDeploying
-        }
-        className={`px-2 py-1 text-xs rounded transition-colors duration-200 ${
-          uploadMode === 'images' 
-            ? 'bg-blue-600 text-white' 
-            : 'text-slate-400 hover:text-white'
-        }`}
-        title="Switch to image upload"
-      >
-        🖼️
-      </button>
-      <button
-        onClick={toggleUploadMode}
-        disabled={
-          isLoading ||
-          projectStatus === "loading" ||
-          projectStatus === "fetching" ||
-          isStreamingResponse ||
-          isStreamingGeneration ||
-          isWorkflowActive ||
-          isNavigating ||
-          isServerHealthy === false ||
-          isModifying ||
-          isStreamingModification ||
-          isDeploying
-        }
-        className={`px-2 py-1 text-xs rounded transition-colors duration-200 ${
-          uploadMode === 'assets' 
-            ? 'bg-purple-600 text-white' 
-            : 'text-slate-400 hover:text-white'
-        }`}
-        title="Switch to asset upload"
-      >
-        📁
-      </button>
-    </div>
+
 
     {/* File Upload Inputs */}
     <input
@@ -1082,8 +1051,11 @@ const {
     />
 
     {/* Upload Button */}
+<div className="absolute bottom-2 right-12" data-upload-menu>
+  <div className="relative">
+    {/* Upload Menu Button */}
     <button
-      onClick={() => uploadMode === 'images' ? fileInputRef.current?.click() : assetInputRef.current?.click()}
+      onClick={toggleUploadMenu}
       disabled={
         isLoading ||
         projectStatus === "loading" ||
@@ -1097,15 +1069,37 @@ const {
         isStreamingModification ||
         isDeploying
       }
-      className={`absolute bottom-2 right-12 p-1.5 rounded-lg transition-colors duration-200 ${
-        uploadMode === 'images'
-          ? 'bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700'
-          : 'bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700'
-      } disabled:cursor-not-allowed`}
-      title={uploadMode === 'images' ? 'Add images' : 'Add assets (fonts, media, docs, etc.)'}
+      className="p-1.5 bg-slate-700/50 hover:bg-slate-600/50 disabled:bg-slate-800/50 disabled:cursor-not-allowed rounded-lg transition-colors duration-200 border border-slate-600/50"
+      title="Add files"
     >
-      <Plus className="w-4 h-4 text-white" />
+      <Plus className="w-4 h-4 text-slate-300" />
     </button>
+
+    {/* Dropdown Menu */}
+    {showUploadMenu && (
+      <div className="absolute bottom-full right-0 mb-2 bg-black/90 backdrop-blur-sm border border-slate-600/50 rounded-lg shadow-xl py-1 min-w-[140px]">
+        <button
+          onClick={() => {
+            selectUploadMode('images');
+            fileInputRef.current?.click();
+          }}
+          className="w-full px-3 py-2 text-left text-sm text-slate-300 hover:bg-slate-700/50 hover:text-white transition-colors flex items-center gap-2"
+        >
+          🖼️ <span>Images</span>
+        </button>
+        <button
+          onClick={() => {
+            selectUploadMode('assets');
+            assetInputRef.current?.click();
+          }}
+          className="w-full px-3 py-2 text-left text-sm text-slate-300 hover:bg-slate-700/50 hover:text-white transition-colors flex items-center gap-2"
+        >
+          📁 <span>Assets</span>
+        </button>
+      </div>
+    )}
+  </div>
+</div>
 
     {/* SEND BUTTON - THIS WAS MISSING! */}
     <button

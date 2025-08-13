@@ -43,7 +43,7 @@ export const useChatPageState = () => {
   const [workflowProgress, setWorkflowProgress] = useState(0);
   const [workflowSteps, setWorkflowSteps] = useState<WorkflowStepData[]>([]);
   const [isNavigating, setIsNavigating] = useState(false);
-
+const [showUploadMenu, setShowUploadMenu] = useState(false);
   // Streaming states
  // Streaming states
 const [streamingData, setStreamingData] = useState<any>(null);
@@ -131,6 +131,7 @@ const [uploadMode, setUploadMode] = useState<'images' | 'assets'>('images');
    selectedAssets, setSelectedAssets,
   assetInputRef,
   uploadMode, setUploadMode,
+showUploadMenu, setShowUploadMenu,
     
   };
 };
@@ -164,7 +165,7 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     setPrompt,
     setIsRetrying,
     setIsNavigating,
-    // streamingStats,
+    streamingStats,
     workflowSteps,
     currentWorkflowStep,
     prompt,
@@ -178,16 +179,17 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     streamingProgress,
     isModifying, setIsModifying,
     canModify, setCanModify,
-    // modificationHistory, setModificationHistory,
-    // showModificationPanel, setShowModificationPanel,
-    // streamingData, setStreamingData,
-    // isStreamingModification, setIsStreamingModification,
+    modificationHistory, setModificationHistory,
+    showModificationPanel, setShowModificationPanel,
+    streamingData, setStreamingData,
+    isStreamingModification, setIsStreamingModification,
     projectScope, setProjectScope, // ADD this line
     selectedImages, setSelectedImages,
-  // fileInputRef,
+  fileInputRef,
     selectedAssets, setSelectedAssets,
-  // assetInputRef,
+  assetInputRef,
   uploadMode, setUploadMode,
+  showUploadMenu, setShowUploadMenu,
   } = state;
 
   // Refs
@@ -298,8 +300,8 @@ const sendModificationRequest = useCallback(async (modificationPrompt: string, i
   if (!projectId || !modificationPrompt.trim()) return;
   
   setIsModifying(true);
-  // setIsStreamingModification(true);  // NEW
-  // setStreamingData(null);            // NEW
+  setIsStreamingModification(true);  // NEW
+  setStreamingData(null);            // NEW
   setError("");
   
   try {
@@ -366,15 +368,15 @@ const response = await fetch(apiEndpoint, {
             console.log(`📡 Streaming Event [${eventType}]:`, eventData);
             
             // Update streaming data for display
-            // setStreamingData({
-            //   type: eventType,
-            //   ...eventData,
-            //   timestamp: new Date().toISOString()
-            // });
+            setStreamingData({
+              type: eventType,
+              ...eventData,
+              timestamp: new Date().toISOString()
+            });
             
             // Handle different events
             if (eventType === 'complete') {
-              // setIsStreamingModification(false);
+              setIsStreamingModification(false);
               setIsModifying(false);
               
               // Update preview URL if new one is provided - THIS IS KEY FOR NEW DEPLOYMENT URL
@@ -394,7 +396,7 @@ const response = await fetch(apiEndpoint, {
               setMessages(prev => [...prev, successMessage]);
               
             } else if (eventType === 'error') {
-              // setIsStreamingModification(false);
+              setIsStreamingModification(false);
               setIsModifying(false);
               setError(eventData.error || "Modification failed");
             }
@@ -409,7 +411,7 @@ const response = await fetch(apiEndpoint, {
   } catch (error) {
     console.error("❌ Streaming modification failed:", error);
     setError("Failed to apply modification");
-    // setIsStreamingModification(false);
+    setIsStreamingModification(false);
     setIsModifying(false);
   }
 }, [
@@ -419,8 +421,8 @@ const response = await fetch(apiEndpoint, {
   previewUrl,
   clerkId,
   setIsModifying,
-  // setIsStreamingModification,   // NEW DEPENDENCY
-  // setStreamingData,    
+  setIsStreamingModification,   // NEW DEPENDENCY
+  setStreamingData,    
   selectedImages,         // NEW DEPENDENCY
   setError,
     selectedAssets, 
@@ -597,12 +599,17 @@ const clearSelectedAssets = useCallback(() => {
   setSelectedAssets([]);
 }, [setSelectedAssets]);
 
-const toggleUploadMode = useCallback(() => {
-  setUploadMode(prev => prev === 'images' ? 'assets' : 'images');
+const toggleUploadMenu = useCallback(() => {
+  setShowUploadMenu(prev => !prev);
+}, [setShowUploadMenu]);
+
+const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
+  setUploadMode(mode);
+  setShowUploadMenu(false);
   // Clear current selections when switching modes
   setSelectedImages([]);
   setSelectedAssets([]);
-}, [setUploadMode, setSelectedImages, setSelectedAssets]);
+}, [setUploadMode, setShowUploadMenu, setSelectedImages, setSelectedAssets]);
   // ENHANCED: Improved chunk processing for better file display
   const processChunkQueue = useCallback(async () => {
     if (isProcessingQueue.current || chunkProcessingQueue.current.length === 0) {
@@ -647,7 +654,7 @@ const toggleUploadMode = useCallback(() => {
 
   // ENHANCED: Streaming data handler with prominent code display
   const handleStreamingData = useCallback(
-    (data: StreamingProgressData, _projId: number) => {
+    (data: StreamingProgressData, projId: number) => {
       console.log("📡 Streaming data received:", data.type, data.message);
 
       switch (data.type) {
@@ -861,7 +868,7 @@ Your application is now live and ready to use!`,
     }
 
     try {
-      await axios.get(`${baseUrl}/health`, {
+      const healthResponse = await axios.get(`${baseUrl}/health`, {
         timeout: 10000,
       });
       setIsServerHealthy(true);
@@ -927,7 +934,7 @@ const loadProject = useCallback(
         // Backend returns an object
         console.log("✅ Backend returned project object");
         project = responseData;
-        deploymentUrl = project.deploymentUrl || project.previewUrl || project.url || '';
+        deploymentUrl = project.deploymentUrl ||  '';
       } else {
         throw new Error("Invalid response format from backend");
       }
@@ -1384,7 +1391,7 @@ useEffect(() => {
   };
 
   // More precise detection for actual refresh vs tab switch
-  const handleBeforeUnload = (_event: BeforeUnloadEvent) => {
+  const handleBeforeUnload = (event: BeforeUnloadEvent) => {
     // This only triggers on actual page navigation/refresh/close
     handlePageUnload();
   };
@@ -1766,7 +1773,23 @@ useEffect(() => {
     }
   }
 }, [fromWorkflow, projectId, isWorkflowActive, isStreamingGeneration, workflowSteps.length, isLoading]);
+// Close upload menu when clicking outside
+useEffect(() => {
+  const handleClickOutside = (event: MouseEvent) => {
+    if (showUploadMenu) {
+      const target = event.target as Element;
+      const uploadButton = target.closest('[data-upload-menu]');
+      if (!uploadButton) {
+        setShowUploadMenu(false);
+      }
+    }
+  };
 
+  document.addEventListener('mousedown', handleClickOutside);
+  return () => {
+    document.removeEventListener('mousedown', handleClickOutside);
+  };
+}, [showUploadMenu, setShowUploadMenu]);
 // DEBUGGING: Add this useEffect to log state changes
 useEffect(() => {
   console.log("🔍 ChatPage State Update:", {
@@ -1840,6 +1863,7 @@ useEffect(() => {
   handleAssetSelect,
   removeAsset,
   clearSelectedAssets,
-  toggleUploadMode,
+toggleUploadMenu,
+selectUploadMode,
 };
 };
