@@ -154,6 +154,22 @@ selectUploadMode,
   useEffect(() => {
     console.log('📁 selectedAssets state changed:', selectedAssets);
   }, [selectedAssets]);
+
+  // Ensure iframe refreshes when previewUrl changes (new preview or deploy)
+  useEffect(() => {
+    if (previewUrl) {
+      // Bump cache-busting so iframe reloads even if browser caches aggressively
+      setLastRefreshTime(Date.now());
+    }
+  }, [previewUrl]);
+
+  // Ensure iframe refreshes after a modification completes even if the URL stays identical
+  useEffect(() => {
+    if (!isStreamingModification && streamingData?.type === 'complete') {
+      setLastRefreshTime(Date.now());
+    }
+  }, [isStreamingModification, streamingData?.type]);
+  
   // Deploy function
   const handleDeploy = useCallback(async () => {
     if (!projectId) {

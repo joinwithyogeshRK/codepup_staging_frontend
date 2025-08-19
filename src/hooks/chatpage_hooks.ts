@@ -3,7 +3,9 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import axios from "axios";
-import { StreamingCodeParser } from '../pages/streaming';
+import { StreamingCodeParser } from "../pages/streaming";
+import { WorkflowStateManager } from "../utils/WorkflowStateManager";
+
 import type {
   Project,
   Message,
@@ -12,8 +14,8 @@ import type {
   StreamingStats,
   GeneratedFile,
   ProjectInfo,
-  LocationState
-} from '../types/index';
+  LocationState,
+} from "../types/index";
 
 export const useChatPageState = () => {
   // Basic states
@@ -29,34 +31,36 @@ export const useChatPageState = () => {
   const [isServerHealthy, setIsServerHealthy] = useState<boolean | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
-  const [isModifying,setIsModifying] = useState(false);
-  const [modificationHistory,setModificationHistory] = useState<string[]>([]);
+  const [isModifying, setIsModifying] = useState(false);
+  const [modificationHistory, setModificationHistory] = useState<string[]>([]);
   const [canModify, setCanModify] = useState(false);
   const [showModificationPanel, setShowModificationPanel] = useState(false);
-  
+
   // NEW: Add project scope state
-  const [projectScope, setProjectScope] = useState<'frontend' | 'fullstack'>('frontend');
-  
+  const [projectScope, setProjectScope] = useState<"frontend" | "fullstack">(
+    "frontend"
+  );
+
   // Workflow states
   const [isWorkflowActive, setIsWorkflowActive] = useState(false);
   const [currentWorkflowStep, setCurrentWorkflowStep] = useState<string>("");
   const [workflowProgress, setWorkflowProgress] = useState(0);
   const [workflowSteps, setWorkflowSteps] = useState<WorkflowStepData[]>([]);
   const [isNavigating, setIsNavigating] = useState(false);
-const [showUploadMenu, setShowUploadMenu] = useState(false);
+  const [showUploadMenu, setShowUploadMenu] = useState(false);
   // Streaming states
- // Streaming states
-const [streamingData, setStreamingData] = useState<any>(null);
-const [isStreamingModification, setIsStreamingModification] = useState(false);
-const [selectedImages, setSelectedImages] = useState<File[]>([]);
-const fileInputRef = useRef<HTMLInputElement>(null);
-// NEW: Asset upload states
-const [selectedAssets, setSelectedAssets] = useState<File[]>([]);
-const assetInputRef = useRef<HTMLInputElement>(null);
-const [uploadMode, setUploadMode] = useState<'images' | 'assets'>('images');
+  // Streaming states
+  const [streamingData, setStreamingData] = useState<any>(null);
+  const [isStreamingModification, setIsStreamingModification] = useState(false);
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  // NEW: Asset upload states
+  const [selectedAssets, setSelectedAssets] = useState<File[]>([]);
+  const assetInputRef = useRef<HTMLInputElement>(null);
+  const [uploadMode, setUploadMode] = useState<"images" | "assets">("images");
 
-// NEW: Add clipboard image state
-const [clipboardImage, setClipboardImage] = useState<File | null>(null);
+  // NEW: Add clipboard image state
+  const [clipboardImage, setClipboardImage] = useState<File | null>(null);
   const [isStreamingGeneration, setIsStreamingGeneration] = useState(false);
   const [streamingProgress, setStreamingProgress] = useState(0);
   const [streamingPhase, setStreamingPhase] = useState<string>("");
@@ -74,7 +78,8 @@ const [clipboardImage, setClipboardImage] = useState<File | null>(null);
   const [generatedFiles, setGeneratedFiles] = useState<GeneratedFile[]>([]);
   const [currentGeneratingFile, setCurrentGeneratingFile] = useState<string>();
   const [showCodeStream, setShowCodeStream] = useState(false);
-  const [accumulatedCodeContent, setAccumulatedCodeContent] = useState<string>("");
+  const [accumulatedCodeContent, setAccumulatedCodeContent] =
+    useState<string>("");
 
   // Project states
   const [currentProjectInfo, setCurrentProjectInfo] = useState<ProjectInfo>({
@@ -85,64 +90,104 @@ const [clipboardImage, setClipboardImage] = useState<File | null>(null);
 
   return {
     // Basic states
-    messages, setMessages,
-    prompt, setPrompt,
-    isLoading, setIsLoading,
-    previewUrl, setPreviewUrl,
-    error, setError,
-    projectStatus, setProjectStatus,
-    isStreamingResponse, setIsStreamingResponse,
-    isServerHealthy, setIsServerHealthy,
-    isRetrying, setIsRetrying,
-    currentProject, setCurrentProject,
+    messages,
+    setMessages,
+    prompt,
+    setPrompt,
+    isLoading,
+    setIsLoading,
+    previewUrl,
+    setPreviewUrl,
+    error,
+    setError,
+    projectStatus,
+    setProjectStatus,
+    isStreamingResponse,
+    setIsStreamingResponse,
+    isServerHealthy,
+    setIsServerHealthy,
+    isRetrying,
+    setIsRetrying,
+    currentProject,
+    setCurrentProject,
 
     // NEW: Add project scope to return
-    projectScope, setProjectScope,
+    projectScope,
+    setProjectScope,
 
     // Workflow states
-    isWorkflowActive, setIsWorkflowActive,
-    currentWorkflowStep, setCurrentWorkflowStep,
-    workflowProgress, setWorkflowProgress,
-    workflowSteps, setWorkflowSteps,
-    isNavigating, setIsNavigating,
+    isWorkflowActive,
+    setIsWorkflowActive,
+    currentWorkflowStep,
+    setCurrentWorkflowStep,
+    workflowProgress,
+    setWorkflowProgress,
+    workflowSteps,
+    setWorkflowSteps,
+    isNavigating,
+    setIsNavigating,
 
     // Streaming states
-    isStreamingGeneration, setIsStreamingGeneration,
-    streamingProgress, setStreamingProgress,
-    streamingPhase, setStreamingPhase,
-    streamingMessage, setStreamingMessage,
-    streamingStats, setStreamingStats,
-    showStreamingDetails, setShowStreamingDetails,
+    isStreamingGeneration,
+    setIsStreamingGeneration,
+    streamingProgress,
+    setStreamingProgress,
+    streamingPhase,
+    setStreamingPhase,
+    streamingMessage,
+    setStreamingMessage,
+    streamingStats,
+    setStreamingStats,
+    showStreamingDetails,
+    setShowStreamingDetails,
 
     // Enhanced streaming code states
-    streamingCodeContent, setStreamingCodeContent,
-    generatedFiles, setGeneratedFiles,
-    currentGeneratingFile, setCurrentGeneratingFile,
-    showCodeStream, setShowCodeStream,
-    accumulatedCodeContent, setAccumulatedCodeContent,
+    streamingCodeContent,
+    setStreamingCodeContent,
+    generatedFiles,
+    setGeneratedFiles,
+    currentGeneratingFile,
+    setCurrentGeneratingFile,
+    showCodeStream,
+    setShowCodeStream,
+    accumulatedCodeContent,
+    setAccumulatedCodeContent,
 
     // Project states
-    currentProjectInfo, setCurrentProjectInfo,
-    isModifying, setIsModifying,
-    canModify, setCanModify,
-    modificationHistory, setModificationHistory,
-    showModificationPanel, setShowModificationPanel,
-    streamingData, setStreamingData,
-    isStreamingModification, setIsStreamingModification,
-      selectedImages, setSelectedImages,
-  fileInputRef,
-   selectedAssets, setSelectedAssets,
-  assetInputRef,
-  uploadMode, setUploadMode,
-  clipboardImage, setClipboardImage,
-showUploadMenu, setShowUploadMenu,
-    
+    currentProjectInfo,
+    setCurrentProjectInfo,
+    isModifying,
+    setIsModifying,
+    canModify,
+    setCanModify,
+    modificationHistory,
+    setModificationHistory,
+    showModificationPanel,
+    setShowModificationPanel,
+    streamingData,
+    setStreamingData,
+    isStreamingModification,
+    setIsStreamingModification,
+    selectedImages,
+    setSelectedImages,
+    fileInputRef,
+    selectedAssets,
+    setSelectedAssets,
+    assetInputRef,
+    uploadMode,
+    setUploadMode,
+    clipboardImage,
+    setClipboardImage,
+    showUploadMenu,
+    setShowUploadMenu,
   };
 };
 
 // REPLACE the beginning of useChatPageLogic function (up to baseUrl) with this:
 
-export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => {
+export const useChatPageLogic = (
+  state: ReturnType<typeof useChatPageState>
+) => {
   const {
     setMessages,
     setWorkflowSteps,
@@ -181,20 +226,32 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     showCodeStream,
     previewUrl,
     streamingProgress,
-    isModifying, setIsModifying,
-    canModify, setCanModify,
-    modificationHistory, setModificationHistory,
-    showModificationPanel, setShowModificationPanel,
-    streamingData, setStreamingData,
-    isStreamingModification, setIsStreamingModification,
-    projectScope, setProjectScope, // ADD this line
-    selectedImages, setSelectedImages,
-  fileInputRef,
-    selectedAssets, setSelectedAssets,
-  assetInputRef,
-  uploadMode, setUploadMode,
-  clipboardImage, setClipboardImage,
-  showUploadMenu, setShowUploadMenu,
+    isModifying,
+    setIsModifying,
+    canModify,
+    setCanModify,
+    modificationHistory,
+    setModificationHistory,
+    showModificationPanel,
+    setShowModificationPanel,
+    streamingData,
+    setStreamingData,
+    isStreamingModification,
+    setIsStreamingModification,
+    projectScope,
+    setProjectScope, // ADD this line
+    selectedImages,
+    setSelectedImages,
+    fileInputRef,
+    selectedAssets,
+    setSelectedAssets,
+    assetInputRef,
+    uploadMode,
+    setUploadMode,
+    clipboardImage,
+    setClipboardImage,
+    showUploadMenu,
+    setShowUploadMenu,
   } = state;
 
   // Refs
@@ -204,7 +261,7 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const projectLoaded = useRef(false);
   const healthCheckDone = useRef(false);
-  
+
   // PERFORMANCE: Add throttling refs
   const lastChunkProcessTime = useRef(0);
   const chunkProcessingQueue = useRef<string[]>([]);
@@ -219,7 +276,7 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     clerkId,
     userId: passedUserId,
     fromWorkflow,
-    scope = 'frontend', 
+    scope = "frontend",
   } = (location.state as LocationState) || {};
 
   const baseUrl = import.meta.env.VITE_BASE_URL;
@@ -227,43 +284,43 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, []);
   // ADD this new function to get workflow steps based on scope
-  
-  const getWorkflowSteps = useCallback((scope: 'frontend' | 'fullstack') => {
-    if (scope === 'frontend') {
+
+  const getWorkflowSteps = useCallback((scope: "frontend" | "fullstack") => {
+    if (scope === "frontend") {
       return [
-        { 
-          name: "Design Generation", 
-          icon: "🎨", 
-          description: "Creating design system"
+        {
+          name: "Design Generation",
+          icon: "🎨",
+          description: "Creating design system",
         },
-        { 
-          name: "Frontend Generation", 
-          icon: "⚛️", 
-          description: "Creating user interface"
-        }
+        {
+          name: "Frontend Generation",
+          icon: "⚛️",
+          description: "Creating user interface",
+        },
       ];
     } else {
       return [
-        { 
-          name: "Design Generation", 
-          icon: "🎨", 
-          description: "Creating design system"
+        {
+          name: "Design Generation",
+          icon: "🎨",
+          description: "Creating design system",
         },
-        { 
-          name: "Structure Planning", 
-          icon: "📋", 
-          description: "Planning file structure"
+        {
+          name: "Structure Planning",
+          icon: "📋",
+          description: "Planning file structure",
         },
-        { 
-          name: "Backend Generation", 
-          icon: "🔧", 
-          description: "Building server & database"
+        {
+          name: "Backend Generation",
+          icon: "🔧",
+          description: "Building server & database",
         },
-        { 
-          name: "Frontend Generation", 
-          icon: "⚛️", 
-          description: "Creating user interface"
-        }
+        {
+          name: "Frontend Generation",
+          icon: "⚛️",
+          description: "Creating user interface",
+        },
       ];
     }
   }, []);
@@ -296,177 +353,204 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     if (storedUserId && !isNaN(parseInt(storedUserId))) {
       return parseInt(storedUserId);
     }
-
   }, [passedUserId]);
-// In hooks/useChatPage.ts
-// FIND your existing sendModificationRequest function and REPLACE it with this:
+  // In hooks/useChatPage.ts
+  // FIND your existing sendModificationRequest function and REPLACE it with this:
 
-const sendModificationRequest = useCallback(async (modificationPrompt: string, images: File[] = [], assets: File[] = [])  => {
-  if (!projectId || !modificationPrompt.trim()) return;
-  
-  setIsModifying(true);
-  setIsStreamingModification(true);  // NEW
-  setStreamingData(null);            // NEW
-  setError("");
-  
-  try {
-    console.log("🚀 Starting streaming modification request");
-    console.log(getCurrentUserId())
-   // Create FormData to handle both text and images
-// Create FormData to handle both text and files
-const formData = new FormData();
-formData.append('prompt', modificationPrompt);
-formData.append('userId', getCurrentUserId().toString());
-formData.append('deployedUrl', previewUrl);
-formData.append('projectId', projectId.toString());
-if (clerkId) {
-  formData.append('clerkId', clerkId);
-}
+  const sendModificationRequest = useCallback(
+    async (
+      modificationPrompt: string,
+      images: File[] = [],
+      assets: File[] = []
+    ) => {
+      if (!projectId || !modificationPrompt.trim()) return;
 
-// Determine which endpoint to use and add appropriate files
-let apiEndpoint = `${baseUrl}/api/modify/stream`;
-if (assets && assets.length > 0) {
-  // Use asset endpoint for assets
-  apiEndpoint = `${baseUrl}/api/modify/assets/stream`;
-  assets.forEach((asset) => {
-    formData.append('assets', asset);
-  });
-} else if (images && images.length > 0) {
-  // Use regular endpoint for images
-  images.forEach((image) => {
-    formData.append('images', image);
-  });
-}
+      setIsModifying(true);
+      setIsStreamingModification(true); // NEW
+      setStreamingData(null); // NEW
+      setError("");
 
-const response = await fetch(apiEndpoint, {
-  method: "POST",
-  body: formData,
-});
+      try {
+        console.log("🚀 Starting streaming modification request");
+        console.log(getCurrentUserId());
+        // Create FormData to handle both text and images
+        // Create FormData to handle both text and files
+        const formData = new FormData();
+        formData.append("prompt", modificationPrompt);
+        formData.append("userId", getCurrentUserId().toString());
+        formData.append("deployedUrl", previewUrl);
+        formData.append("projectId", projectId.toString());
+        if (clerkId) {
+          formData.append("clerkId", clerkId);
+        }
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
+        // Determine which endpoint to use and add appropriate files
+        let apiEndpoint = `${baseUrl}/api/modify/stream`;
+        if (assets && assets.length > 0) {
+          // Use asset endpoint for assets
+          apiEndpoint = `${baseUrl}/api/modify/assets/stream`;
+          assets.forEach((asset) => {
+            formData.append("assets", asset);
+          });
+        } else if (images && images.length > 0) {
+          // Use regular endpoint for images
+          images.forEach((image) => {
+            formData.append("images", image);
+          });
+        }
 
-    const reader = response.body?.getReader();
-    if (!reader) {
-      throw new Error("No response body");
-    }
+        const response = await fetch(apiEndpoint, {
+          method: "POST",
+          body: formData,
+        });
 
-    const decoder = new TextDecoder();
-    let buffer = "";
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
+        const reader = response.body?.getReader();
+        if (!reader) {
+          throw new Error("No response body");
+        }
 
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
+        const decoder = new TextDecoder();
+        let buffer = "";
 
-      for (const line of lines) {
-        if (line.startsWith("event: ") && lines[lines.indexOf(line) + 1]?.startsWith("data: ")) {
-          const eventType = line.slice(7).trim();
-          const dataLine = lines[lines.indexOf(line) + 1];
-          
-          try {
-            const eventData = JSON.parse(dataLine.slice(6));
-            console.log(`📡 Streaming Event [${eventType}]:`, eventData);
-            
-            // Update streaming data for display
-            setStreamingData({
-              type: eventType,
-              ...eventData,
-              timestamp: new Date().toISOString()
-            });
-            
-            // Handle different events
-            if (eventType === 'complete') {
-              setIsStreamingModification(false);
-              setIsModifying(false);
-              
-              // Update preview URL if new one is provided - THIS IS KEY FOR NEW DEPLOYMENT URL
-              if (eventData.data?.newDeploymentUrl || eventData.data?.previewUrl) {
-                const newUrl = eventData.data.newDeploymentUrl || eventData.data.previewUrl;
-                setPreviewUrl(newUrl);
-                console.log("🆕 NEW DEPLOYMENT URL:", newUrl);
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            if (
+              line.startsWith("event: ") &&
+              lines[lines.indexOf(line) + 1]?.startsWith("data: ")
+            ) {
+              const eventType = line.slice(7).trim();
+              const dataLine = lines[lines.indexOf(line) + 1];
+
+              try {
+                const eventData = JSON.parse(dataLine.slice(6));
+                console.log(`📡 Streaming Event [${eventType}]:`, eventData);
+
+                // Update streaming data for display
+                setStreamingData({
+                  type: eventType,
+                  ...eventData,
+                  timestamp: new Date().toISOString(),
+                });
+
+                // Handle different events
+                if (eventType === "complete") {
+                  setIsStreamingModification(false);
+                  setIsModifying(false);
+
+                  // Update preview URL if new one is provided - THIS IS KEY FOR NEW DEPLOYMENT URL
+                  if (
+                    eventData.data?.newDeploymentUrl ||
+                    eventData.data?.previewUrl
+                  ) {
+                    const newUrl =
+                      eventData.data.newDeploymentUrl ||
+                      eventData.data.previewUrl;
+                    setPreviewUrl(newUrl);
+                    console.log("🆕 NEW DEPLOYMENT URL:", newUrl);
+                  }
+
+                  // Add success message
+                  const successMessage: Message = {
+                    id: `mod-success-${Date.now()}`,
+                    content: `✅ **Modification Complete!**\n\n🌐 **New Deployment**: [${
+                      eventData.data?.newDeploymentUrl ||
+                      eventData.data?.previewUrl
+                    }](${
+                      eventData.data?.newDeploymentUrl ||
+                      eventData.data?.previewUrl
+                    })\n\n📊 **Files Modified**: ${
+                      eventData.data?.totalModifiedFiles || 0
+                    }\n📁 **Files Added**: ${
+                      eventData.data?.totalAddedFiles || 0
+                    }`,
+                    type: "assistant",
+                    timestamp: new Date(),
+                  };
+                  setMessages((prev) => [...prev, successMessage]);
+                } else if (eventType === "error") {
+                  setIsStreamingModification(false);
+                  setIsModifying(false);
+                  setError(eventData.error || "Modification failed");
+                }
+              } catch (e) {
+                console.warn("Error parsing streaming data:", e);
               }
-              
-              // Add success message
-              const successMessage: Message = {
-                id: `mod-success-${Date.now()}`,
-                content: `✅ **Modification Complete!**\n\n🌐 **New Deployment**: [${eventData.data?.newDeploymentUrl || eventData.data?.previewUrl}](${eventData.data?.newDeploymentUrl || eventData.data?.previewUrl})\n\n📊 **Files Modified**: ${eventData.data?.totalModifiedFiles || 0}\n📁 **Files Added**: ${eventData.data?.totalAddedFiles || 0}`,
-                type: "assistant",
-                timestamp: new Date(),
-              };
-              setMessages(prev => [...prev, successMessage]);
-              
-            } else if (eventType === 'error') {
-              setIsStreamingModification(false);
-              setIsModifying(false);
-              setError(eventData.error || "Modification failed");
             }
-            
-          } catch (e) {
-            console.warn("Error parsing streaming data:", e);
           }
         }
+      } catch (error) {
+        console.error("❌ Streaming modification failed:", error);
+        setError("Failed to apply modification");
+        setIsStreamingModification(false);
+        setIsModifying(false);
       }
-    }
-    
-  } catch (error) {
-    console.error("❌ Streaming modification failed:", error);
-    setError("Failed to apply modification");
-    setIsStreamingModification(false);
-    setIsModifying(false);
-  }
-}, [
-  projectId,
-  baseUrl,
-  getCurrentUserId,
-  previewUrl,
-  clerkId,
-  setIsModifying,
-  setIsStreamingModification,   // NEW DEPENDENCY
-  setStreamingData,    
-  selectedImages,         // NEW DEPENDENCY
-  setError,
-    selectedAssets, 
-  setPreviewUrl,
-  setMessages
-]);
+    },
+    [
+      projectId,
+      baseUrl,
+      getCurrentUserId,
+      previewUrl,
+      clerkId,
+      setIsModifying,
+      setIsStreamingModification, // NEW DEPENDENCY
+      setStreamingData,
+      selectedImages, // NEW DEPENDENCY
+      setError,
+      selectedAssets,
+      setPreviewUrl,
+      setMessages,
+    ]
+  );
   // ENHANCED: Add function to control code stream visibility
-  const toggleCodeStreamVisibility = useCallback((forceShow?: boolean) => {
-    if (forceShow !== undefined) {
-      setShowCodeStream(forceShow);
-    } else {
-      setShowCodeStream(prev => !prev);
-    }
-  }, [setShowCodeStream]);
+  const toggleCodeStreamVisibility = useCallback(
+    (forceShow?: boolean) => {
+      if (forceShow !== undefined) {
+        setShowCodeStream(forceShow);
+      } else {
+        setShowCodeStream((prev) => !prev);
+      }
+    },
+    [setShowCodeStream]
+  );
 
   // ENHANCED: Add function to determine if code stream should be main content
   const shouldShowCodeStreamAsMain = useCallback(() => {
     return (
-      showCodeStream && 
+      showCodeStream &&
       (isStreamingGeneration || !previewUrl || streamingProgress < 100)
     );
   }, [showCodeStream, isStreamingGeneration, previewUrl, streamingProgress]);
 
   // Add workflow step
-  const addWorkflowStep = useCallback((stepData: WorkflowStepData) => {
-    setWorkflowSteps((prev) => [...prev, stepData]);
-    setCurrentWorkflowStep(stepData.step);
+  const addWorkflowStep = useCallback(
+    (stepData: WorkflowStepData) => {
+      setWorkflowSteps((prev) => [...prev, stepData]);
+      setCurrentWorkflowStep(stepData.step);
 
-    const stepMessage: Message = {
-      id: `workflow-${Date.now()}`,
-      content: `**${stepData.step}**: ${stepData.message}`,
-      type: "assistant",
-      timestamp: new Date(),
-      workflowStep: stepData.step,
-      stepData: stepData.data,
-    };
+      const stepMessage: Message = {
+        id: `workflow-${Date.now()}`,
+        content: `**${stepData.step}**: ${stepData.message}`,
+        type: "assistant",
+        timestamp: new Date(),
+        workflowStep: stepData.step,
+        stepData: stepData.data,
+      };
 
-    setMessages((prev) => [...prev, stepMessage]);
-  }, [setWorkflowSteps, setCurrentWorkflowStep, setMessages]);
+      setMessages((prev) => [...prev, stepMessage]);
+    },
+    [setWorkflowSteps, setCurrentWorkflowStep, setMessages]
+  );
 
   // Update workflow step
   const updateWorkflowStep = useCallback(
@@ -497,12 +581,12 @@ const response = await fetch(apiEndpoint, {
     setAccumulatedCodeContent("");
     setGeneratedFiles([]);
     setCurrentGeneratingFile(undefined);
-    
+
     // Don't immediately hide code stream - let it fade naturally
     setTimeout(() => {
       setShowCodeStream(false);
     }, 1000);
-    
+
     // Clear processing queue
     chunkProcessingQueue.current = [];
     isProcessingQueue.current = false;
@@ -515,129 +599,170 @@ const response = await fetch(apiEndpoint, {
   ]);
 
   // NEW: Add these image handling functions
-const handleImageSelect = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-  const files = Array.from(event.target.files || []);
-  const validImages = files.filter(file => {
-    const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-    const maxSize = 5 * 1024 * 1024; // 5MB
-    
-    if (!validTypes.includes(file.type)) {
-      setError(`Invalid file type: ${file.name}. Use JPG, PNG, GIF, or WebP.`);
-      return false;
-    }
-    
-    if (file.size > maxSize) {
-      setError(`File too large: ${file.name}. Maximum size is 5MB.`);
-      return false;
-    }
-    
-    return true;
-  });
-  
-  setSelectedImages(prev => [...prev, ...validImages].slice(0, 10)); // Max 10 images
-  
-  // Clear the input
-  if (event.target) {
-    event.target.value = '';
-  }
-}, [setSelectedImages, setError]);
+  const handleImageSelect = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(event.target.files || []);
+      const validImages = files.filter((file) => {
+        const validTypes = [
+          "image/jpeg",
+          "image/png",
+          "image/gif",
+          "image/webp",
+        ];
+        const maxSize = 5 * 1024 * 1024; // 5MB
 
-const removeImage = useCallback((index: number) => {
-  setSelectedImages(prev => prev.filter((_, i) => i !== index));
-  // Clear clipboard image when removing an image to allow new pastes
-  setClipboardImage(null);
-}, [setSelectedImages, setClipboardImage]);
+        if (!validTypes.includes(file.type)) {
+          setError(
+            `Invalid file type: ${file.name}. Use JPG, PNG, GIF, or WebP.`
+          );
+          return false;
+        }
 
-const clearSelectedImages = useCallback(() => {
-  setSelectedImages([]);
-  // Clear clipboard image when clearing all images
-  setClipboardImage(null);
-}, [setSelectedImages, setClipboardImage]);
+        if (file.size > maxSize) {
+          setError(`File too large: ${file.name}. Maximum size is 5MB.`);
+          return false;
+        }
 
-// NEW: Asset handling functions
-const handleAssetSelect = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-  const files = Array.from(event.target.files || []);
-  const validAssets = files.filter(file => {
-    const validTypes = [
-      // Images (Claude-supported)
-      'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-      // Images (basic integration) - EXPANDED ICO SUPPORT
-      'image/svg+xml', 
-      'image/ico',           // Standard ICO
-      'image/x-icon',        // Alternative ICO
-      'image/vnd.microsoft.icon', // Microsoft ICO
-      'image/bmp', 'image/tiff',
-      // Other assets
-      'application/pdf', 'text/plain', 'application/json',
-      'audio/mpeg', 'audio/wav', 'audio/ogg', 
-      'video/mp4', 'video/webm',
-      'font/woff', 'font/woff2', 'font/ttf', 'font/otf',
-      'text/css', 'application/javascript', 'application/zip'
-    ];
-    const maxSize = 10 * 1024 * 1024; // 10MB
-    
-    // Check file type
-    if (!validTypes.includes(file.type)) {
-      console.log(`🚫 Invalid asset type: ${file.name} (${file.type})`);
-      setError(`Invalid asset type: ${file.name} (${file.type}). Check supported formats.`);
-      return false;
-    }
-    
-    // Check file size
-    if (file.size > maxSize) {
-      setError(`Asset too large: ${file.name}. Maximum size is 10MB.`);
-      return false;
-    }
-    
-    console.log(`✅ Valid asset: ${file.name} (${file.type})`);
-    return true;
-  });
-  
-  setSelectedAssets(prev => [...prev, ...validAssets].slice(0, 20)); // Max 20 assets
-  
-  if (event.target) {
-    event.target.value = '';
-  }
-}, [setSelectedAssets, setError]);
+        return true;
+      });
 
-const removeAsset = useCallback((index: number) => {
-  setSelectedAssets(prev => prev.filter((_, i) => i !== index));
-  // Clear clipboard image when removing an asset to allow new pastes
-  setClipboardImage(null);
-}, [setSelectedAssets, setClipboardImage]);
+      setSelectedImages((prev) => [...prev, ...validImages].slice(0, 10)); // Max 10 images
 
-const clearSelectedAssets = useCallback(() => {
-  setSelectedAssets([]);
-  // Clear clipboard image when clearing all assets
-  setClipboardImage(null);
-}, [setSelectedAssets, setClipboardImage]);
+      // Clear the input
+      if (event.target) {
+        event.target.value = "";
+      }
+    },
+    [setSelectedImages, setError]
+  );
 
-// Utility function to manually clear clipboard image state
-const clearClipboardImage = useCallback(() => {
-  setClipboardImage(null);
-  console.log('🧹 Clipboard image state cleared manually');
-}, [setClipboardImage]);
+  const removeImage = useCallback(
+    (index: number) => {
+      setSelectedImages((prev) => prev.filter((_, i) => i !== index));
+      // Clear clipboard image when removing an image to allow new pastes
+      setClipboardImage(null);
+    },
+    [setSelectedImages, setClipboardImage]
+  );
 
-const toggleUploadMenu = useCallback(() => {
-  setShowUploadMenu(prev => !prev);
-  // Always clear clipboard image when toggling menu
-  setClipboardImage(null);
-}, [setShowUploadMenu, setClipboardImage]);
+  const clearSelectedImages = useCallback(() => {
+    setSelectedImages([]);
+    // Clear clipboard image when clearing all images
+    setClipboardImage(null);
+  }, [setSelectedImages, setClipboardImage]);
 
-const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
-  setUploadMode(mode);
-  setShowUploadMenu(false);
-  // Clear clipboard image when switching modes
-  setClipboardImage(null);
-}, [setUploadMode, setShowUploadMenu, setClipboardImage]);
+  // NEW: Asset handling functions
+  const handleAssetSelect = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(event.target.files || []);
+      const validAssets = files.filter((file) => {
+        const validTypes = [
+          // Images (Claude-supported)
+          "image/jpeg",
+          "image/png",
+          "image/gif",
+          "image/webp",
+          // Images (basic integration) - EXPANDED ICO SUPPORT
+          "image/svg+xml",
+          "image/ico", // Standard ICO
+          "image/x-icon", // Alternative ICO
+          "image/vnd.microsoft.icon", // Microsoft ICO
+          "image/bmp",
+          "image/tiff",
+          // Other assets
+          "application/pdf",
+          "text/plain",
+          "application/json",
+          "audio/mpeg",
+          "audio/wav",
+          "audio/ogg",
+          "video/mp4",
+          "video/webm",
+          "font/woff",
+          "font/woff2",
+          "font/ttf",
+          "font/otf",
+          "text/css",
+          "application/javascript",
+          "application/zip",
+        ];
+        const maxSize = 10 * 1024 * 1024; // 10MB
+
+        // Check file type
+        if (!validTypes.includes(file.type)) {
+          console.log(`🚫 Invalid asset type: ${file.name} (${file.type})`);
+          setError(
+            `Invalid asset type: ${file.name} (${file.type}). Check supported formats.`
+          );
+          return false;
+        }
+
+        // Check file size
+        if (file.size > maxSize) {
+          setError(`Asset too large: ${file.name}. Maximum size is 10MB.`);
+          return false;
+        }
+
+        console.log(`✅ Valid asset: ${file.name} (${file.type})`);
+        return true;
+      });
+
+      setSelectedAssets((prev) => [...prev, ...validAssets].slice(0, 20)); // Max 20 assets
+
+      if (event.target) {
+        event.target.value = "";
+      }
+    },
+    [setSelectedAssets, setError]
+  );
+
+  const removeAsset = useCallback(
+    (index: number) => {
+      setSelectedAssets((prev) => prev.filter((_, i) => i !== index));
+      // Clear clipboard image when removing an asset to allow new pastes
+      setClipboardImage(null);
+    },
+    [setSelectedAssets, setClipboardImage]
+  );
+
+  const clearSelectedAssets = useCallback(() => {
+    setSelectedAssets([]);
+    // Clear clipboard image when clearing all assets
+    setClipboardImage(null);
+  }, [setSelectedAssets, setClipboardImage]);
+
+  // Utility function to manually clear clipboard image state
+  const clearClipboardImage = useCallback(() => {
+    setClipboardImage(null);
+    console.log("🧹 Clipboard image state cleared manually");
+  }, [setClipboardImage]);
+
+  const toggleUploadMenu = useCallback(() => {
+    setShowUploadMenu((prev) => !prev);
+    // Always clear clipboard image when toggling menu
+    setClipboardImage(null);
+  }, [setShowUploadMenu, setClipboardImage]);
+
+  const selectUploadMode = useCallback(
+    (mode: "images" | "assets") => {
+      setUploadMode(mode);
+      setShowUploadMenu(false);
+      // Clear clipboard image when switching modes
+      setClipboardImage(null);
+    },
+    [setUploadMode, setShowUploadMenu, setClipboardImage]
+  );
   // ENHANCED: Improved chunk processing for better file display
   const processChunkQueue = useCallback(async () => {
-    if (isProcessingQueue.current || chunkProcessingQueue.current.length === 0) {
+    if (
+      isProcessingQueue.current ||
+      chunkProcessingQueue.current.length === 0
+    ) {
       return;
     }
 
     isProcessingQueue.current = true;
-    
+
     try {
       while (chunkProcessingQueue.current.length > 0) {
         const chunk = chunkProcessingQueue.current.shift();
@@ -645,25 +770,27 @@ const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
 
         // Parse streaming chunk to extract files
         const parsed = StreamingCodeParser.parseStreamingChunk(chunk);
-        
+
         // Update generated files with proper formatting
         if (parsed.files.length > 0) {
-          setGeneratedFiles(parsed.files.map(f => ({
-            filename: f.filename,
-            content: f.content,
-            isComplete: f.isComplete,
-            size: f.size || f.content.length,
-            type: 'file'
-          })));
+          setGeneratedFiles(
+            parsed.files.map((f) => ({
+              filename: f.filename,
+              content: f.content,
+              isComplete: f.isComplete,
+              size: f.size || f.content.length,
+              type: "file",
+            }))
+          );
         }
-        
+
         // Update current generating file
         if (parsed.currentFile) {
           setCurrentGeneratingFile(parsed.currentFile);
         }
-        
+
         // Small delay to prevent UI blocking
-        await new Promise(resolve => setTimeout(resolve, 10));
+        await new Promise((resolve) => setTimeout(resolve, 10));
       }
     } catch (error) {
       console.warn("Error processing chunk queue:", error);
@@ -689,11 +816,17 @@ const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
           });
 
           // ENHANCED: Show code stream prominently during generation
-          if (data.phase === "processing" || data.phase === "parsing" || data.phase === "generating") {
+          if (
+            data.phase === "processing" ||
+            data.phase === "parsing" ||
+            data.phase === "generating"
+          ) {
             console.log("🎨 Starting prominent code stream display");
             setShowCodeStream(true);
           } else if (data.phase === "complete") {
-            console.log("✅ Generation complete, keeping stream visible for review");
+            console.log(
+              "✅ Generation complete, keeping stream visible for review"
+            );
             // Keep visible longer for final review
             setTimeout(() => {
               // Only hide if we have a preview URL, otherwise keep showing code
@@ -709,7 +842,8 @@ const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
             ...prev,
             totalCharacters: data.currentLength || 0,
             bytesPerSecond: prev.startTime
-              ? (data.currentLength || 0) / ((Date.now() - prev.startTime) / 1000)
+              ? (data.currentLength || 0) /
+                ((Date.now() - prev.startTime) / 1000)
               : 0,
           }));
           setStreamingProgress(data.percentage || 0);
@@ -717,28 +851,33 @@ const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
 
         case "chunk":
           if (data.chunk) {
-            console.log("📦 Processing chunk:", data.chunk.length, "characters");
-            
+            console.log(
+              "📦 Processing chunk:",
+              data.chunk.length,
+              "characters"
+            );
+
             // ENHANCED: Ensure code stream is prominently visible when receiving chunks
             setShowCodeStream(true);
-            
+
             // Throttle chunk processing for performance - reduced for more responsive updates
             const now = Date.now();
-            if (now - lastChunkProcessTime.current > 100) { // Reduced from 150ms to 100ms
+            if (now - lastChunkProcessTime.current > 100) {
+              // Reduced from 150ms to 100ms
               lastChunkProcessTime.current = now;
-              
-              setAccumulatedCodeContent(prev => {
+
+              setAccumulatedCodeContent((prev) => {
                 const newContent = prev + data.chunk;
-                
+
                 // Update streaming code content for display
                 setStreamingCodeContent(newContent);
-                
+
                 // Add to processing queue for file parsing
                 chunkProcessingQueue.current.push(newContent);
-                
+
                 // Process queue asynchronously
                 setTimeout(processChunkQueue, 0);
-                
+
                 return newContent;
               });
 
@@ -755,11 +894,13 @@ const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
         case "complete":
           setStreamingProgress(100);
           setStreamingPhase("complete");
-          setStreamingMessage(data.message || "Application creation completed!");
-          
+          setStreamingMessage(
+            data.message || "Application creation completed!"
+          );
+
           // ENHANCED: Keep showing stream for final review, then transition to preview
           console.log("🎉 Generation complete - showing final result");
-          
+
           // Keep stream visible longer for user to see completion
           setTimeout(() => {
             // Only hide if we have a preview URL, otherwise keep showing code
@@ -769,7 +910,7 @@ const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
             setStreamingCodeContent("");
             setAccumulatedCodeContent("");
           }, 6000); // Increased to 6 seconds
-          
+
           setStreamingStats((prev) => ({
             ...prev,
             endTime: Date.now(),
@@ -783,15 +924,15 @@ const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
             setIsStreamingGeneration(false);
             setIsWorkflowActive(false);
             setWorkflowProgress(100);
-            
+
             // Final files display
             if (data.result.files) {
               const finalFiles = data.result.files.map((file: any) => ({
                 filename: file.path || file.filename,
-                content: file.content || '',
+                content: file.content || "",
                 isComplete: true,
                 size: file.content ? file.content.length : 0,
-                type: 'file'
+                type: "file",
               }));
               setGeneratedFiles(finalFiles);
               console.log("📁 Final files set:", finalFiles.length, "files");
@@ -811,7 +952,9 @@ const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
 
 **📊 Generation Summary:**
 - **Design Files**: Created with modern styling and configuration
-- **File Structure**: ${data.result.structure?.fileCount || "Multiple"} files organized  
+- **File Structure**: ${
+                data.result.structure?.fileCount || "Multiple"
+              } files organized  
 - **Backend**: Database schema and API endpoints generated
 - **Frontend**: ${data.result.files?.length || 0} React components created
 - **Deployment**: Live application deployed successfully
@@ -874,11 +1017,28 @@ Your application is now live and ready to use!`,
           break;
       }
     },
-    [updateWorkflowStep, setStreamingProgress, setStreamingPhase, setStreamingMessage, 
-     setAccumulatedCodeContent, setGeneratedFiles, setCurrentGeneratingFile, 
-     setStreamingCodeContent, setShowCodeStream, setStreamingStats, setPreviewUrl,
-     setProjectStatus, setIsStreamingGeneration, setIsWorkflowActive, setWorkflowProgress,
-     setCurrentProjectInfo, setCurrentProject, setError, setMessages, processChunkQueue]
+    [
+      updateWorkflowStep,
+      setStreamingProgress,
+      setStreamingPhase,
+      setStreamingMessage,
+      setAccumulatedCodeContent,
+      setGeneratedFiles,
+      setCurrentGeneratingFile,
+      setStreamingCodeContent,
+      setShowCodeStream,
+      setStreamingStats,
+      setPreviewUrl,
+      setProjectStatus,
+      setIsStreamingGeneration,
+      setIsWorkflowActive,
+      setWorkflowProgress,
+      setCurrentProjectInfo,
+      setCurrentProject,
+      setError,
+      setMessages,
+      processChunkQueue,
+    ]
   );
 
   // Check server health
@@ -915,84 +1075,97 @@ Your application is now live and ready to use!`,
   }, [baseUrl, isServerHealthy, setIsServerHealthy, setError]);
 
   // Load project
-const loadProject = useCallback(
-  async (projId: number) => {
-    if (currentProjectId.current === projId && projectStatus !== "idle") {
-      return;
-    }
+  const loadProject = useCallback(
+    async (projId: number) => {
+      if (currentProjectId.current === projId && projectStatus !== "idle") {
+        return;
+      }
 
-    console.log(`📂 Loading project ${projId}...`);
-    setError("");
-    setProjectStatus("fetching");
-    currentProjectId.current = projId;
+      console.log(`📂 Loading project ${projId}...`);
+      setError("");
+      setProjectStatus("fetching");
+      currentProjectId.current = projId;
 
-    try {
-      const res = await axios.get(`${baseUrl}/api/projects/container/${projId}`);
-      const responseData = res.data;
+      try {
+        const res = await axios.get(
+          `${baseUrl}/api/projects/container/${projId}`
+        );
+        const responseData = res.data;
 
-      console.log(`📂 Project ${projId} response:`, responseData);
-      console.log("🔍 DEBUG - Response type:", typeof responseData);
-      console.log("🔍 DEBUG - Is string:", typeof responseData === 'string');
+        console.log(`📂 Project ${projId} response:`, responseData);
+        console.log("🔍 DEBUG - Response type:", typeof responseData);
+        console.log("🔍 DEBUG - Is string:", typeof responseData === "string");
 
-      let project: Project;
-      let deploymentUrl: string;
+        let project: Project;
+        let deploymentUrl: string;
 
-      // Handle different response formats
-      if (typeof responseData === 'string') {
-        // Backend returns just the URL string
-        console.log("✅ Backend returned URL string directly");
-        deploymentUrl = responseData.trim();
-        
-        // Create a project object
-        project = {
+        // Handle different response formats
+        if (typeof responseData === "string") {
+          // Backend returns just the URL string
+          console.log("✅ Backend returned URL string directly");
+          deploymentUrl = responseData.trim();
+
+          // Create a project object
+          project = {
+            id: projId,
+            name: `Project ${projId}`,
+            deploymentUrl: deploymentUrl,
+            status: "ready",
+          };
+        } else if (responseData && typeof responseData === "object") {
+          // Backend returns an object
+          console.log("✅ Backend returned project object");
+          project = responseData;
+          deploymentUrl = project.deploymentUrl || "";
+        } else {
+          throw new Error("Invalid response format from backend");
+        }
+
+        console.log(`📂 Processed project:`, project);
+        console.log(`🔗 Deployment URL:`, deploymentUrl);
+
+        setCurrentProject(project);
+        setCurrentProjectInfo({
           id: projId,
-          name: `Project ${projId}`,
-          deploymentUrl: deploymentUrl,
-          status: "ready"
-        };
-      } else if (responseData && typeof responseData === 'object') {
-        // Backend returns an object
-        console.log("✅ Backend returned project object");
-        project = responseData;
-        deploymentUrl = project.deploymentUrl ||  '';
-      } else {
-        throw new Error("Invalid response format from backend");
-      }
+          name: project.name || `Project ${projId}`,
+          isVerified: true,
+        });
 
-      console.log(`📂 Processed project:`, project);
-      console.log(`🔗 Deployment URL:`, deploymentUrl);
-
-      setCurrentProject(project);
-      setCurrentProjectInfo({
-        id: projId,
-        name: project.name || `Project ${projId}`,
-        isVerified: true,
-      });
-
-      if (deploymentUrl && deploymentUrl.trim().length > 0) {
-        const trimmedUrl = deploymentUrl.trim();
-        console.log("✅ Setting preview URL:", trimmedUrl);
-        setPreviewUrl(trimmedUrl);
-        setProjectStatus("ready");
-        setCanModify(true);
-        console.log("🔧 ✅ Setting canModify to TRUE for project with URL:", trimmedUrl);
-      } else {
-        setProjectStatus("idle");
-        console.log("🔧 ❌ NOT setting canModify - no valid URL found");
+        if (deploymentUrl && deploymentUrl.trim().length > 0) {
+          const trimmedUrl = deploymentUrl.trim();
+          console.log("✅ Setting preview URL:", trimmedUrl);
+          setPreviewUrl(trimmedUrl);
+          setProjectStatus("ready");
+          setCanModify(true);
+          console.log(
+            "🔧 ✅ Setting canModify to TRUE for project with URL:",
+            trimmedUrl
+          );
+        } else {
+          setProjectStatus("idle");
+          console.log("🔧 ❌ NOT setting canModify - no valid URL found");
+        }
+      } catch (error) {
+        console.error(`❌ Failed to load project ${projId}:`, error);
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
+          setError(`Project with ID ${projId} not found.`);
+        } else {
+          setError("Failed to load project");
+        }
+        setProjectStatus("error");
       }
-    } catch (error) {
-      console.error(`❌ Failed to load project ${projId}:`, error);
-      if (axios.isAxiosError(error) && error.response?.status === 404) {
-        setError(`Project with ID ${projId} not found.`);
-      } else {
-        setError("Failed to load project");
-      }
-      setProjectStatus("error");
-    }
-  },
-  [baseUrl, projectStatus, setError, setProjectStatus, setCurrentProject,
-    setCurrentProjectInfo, setPreviewUrl, setCanModify]
-);
+    },
+    [
+      baseUrl,
+      projectStatus,
+      setError,
+      setProjectStatus,
+      setCurrentProject,
+      setCurrentProjectInfo,
+      setPreviewUrl,
+      setCanModify,
+    ]
+  );
 
   // Load project messages
   const loadProjectMessages = useCallback(
@@ -1003,7 +1176,9 @@ const loadProject = useCallback(
 
       console.log(`📨 Loading messages for project ${projectId}...`);
       try {
-        const response = await axios.get(`${baseUrl}/api/messages/project/${projectId}`);
+        const response = await axios.get(
+          `${baseUrl}/api/messages/project/${projectId}`
+        );
 
         if (response.data.success && response.data.data) {
           const history = response.data.data;
@@ -1015,13 +1190,18 @@ const loadProject = useCallback(
           }));
 
           setMessages(formattedMessages);
-          console.log(`📨 Loaded ${formattedMessages.length} messages for project ${projectId}`);
+          console.log(
+            `📨 Loaded ${formattedMessages.length} messages for project ${projectId}`
+          );
         } else {
           setMessages([]);
         }
         projectLoaded.current = true;
       } catch (error) {
-        console.warn(`⚠️ Could not load messages for project ${projectId}:`, error);
+        console.warn(
+          `⚠️ Could not load messages for project ${projectId}:`,
+          error
+        );
         setMessages([]);
         projectLoaded.current = true;
       }
@@ -1029,318 +1209,403 @@ const loadProject = useCallback(
     [baseUrl, setMessages]
   );
 
- const startStreamingFrontendGeneration = useCallback(
-  async (projId: number) => {
-    console.log(`🎨 Starting streaming ${projectScope} generation...`);
-    
-    setIsStreamingGeneration(true);
-    setStreamingProgress(0);
-    setStreamingPhase("initializing");
-    setStreamingMessage("Starting application generation...");
-    
-    // Clear previous state and show code stream immediately
-    setStreamingCodeContent("");
-    setAccumulatedCodeContent("");
-    setGeneratedFiles([]);
-    setCurrentGeneratingFile(undefined);
-    setShowCodeStream(true); // Show immediately
-    
-    setStreamingStats({
-      totalCharacters: 0,
-      chunksReceived: 0,
-      estimatedTotalChunks: 0,
-      startTime: Date.now(),
-    });
+  const startStreamingFrontendGeneration = useCallback(
+    async (projId: number) => {
+      console.log(`🎨 Starting streaming ${projectScope} generation...`);
 
-    try {
-      console.log(`🎨 Starting streaming generation for project ${projId} with scope: ${projectScope}`);
+      setIsStreamingGeneration(true);
+      setStreamingProgress(0);
+      setStreamingPhase("initializing");
+      setStreamingMessage("Starting application generation...");
 
-      if (!supabaseConfig) {
-        throw new Error("Supabase configuration is missing");
-      }
+      // Clear previous state and show code stream immediately
+      setStreamingCodeContent("");
+      setAccumulatedCodeContent("");
+      setGeneratedFiles([]);
+      setCurrentGeneratingFile(undefined);
+      setShowCodeStream(true); // Show immediately
 
-      // 🔥 CHOOSE ROUTE BASED ON SCOPE
-      const apiRoute = projectScope === 'frontend' 
-        ? '/api/design/generateFrontendOnly'  // Frontend-only route
-        : '/api/design/generate-frontend';    // Fullstack route (main + admin)
-
-      console.log(`🎯 Using API route: ${apiRoute} for scope: ${projectScope}`);
-
-      const response = await fetch(`${baseUrl}${apiRoute}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          projectId: projId,
-          supabaseUrl: supabaseConfig.supabaseUrl,
-          supabaseAnonKey: supabaseConfig.supabaseAnonKey,
-          supabaseToken: supabaseConfig.supabaseToken,
-          databaseUrl: supabaseConfig.databaseUrl,
-          userId: getCurrentUserId(),
-          clerkId: clerkId,
-        }),
+      setStreamingStats({
+        totalCharacters: 0,
+        chunksReceived: 0,
+        estimatedTotalChunks: 0,
+        startTime: Date.now(),
       });
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`);
-      }
+      try {
+        console.log(
+          `🎨 Starting streaming generation for project ${projId} with scope: ${projectScope}`
+        );
 
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error("No response body");
-      }
+        if (!supabaseConfig) {
+          throw new Error("Supabase configuration is missing");
+        }
 
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let chunkCount = 0;
+        // 🔥 CHOOSE ROUTE BASED ON SCOPE
+        const apiRoute =
+          projectScope === "frontend"
+            ? "/api/design/generateFrontendOnly" // Frontend-only route
+            : "/api/design/generate-frontend"; // Fullstack route (main + admin)
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+        console.log(
+          `🎯 Using API route: ${apiRoute} for scope: ${projectScope}`
+        );
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
+        const response = await fetch(`${baseUrl}${apiRoute}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            projectId: projId,
+            supabaseUrl: supabaseConfig.supabaseUrl,
+            supabaseAnonKey: supabaseConfig.supabaseAnonKey,
+            supabaseToken: supabaseConfig.supabaseToken,
+            databaseUrl: supabaseConfig.databaseUrl,
+            userId: getCurrentUserId(),
+            clerkId: clerkId,
+          }),
+        });
 
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            try {
-              const data: StreamingProgressData = JSON.parse(line.slice(6));
-              
-              // Process streaming data with proper throttling
-              chunkCount++;
-              if (chunkCount % 2 === 0 || data.type === "chunk" || data.type === "result") {
-                handleStreamingData(data, projId);
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(
+            `HTTP error! status: ${response.status}, message: ${errorText}`
+          );
+        }
+
+        const reader = response.body?.getReader();
+        if (!reader) {
+          throw new Error("No response body");
+        }
+
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let chunkCount = 0;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            if (line.startsWith("data: ")) {
+              try {
+                const data: StreamingProgressData = JSON.parse(line.slice(6));
+
+                // Process streaming data with proper throttling
+                chunkCount++;
+                if (
+                  chunkCount % 2 === 0 ||
+                  data.type === "chunk" ||
+                  data.type === "result"
+                ) {
+                  handleStreamingData(data, projId);
+                }
+              } catch (e) {
+                console.warn("Error parsing streaming data:", e);
               }
-            } catch (e) {
-              console.warn("Error parsing streaming data:", e);
             }
           }
-        }
-        
-        // Performance throttling
-        if (chunkCount % 10 === 0) {
-          await new Promise(resolve => setTimeout(resolve, 10));
-        }
-      }
 
-      console.log(`✅ Streaming ${projectScope} generation completed`);
-    } catch (error) {
-      console.error(`❌ Streaming ${projectScope} generation failed:`, error);
-      const errorMessage = error instanceof Error ? error.message : "Application generation failed";
-      setError(errorMessage);
-      setIsStreamingGeneration(false);
-      setIsWorkflowActive(false);
-      setProjectStatus("error");
-      setShowCodeStream(false);
-
-      updateWorkflowStep("Frontend Generation", {
-        message: `❌ Failed: ${errorMessage}`,
-        isComplete: true,
-        error: errorMessage,
-      });
-    }
-  },
-  [baseUrl, supabaseConfig, getCurrentUserId, clerkId, updateWorkflowStep, handleStreamingData,
-   setIsStreamingGeneration, setStreamingProgress, setStreamingPhase, setStreamingMessage,
-   setStreamingStats, setError, setIsWorkflowActive, setProjectStatus, setStreamingCodeContent,
-   setAccumulatedCodeContent, setGeneratedFiles, setCurrentGeneratingFile, setShowCodeStream,
-   projectScope] // 🔥 ADD projectScope to dependencies
-);
-
-// REPLACE the entire startCompleteWorkflow function with this:
-
-const startCompleteWorkflow = useCallback(
-  async (userPrompt: string, projId: number) => {
-    console.log(`🚀 Starting ${projectScope} workflow for project ${projId} with prompt: "${userPrompt}"`);
-
-    if (isWorkflowActive || isGenerating.current) {
-      console.log("🔄 Workflow already in progress, skipping...");
-      return;
-    }
-
-    if (!supabaseConfig || !supabaseConfig.supabaseUrl || !supabaseConfig.supabaseAnonKey) {
-      setError("Supabase configuration is missing. Please ensure backend is properly configured.");
-      return;
-    }
-
-    resetStreamingState();
-
-    setIsWorkflowActive(true);
-    setIsLoading(true);
-    setError("");
-    setProjectStatus("loading");
-    setWorkflowProgress(0);
-    setWorkflowSteps([]);
-    isGenerating.current = true;
-
-    try {
-      // Get workflow steps based on scope
-      const workflowStepsForScope = getWorkflowSteps(projectScope);
-      const totalSteps = workflowStepsForScope.length;
-      
-      console.log(`📋 ${projectScope} workflow has ${totalSteps} steps:`, workflowStepsForScope.map(s => s.name));
-
-      if (projectScope === 'frontend') {
-        // FRONTEND ONLY WORKFLOW - 2 steps
-        
-        // Step 1: Design Generation (50% progress)
-        addWorkflowStep({
-          step: "Design Generation",
-          message: "Creating design files and structure...",
-          isComplete: false,
-        });
-        setWorkflowProgress(25);
-
-        const generateResponse = await axios.post(`${baseUrl}/api/design/generate`, {
-          projectId: projId,
-          prompt: userPrompt,
-          scope: projectScope, // Send scope to backend
-        });
-
-        if (!generateResponse.data.success) {
-          throw new Error(generateResponse.data.error || "Failed to generate design files");
+          // Performance throttling
+          if (chunkCount % 10 === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
         }
 
-        updateWorkflowStep("Design Generation", {
-          message: `✅ Generated ${
-            generateResponse.data.files ? Object.keys(generateResponse.data.files).length : 0
-          } design files successfully!`,
-          isComplete: true,
-          data: generateResponse.data,
-        });
-        setWorkflowProgress(50);
+        console.log(`✅ Streaming ${projectScope} generation completed`);
+      } catch (error) {
+        console.error(`❌ Streaming ${projectScope} generation failed:`, error);
+        const errorMessage =
+          error instanceof Error
+            ? error.message
+            : "Application generation failed";
+        setError(errorMessage);
+        setIsStreamingGeneration(false);
+        setIsWorkflowActive(false);
+        setProjectStatus("error");
+        setShowCodeStream(false);
 
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-
-        // Step 2: Frontend Generation (streaming) - 100% progress
-        addWorkflowStep({
-          step: "Frontend Generation",
-          message: "Starting frontend generation with live deployment...",
-          isComplete: false,
-        });
-
-        await startStreamingFrontendGeneration(projId);
-
-      } else {
-        // FULLSTACK WORKFLOW - 4 steps
-        
-        // Step 1: Design Generation (25% progress)
-        addWorkflowStep({
-          step: "Design Generation",
-          message: "Creating design files and structure...",
-          isComplete: false,
-        });
-        setWorkflowProgress(20);
-
-        const generateResponse = await axios.post(`${baseUrl}/api/design/generate`, {
-          projectId: projId,
-          prompt: userPrompt,
-          scope: projectScope, // Send scope to backend
-        });
-
-        if (!generateResponse.data.success) {
-          throw new Error(generateResponse.data.error || "Failed to generate design files");
-        }
-
-        updateWorkflowStep("Design Generation", {
-          message: `✅ Generated ${
-            generateResponse.data.files ? Object.keys(generateResponse.data.files).length : 0
-          } design files successfully!`,
-          isComplete: true,
-          data: generateResponse.data,
-        });
-        setWorkflowProgress(40);
-
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-
-        // Step 2: Plan structure (50% progress)
-        addWorkflowStep({
-          step: "Structure Planning",
-          message: "Planning file structure and documentation...",
-          isComplete: false,
-        });
-
-        const planResponse = await axios.post(`${baseUrl}/api/design/plan-structure`, {
-          projectId: projId,
-          scope: projectScope, // Send scope to backend
-        });
-
-        if (!planResponse.data.success) {
-          throw new Error(planResponse.data.error || "Failed to plan structure");
-        }
-
-        updateWorkflowStep("Structure Planning", {
-          message: `✅ Planned structure with ${planResponse.data.totalFileCount || 0} files!`,
-          isComplete: true,
-          data: planResponse.data,
-        });
-        setWorkflowProgress(60);
-
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-
-        // Step 3: Generate backend (75% progress)
-        addWorkflowStep({
-          step: "Backend Generation",
-          message: "Generating backend files, database schema, and API endpoints...",
-          isComplete: false,
-        });
-
-        const backendResponse = await axios.post(`${baseUrl}/api/design/generate-backend`, {
-          projectId: projId,
-          scope: projectScope, // Send scope to backend
-        });
-
-        if (!backendResponse.data.success) {
-          throw new Error(backendResponse.data.error || "Failed to generate backend");
-        }
-
-        updateWorkflowStep("Backend Generation", {
-          message: `✅ Generated backend with database schema and ${
-            backendResponse.data.files ? Object.keys(backendResponse.data.files).length : 0
-          } files!`,
-          isComplete: true,
-          data: backendResponse.data,
-        });
-        setWorkflowProgress(80);
-
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-
-        // Step 4: Generate frontend (streaming) - 100% progress
-        addWorkflowStep({
-          step: "Frontend Generation",
-          message: "Starting frontend generation with live deployment...",
-          isComplete: false,
-        });
-
-        await startStreamingFrontendGeneration(projId);
-      }
-      
-    } catch (error) {
-      console.error("❌ Workflow failed:", error);
-      const errorMessage = error instanceof Error ? error.message : "Workflow failed";
-      setError(errorMessage);
-      setIsWorkflowActive(false);
-      setProjectStatus("error");
-
-      if (currentWorkflowStep) {
-        updateWorkflowStep(currentWorkflowStep, {
+        updateWorkflowStep("Frontend Generation", {
           message: `❌ Failed: ${errorMessage}`,
           isComplete: true,
           error: errorMessage,
         });
       }
-    } finally {
-      isGenerating.current = false;
-      setIsLoading(false);
-    }
-  },
-  [projectScope, isWorkflowActive, addWorkflowStep, updateWorkflowStep, currentWorkflowStep, baseUrl,
-   supabaseConfig, resetStreamingState, setIsWorkflowActive, setIsLoading, setError,
-   setProjectStatus, setWorkflowProgress, setWorkflowSteps, startStreamingFrontendGeneration, getWorkflowSteps]
-);
+    },
+    [
+      baseUrl,
+      supabaseConfig,
+      getCurrentUserId,
+      clerkId,
+      updateWorkflowStep,
+      handleStreamingData,
+      setIsStreamingGeneration,
+      setStreamingProgress,
+      setStreamingPhase,
+      setStreamingMessage,
+      setStreamingStats,
+      setError,
+      setIsWorkflowActive,
+      setProjectStatus,
+      setStreamingCodeContent,
+      setAccumulatedCodeContent,
+      setGeneratedFiles,
+      setCurrentGeneratingFile,
+      setShowCodeStream,
+      projectScope,
+    ] // 🔥 ADD projectScope to dependencies
+  );
+
+  // REPLACE the entire startCompleteWorkflow function with this:
+
+  const startCompleteWorkflow = useCallback(
+    async (userPrompt: string, projId: number) => {
+      console.log(
+        `🚀 Starting ${projectScope} workflow for project ${projId} with prompt: "${userPrompt}"`
+      );
+
+      if (isWorkflowActive || isGenerating.current) {
+        console.log("🔄 Workflow already in progress, skipping...");
+        return;
+      }
+
+      if (
+        !supabaseConfig ||
+        !supabaseConfig.supabaseUrl ||
+        !supabaseConfig.supabaseAnonKey
+      ) {
+        setError(
+          "Supabase configuration is missing. Please ensure backend is properly configured."
+        );
+        return;
+      }
+
+      resetStreamingState();
+
+      setIsWorkflowActive(true);
+      setIsLoading(true);
+      setError("");
+      setProjectStatus("loading");
+      setWorkflowProgress(0);
+      setWorkflowSteps([]);
+      isGenerating.current = true;
+
+      try {
+        // Get workflow steps based on scope
+        const workflowStepsForScope = getWorkflowSteps(projectScope);
+        const totalSteps = workflowStepsForScope.length;
+
+        console.log(
+          `📋 ${projectScope} workflow has ${totalSteps} steps:`,
+          workflowStepsForScope.map((s) => s.name)
+        );
+
+        if (projectScope === "frontend") {
+          // FRONTEND ONLY WORKFLOW - 2 steps
+
+          // Step 1: Design Generation (50% progress)
+          addWorkflowStep({
+            step: "Design Generation",
+            message: "Creating design files and structure...",
+            isComplete: false,
+          });
+          setWorkflowProgress(25);
+
+          const generateResponse = await axios.post(
+            `${baseUrl}/api/design/generate`,
+            {
+              projectId: projId,
+              prompt: userPrompt,
+              scope: projectScope, // Send scope to backend
+            }
+          );
+
+          if (!generateResponse.data.success) {
+            throw new Error(
+              generateResponse.data.error || "Failed to generate design files"
+            );
+          }
+
+          updateWorkflowStep("Design Generation", {
+            message: `✅ Generated ${
+              generateResponse.data.files
+                ? Object.keys(generateResponse.data.files).length
+                : 0
+            } design files successfully!`,
+            isComplete: true,
+            data: generateResponse.data,
+          });
+          setWorkflowProgress(50);
+
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+
+          // Step 2: Frontend Generation (streaming) - 100% progress
+          addWorkflowStep({
+            step: "Frontend Generation",
+            message: "Starting frontend generation with live deployment...",
+            isComplete: false,
+          });
+
+          await startStreamingFrontendGeneration(projId);
+        } else {
+          // FULLSTACK WORKFLOW - 4 steps
+
+          // Step 1: Design Generation (25% progress)
+          addWorkflowStep({
+            step: "Design Generation",
+            message: "Creating design files and structure...",
+            isComplete: false,
+          });
+          setWorkflowProgress(20);
+
+          const generateResponse = await axios.post(
+            `${baseUrl}/api/design/generate`,
+            {
+              projectId: projId,
+              prompt: userPrompt,
+              scope: projectScope, // Send scope to backend
+            }
+          );
+
+          if (!generateResponse.data.success) {
+            throw new Error(
+              generateResponse.data.error || "Failed to generate design files"
+            );
+          }
+
+          updateWorkflowStep("Design Generation", {
+            message: `✅ Generated ${
+              generateResponse.data.files
+                ? Object.keys(generateResponse.data.files).length
+                : 0
+            } design files successfully!`,
+            isComplete: true,
+            data: generateResponse.data,
+          });
+          setWorkflowProgress(40);
+
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+
+          // Step 2: Plan structure (50% progress)
+          addWorkflowStep({
+            step: "Structure Planning",
+            message: "Planning file structure and documentation...",
+            isComplete: false,
+          });
+
+          const planResponse = await axios.post(
+            `${baseUrl}/api/design/plan-structure`,
+            {
+              projectId: projId,
+              scope: projectScope, // Send scope to backend
+            }
+          );
+
+          if (!planResponse.data.success) {
+            throw new Error(
+              planResponse.data.error || "Failed to plan structure"
+            );
+          }
+
+          updateWorkflowStep("Structure Planning", {
+            message: `✅ Planned structure with ${
+              planResponse.data.totalFileCount || 0
+            } files!`,
+            isComplete: true,
+            data: planResponse.data,
+          });
+          setWorkflowProgress(60);
+
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+
+          // Step 3: Generate backend (75% progress)
+          addWorkflowStep({
+            step: "Backend Generation",
+            message:
+              "Generating backend files, database schema, and API endpoints...",
+            isComplete: false,
+          });
+
+          const backendResponse = await axios.post(
+            `${baseUrl}/api/design/generate-backend`,
+            {
+              projectId: projId,
+              scope: projectScope, // Send scope to backend
+            }
+          );
+
+          if (!backendResponse.data.success) {
+            throw new Error(
+              backendResponse.data.error || "Failed to generate backend"
+            );
+          }
+
+          updateWorkflowStep("Backend Generation", {
+            message: `✅ Generated backend with database schema and ${
+              backendResponse.data.files
+                ? Object.keys(backendResponse.data.files).length
+                : 0
+            } files!`,
+            isComplete: true,
+            data: backendResponse.data,
+          });
+          setWorkflowProgress(80);
+
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+
+          // Step 4: Generate frontend (streaming) - 100% progress
+          addWorkflowStep({
+            step: "Frontend Generation",
+            message: "Starting frontend generation with live deployment...",
+            isComplete: false,
+          });
+
+          await startStreamingFrontendGeneration(projId);
+        }
+      } catch (error) {
+        console.error("❌ Workflow failed:", error);
+        const errorMessage =
+          error instanceof Error ? error.message : "Workflow failed";
+        setError(errorMessage);
+        setIsWorkflowActive(false);
+        setProjectStatus("error");
+
+        if (currentWorkflowStep) {
+          updateWorkflowStep(currentWorkflowStep, {
+            message: `❌ Failed: ${errorMessage}`,
+            isComplete: true,
+            error: errorMessage,
+          });
+        }
+      } finally {
+        isGenerating.current = false;
+        setIsLoading(false);
+      }
+    },
+    [
+      projectScope,
+      isWorkflowActive,
+      addWorkflowStep,
+      updateWorkflowStep,
+      currentWorkflowStep,
+      baseUrl,
+      supabaseConfig,
+      resetStreamingState,
+      setIsWorkflowActive,
+      setIsLoading,
+      setError,
+      setProjectStatus,
+      setWorkflowProgress,
+      setWorkflowSteps,
+      startStreamingFrontendGeneration,
+      getWorkflowSteps,
+    ]
+  );
 
   // Utility functions
   const clearConversation = useCallback(async () => {
@@ -1362,8 +1627,16 @@ const startCompleteWorkflow = useCallback(
       setWorkflowProgress(0);
       resetStreamingState();
     }
-  }, [baseUrl, projectId, resetStreamingState, setMessages, setWorkflowSteps, 
-      setIsWorkflowActive, setWorkflowProgress, setError]);
+  }, [
+    baseUrl,
+    projectId,
+    resetStreamingState,
+    setMessages,
+    setWorkflowSteps,
+    setIsWorkflowActive,
+    setWorkflowProgress,
+    setError,
+  ]);
 
   const stopWorkflow = useCallback(() => {
     setIsWorkflowActive(false);
@@ -1379,8 +1652,15 @@ const startCompleteWorkflow = useCallback(
         isComplete: true,
       });
     }
-  }, [currentWorkflowStep, updateWorkflowStep, setIsWorkflowActive, 
-      setIsStreamingGeneration, setStreamingPhase, setStreamingMessage, setShowCodeStream]);
+  }, [
+    currentWorkflowStep,
+    updateWorkflowStep,
+    setIsWorkflowActive,
+    setIsStreamingGeneration,
+    setStreamingPhase,
+    setStreamingMessage,
+    setShowCodeStream,
+  ]);
 
   const handlePromptChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -1388,279 +1668,332 @@ const startCompleteWorkflow = useCallback(
     },
     [setPrompt]
   );
-// Add this useEffect near the end of your useChatPageLogic hook, before the return statement
+  // Add this useEffect near the end of your useChatPageLogic hook, before the return statement
 
-// Add this useEffect in your ChatPage component, after the existing useEffects
-// Corrected useEffects - Place these near the end of your useChatPageLogic hook
+  // Add this useEffect in your ChatPage component, after the existing useEffects
+  // Corrected useEffects - Place these near the end of your useChatPageLogic hook
 
-// 1. Handle page refresh/close (KEEP generation stopping only on actual page unload)
-useEffect(() => {
-  const handlePageUnload = () => {
-    // Only stop generation when page is actually being unloaded (refresh/close)
-    if ((isWorkflowActive || isStreamingGeneration) && projectId) {
-      const stopUrl = `${baseUrl}/api/generate/stop/${projectId}`;
-      const stopData = JSON.stringify({ projectId });
-      
-      // Use sendBeacon for reliability during page unload
-      navigator.sendBeacon(stopUrl, new Blob([stopData], {
-        type: 'application/json'
-      }));
-      
-      console.log('🛑 Generation stopped due to page unload');
-    }
-  };
+  // 1. Handle page refresh/close (KEEP generation stopping only on actual page unload)
+  useEffect(() => {
+    const handlePageUnload = () => {
+      // Only stop generation when page is actually being unloaded (refresh/close)
+      if ((isWorkflowActive || isStreamingGeneration) && projectId) {
+        const stopUrl = `${baseUrl}/api/generate/stop/${projectId}`;
+        const stopData = JSON.stringify({ projectId });
 
-  // More precise detection for actual refresh vs tab switch
-  const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-    // This only triggers on actual page navigation/refresh/close
-    handlePageUnload();
-  };
+        // Use sendBeacon for reliability during page unload
+        navigator.sendBeacon(
+          stopUrl,
+          new Blob([stopData], {
+            type: "application/json",
+          })
+        );
 
-  const handlePageHide = (event: PageTransitionEvent) => {
-    // Only stop if the page is NOT being persisted in cache
-    // This means it's actually being closed/navigated away from
-    if (!event.persisted && (isWorkflowActive || isStreamingGeneration) && projectId) {
+        console.log("🛑 Generation stopped due to page unload");
+      }
+    };
+
+    // More precise detection for actual refresh vs tab switch
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      // This only triggers on actual page navigation/refresh/close
       handlePageUnload();
-    }
-  };
+    };
 
-  // Listen for keyboard refresh shortcuts
-  const handleKeyDown = (event: KeyboardEvent) => {
-    const isRefreshShortcut = (
-      event.key === 'F5' ||                    // F5
-      (event.ctrlKey && event.key === 'r') ||  // Ctrl+R
-      (event.ctrlKey && event.key === 'F5') || // Ctrl+F5
-      (event.metaKey && event.key === 'r')     // Cmd+R (Mac)
+    const handlePageHide = (event: PageTransitionEvent) => {
+      // Only stop if the page is NOT being persisted in cache
+      // This means it's actually being closed/navigated away from
+      if (
+        !event.persisted &&
+        (isWorkflowActive || isStreamingGeneration) &&
+        projectId
+      ) {
+        handlePageUnload();
+      }
+    };
+
+    // Listen for keyboard refresh shortcuts
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const isRefreshShortcut =
+        event.key === "F5" || // F5
+        (event.ctrlKey && event.key === "r") || // Ctrl+R
+        (event.ctrlKey && event.key === "F5") || // Ctrl+F5
+        (event.metaKey && event.key === "r"); // Cmd+R (Mac)
+
+      if (
+        isRefreshShortcut &&
+        (isWorkflowActive || isStreamingGeneration) &&
+        projectId
+      ) {
+        handlePageUnload();
+      }
+    };
+
+    // Add event listeners
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("pagehide", handlePageHide);
+    document.addEventListener("keydown", handleKeyDown);
+
+    // Cleanup
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("pagehide", handlePageHide);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isWorkflowActive, isStreamingGeneration, projectId, baseUrl]);
+
+  // 2. Handle visibility changes (DON'T stop generation on tab switch)
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        console.log(
+          "📋 Tab switched away - keeping generation running in background"
+        );
+        // DO NOT stop generation - just log for debugging
+      } else {
+        console.log("👁️ Tab back in focus - generation continues");
+        // Optionally refresh UI state or check progress when user returns
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []); // No dependencies needed since we're not stopping generation
+
+  // 3. Optional: Handle focus/blur for additional awareness (without stopping)
+  useEffect(() => {
+    const handleWindowFocus = () => {
+      console.log("🎯 Window focused - checking generation status");
+      // Optionally ping server to check if generation is still running
+      // or refresh the UI state when user returns
+    };
+
+    const handleWindowBlur = () => {
+      console.log("😴 Window blurred - generation continues in background");
+      // Just log, don't stop anything
+    };
+
+    window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("blur", handleWindowBlur);
+
+    return () => {
+      window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("blur", handleWindowBlur);
+    };
+  }, []);
+
+  // 4. Component unmount cleanup (only stop if component is being destroyed)
+  useEffect(() => {
+    return () => {
+      // Only stop generation if the entire component is being unmounted
+      // This happens when navigating to a completely different page
+      console.log(
+        "🔄 Component unmounting - deciding whether to stop generation"
+      );
+
+      // You can add logic here to determine if you should stop
+      // For example, only stop if navigating away from the app entirely
+      const shouldStopOnUnmount = false; // Set this based on your needs
+
+      if (
+        shouldStopOnUnmount &&
+        (isWorkflowActive || isStreamingGeneration) &&
+        projectId
+      ) {
+        fetch(`${baseUrl}/api/generate/stop/${projectId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId }),
+        }).catch((err) => console.warn("Failed to stop on unmount:", err));
+      }
+
+      // Clear processing queues
+      chunkProcessingQueue.current = [];
+      isProcessingQueue.current = false;
+    };
+  }, []); // Empty dependency array - only runs on actual unmount
+
+  // Place these useEffect hooks right before your return statement in useChatPageLogic
+  const handleSubmit = useCallback(async () => {
+    if (
+      !prompt.trim() ||
+      isLoading ||
+      isStreamingGeneration ||
+      isWorkflowActive
+    )
+      return;
+
+    console.log("🔍 DEBUG handleSubmit - canModify:", canModify);
+    console.log(
+      "🖼️ DEBUG handleSubmit - selectedImages:",
+      selectedImages.length
     );
 
-    if (isRefreshShortcut && (isWorkflowActive || isStreamingGeneration) && projectId) {
-      handlePageUnload();
+    if (canModify && !isWorkflowActive && !isStreamingGeneration) {
+      console.log("✅ Using MODIFICATION path");
+      console.log("🔍 Upload mode:", uploadMode);
+
+      // Create user message that includes file info based on upload mode
+      let fileInfo = "";
+      if (uploadMode === "images" && selectedImages.length > 0) {
+        fileInfo = `\n\n📎 ${selectedImages.length} image${
+          selectedImages.length > 1 ? "s" : ""
+        } attached`;
+      } else if (uploadMode === "assets" && selectedAssets.length > 0) {
+        fileInfo = `\n\n📁 ${selectedAssets.length} asset${
+          selectedAssets.length > 1 ? "s" : ""
+        } attached`;
+      }
+
+      const userMessage: Message = {
+        id: Date.now().toString(),
+        content: prompt + fileInfo,
+        type: "user",
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, userMessage]);
+
+      const currentPrompt = prompt;
+      const currentImages = uploadMode === "images" ? [...selectedImages] : [];
+      const currentAssets = uploadMode === "assets" ? [...selectedAssets] : [];
+
+      // Clear prompt and files immediately
+      setPrompt("");
+      setSelectedImages([]);
+      setSelectedAssets([]);
+
+      await sendModificationRequest(
+        currentPrompt,
+        currentImages,
+        currentAssets
+      );
+      return;
     }
-  };
 
-  // Add event listeners
-  window.addEventListener('beforeunload', handleBeforeUnload);
-  window.addEventListener('pagehide', handlePageHide);
-  document.addEventListener('keydown', handleKeyDown);
+    console.log("⚠️ Using WORKFLOW path");
+    console.log("📝 User submitted prompt:", prompt);
+    setIsLoading(true);
+    setError("");
 
-  // Cleanup
-  return () => {
-    window.removeEventListener('beforeunload', handleBeforeUnload);
-    window.removeEventListener('pagehide', handlePageHide);
-    document.removeEventListener('keydown', handleKeyDown);
-  };
-}, [isWorkflowActive, isStreamingGeneration, projectId, baseUrl]);
-
-// 2. Handle visibility changes (DON'T stop generation on tab switch)
-useEffect(() => {
-  const handleVisibilityChange = () => {
-    if (document.hidden) {
-      console.log('📋 Tab switched away - keeping generation running in background');
-      // DO NOT stop generation - just log for debugging
-    } else {
-      console.log('👁️ Tab back in focus - generation continues');
-      // Optionally refresh UI state or check progress when user returns
-    }
-  };
-
-  document.addEventListener('visibilitychange', handleVisibilityChange);
-  
-  return () => {
-    document.removeEventListener('visibilitychange', handleVisibilityChange);
-  };
-}, []); // No dependencies needed since we're not stopping generation
-
-// 3. Optional: Handle focus/blur for additional awareness (without stopping)
-useEffect(() => {
-  const handleWindowFocus = () => {
-    console.log('🎯 Window focused - checking generation status');
-    // Optionally ping server to check if generation is still running
-    // or refresh the UI state when user returns
-  };
-
-  const handleWindowBlur = () => {
-    console.log('😴 Window blurred - generation continues in background');
-    // Just log, don't stop anything
-  };
-
-  window.addEventListener('focus', handleWindowFocus);
-  window.addEventListener('blur', handleWindowBlur);
-
-  return () => {
-    window.removeEventListener('focus', handleWindowFocus);
-    window.removeEventListener('blur', handleWindowBlur);
-  };
-}, []);
-
-// 4. Component unmount cleanup (only stop if component is being destroyed)
-useEffect(() => {
-  return () => {
-    // Only stop generation if the entire component is being unmounted
-    // This happens when navigating to a completely different page
-    console.log('🔄 Component unmounting - deciding whether to stop generation');
-    
-    // You can add logic here to determine if you should stop
-    // For example, only stop if navigating away from the app entirely
-    const shouldStopOnUnmount = false; // Set this based on your needs
-    
-    if (shouldStopOnUnmount && (isWorkflowActive || isStreamingGeneration) && projectId) {
-      fetch(`${baseUrl}/api/generate/stop/${projectId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId })
-      }).catch(err => console.warn('Failed to stop on unmount:', err));
-    }
-    
-    // Clear processing queues
-    chunkProcessingQueue.current = [];
-    isProcessingQueue.current = false;
-  };
-}, []); // Empty dependency array - only runs on actual unmount
-
-// Place these useEffect hooks right before your return statement in useChatPageLogic
-const handleSubmit = useCallback(async () => {
-  if (!prompt.trim() || isLoading || isStreamingGeneration || isWorkflowActive) return;
- 
-  console.log("🔍 DEBUG handleSubmit - canModify:", canModify);
-  console.log("🖼️ DEBUG handleSubmit - selectedImages:", selectedImages.length);
- 
- if (canModify && !isWorkflowActive && !isStreamingGeneration) {
-  console.log("✅ Using MODIFICATION path");
-  console.log("🔍 Upload mode:", uploadMode);
- 
-  // Create user message that includes file info based on upload mode
-  let fileInfo = '';
-  if (uploadMode === 'images' && selectedImages.length > 0) {
-    fileInfo = `\n\n📎 ${selectedImages.length} image${selectedImages.length > 1 ? 's' : ''} attached`;
-  } else if (uploadMode === 'assets' && selectedAssets.length > 0) {
-    fileInfo = `\n\n📁 ${selectedAssets.length} asset${selectedAssets.length > 1 ? 's' : ''} attached`;
-  }
-  
-  const userMessage: Message = {
-    id: Date.now().toString(),
-    content: prompt + fileInfo,
-    type: "user",
-    timestamp: new Date(),
-  };
-  setMessages((prev) => [...prev, userMessage]);
- 
-  const currentPrompt = prompt;
-  const currentImages = uploadMode === 'images' ? [...selectedImages] : [];
-  const currentAssets = uploadMode === 'assets' ? [...selectedAssets] : [];
-  
-  // Clear prompt and files immediately
-  setPrompt("");
-  setSelectedImages([]);
-  setSelectedAssets([]);
- 
-  await sendModificationRequest(currentPrompt, currentImages, currentAssets);
-  return;
-}
-
-  console.log("⚠️ Using WORKFLOW path");
-  console.log("📝 User submitted prompt:", prompt);
-  setIsLoading(true);
-  setError("");
-
-  const newMessage: Message = {
-    id: Date.now().toString(),
-    content: prompt,
-    type: "user",
-    timestamp: new Date(),
-  };
-
-  setMessages((prev) => [...prev, newMessage]);
-  const currentPrompt = prompt;
-  setPrompt("");
-  // Clear images for workflow path too (though they won't be used)
-// Clear files for workflow path too (though they won't be used)
-setSelectedImages([]);
-setSelectedAssets([]);
-
-  try {
-    if (projectId) {
-      await startCompleteWorkflow(currentPrompt, projectId);
-    } else {
-      throw new Error("No project ID available for workflow");
-    }
-  } catch (error) {
-    console.error("❌ Error in handleSubmit:", error);
-    setError("Failed to process request");
-
-    const errorMessage: Message = {
-      id: (Date.now() + 1).toString(),
-      content: "Sorry, I encountered an error while processing your request.",
-      type: "assistant",
+    const newMessage: Message = {
+      id: Date.now().toString(),
+      content: prompt,
+      type: "user",
       timestamp: new Date(),
     };
 
-    setMessages((prev) => [...prev, errorMessage]);
-  } finally {
-    setIsLoading(false);
-  }
-},[
-  prompt,
-  isLoading,
-  isModifying,
-  canModify,
-  isWorkflowActive,
-  isStreamingGeneration,
-  projectId,
-  selectedImages,
-  selectedAssets,        // NEW: Add selectedAssets
-  uploadMode,            // NEW: Add uploadMode
-  startCompleteWorkflow,
-  sendModificationRequest,
-  setIsLoading,
-  setError,
-  setMessages,
-  setPrompt,
-  setSelectedImages,
-  setSelectedAssets,     // NEW: Add setSelectedAssets
-]);
+    setMessages((prev) => [...prev, newMessage]);
+    const currentPrompt = prompt;
+    setPrompt("");
+    // Clear images for workflow path too (though they won't be used)
+    // Clear files for workflow path too (though they won't be used)
+    setSelectedImages([]);
+    setSelectedAssets([]);
+
+    try {
+      if (projectId) {
+        await startCompleteWorkflow(currentPrompt, projectId);
+      } else {
+        throw new Error("No project ID available for workflow");
+      }
+    } catch (error) {
+      console.error("❌ Error in handleSubmit:", error);
+      setError("Failed to process request");
+
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        content: "Sorry, I encountered an error while processing your request.",
+        type: "assistant",
+        timestamp: new Date(),
+      };
+
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [
+    prompt,
+    isLoading,
+    isModifying,
+    canModify,
+    isWorkflowActive,
+    isStreamingGeneration,
+    projectId,
+    selectedImages,
+    selectedAssets, // NEW: Add selectedAssets
+    uploadMode, // NEW: Add uploadMode
+    startCompleteWorkflow,
+    sendModificationRequest,
+    setIsLoading,
+    setError,
+    setMessages,
+    setPrompt,
+    setSelectedImages,
+    setSelectedAssets, // NEW: Add setSelectedAssets
+  ]);
 
   // Handle clipboard paste - detect images and show upload options
-  const handlePaste = useCallback((e: React.ClipboardEvent) => {
-    console.log('📋 Paste event triggered');
-    const items = Array.from(e.clipboardData.items);
-    console.log('📋 Clipboard items:', items.map(item => ({ type: item.type, kind: item.kind })));
-    
-    const imageItem = items.find(item => item.type.startsWith('image/'));
-    
-    if (imageItem) {
-      console.log('📋 Image item found:', imageItem.type);
-      e.preventDefault(); // Prevent default text paste
-      
-      // Convert clipboard item to file
-      const file = imageItem.getAsFile();
-      if (file) {
-        console.log('📋 File created from clipboard:', file.name, file.type, file.size);
-        
-        // Always clear any existing clipboard image first to ensure new paste works
-        setClipboardImage(null);
-        
-        // Store the new clipboard image temporarily
-        const clipboardImageFile = new File([file], `clipboard-${Date.now()}.png`, {
-          type: imageItem.type
-        });
-        
-        console.log('📋 Clipboard image file created:', clipboardImageFile.name);
-        
-        // Store the clipboard image in state
-        setClipboardImage(clipboardImageFile);
-        
-        // Show category selection for clipboard image
-        setShowUploadMenu(true);
-        
-        console.log('📋 Clipboard image state set and menu opened');
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent) => {
+      console.log("📋 Paste event triggered");
+      const items = Array.from(e.clipboardData.items);
+      console.log(
+        "📋 Clipboard items:",
+        items.map((item) => ({ type: item.type, kind: item.kind }))
+      );
+
+      const imageItem = items.find((item) => item.type.startsWith("image/"));
+
+      if (imageItem) {
+        console.log("📋 Image item found:", imageItem.type);
+        e.preventDefault(); // Prevent default text paste
+
+        // Convert clipboard item to file
+        const file = imageItem.getAsFile();
+        if (file) {
+          console.log(
+            "📋 File created from clipboard:",
+            file.name,
+            file.type,
+            file.size
+          );
+
+          // Always clear any existing clipboard image first to ensure new paste works
+          setClipboardImage(null);
+
+          // Store the new clipboard image temporarily
+          const clipboardImageFile = new File(
+            [file],
+            `clipboard-${Date.now()}.png`,
+            {
+              type: imageItem.type,
+            }
+          );
+
+          console.log(
+            "📋 Clipboard image file created:",
+            clipboardImageFile.name
+          );
+
+          // Store the clipboard image in state
+          setClipboardImage(clipboardImageFile);
+
+          // Show category selection for clipboard image
+          setShowUploadMenu(true);
+
+          console.log("📋 Clipboard image state set and menu opened");
+        } else {
+          console.log("❌ Failed to get file from clipboard item");
+        }
       } else {
-        console.log('❌ Failed to get file from clipboard item');
+        console.log("📋 No image item found in clipboard");
       }
-    } else {
-      console.log('📋 No image item found in clipboard');
-    }
-    // For non-image content, let the default paste behavior happen
-  }, [setClipboardImage, setShowUploadMenu]);
+      // For non-image content, let the default paste behavior happen
+    },
+    [setClipboardImage, setShowUploadMenu]
+  );
 
   const handleKeyPress = useCallback(
     (e: React.KeyboardEvent) => {
@@ -1696,13 +2029,27 @@ setSelectedAssets([]);
         hasInitialized.current = true;
       }
     } catch (error) {
-      setError("Still cannot connect to server. Please check your backend setup.");
+      setError(
+        "Still cannot connect to server. Please check your backend setup."
+      );
       setProjectStatus("error");
     } finally {
       setIsRetrying(false);
     }
-  }, [checkServerHealth, existingProject, projectId, fromWorkflow, navPrompt, loadProject,
-      loadProjectMessages, startCompleteWorkflow, setIsRetrying, setError, setProjectStatus, setPrompt]);
+  }, [
+    checkServerHealth,
+    existingProject,
+    projectId,
+    fromWorkflow,
+    navPrompt,
+    loadProject,
+    loadProjectMessages,
+    startCompleteWorkflow,
+    setIsRetrying,
+    setError,
+    setProjectStatus,
+    setPrompt,
+  ]);
 
   const formatDuration = useCallback((ms: number) => {
     const seconds = Math.floor(ms / 1000);
@@ -1718,138 +2065,167 @@ setSelectedAssets([]);
   }, []);
 
   // Initialize on mount with proper error handling
- // Fix for useChatPageLogic - Replace the initialization useEffect with this enhanced version
+  // Fix for useChatPageLogic - Replace the initialization useEffect with this enhanced version
 
-// Initialize on mount with proper error handling and auto-start
-useEffect(() => {
-  if (hasInitialized.current) {
-    return;
-  }
-
-  hasInitialized.current = true;
-
-  const initialize = async () => {
-    console.log("🚀 ChatPage initialization started");
-    console.log("🔍 Navigation state:", { fromWorkflow, navPrompt, projectId, existingProject });
-    
-    if (fromWorkflow || navPrompt) {
-      setIsNavigating(true);
-    }
-
-    const serverHealthy = await checkServerHealth();
-    if (!serverHealthy) {
-      setProjectStatus("error");
-      setIsNavigating(false);
+  // Initialize on mount with proper error handling and auto-start
+  useEffect(() => {
+    if (hasInitialized.current) {
       return;
     }
 
-    try {
-      if (fromWorkflow && projectId) {
-        console.log("🎨 AUTO-STARTING WORKFLOW FROM INDEX PAGE");
-        
-        // Load the project first
-        await loadProject(projectId);
-        
-        // Add user message if we have navPrompt
-        if (navPrompt) {
-          const userMessage: Message = {
-            id: `user-${Date.now()}`,
-            content: navPrompt,
-            type: "user",
-            timestamp: new Date(),
-          };
-          setMessages([userMessage]);
-          
-          // Small delay to let the UI update, then start workflow
-          setTimeout(async () => {
-            console.log("🚀 STARTING COMPLETE WORKFLOW AUTOMATICALLY");
-            await startCompleteWorkflow(navPrompt, projectId);
-          }, 500);
-        } else {
-          // If no prompt, create a generic one for workflow completion
-          const genericPrompt = "Complete the application generation based on the design choices from the design process.";
-          const userMessage: Message = {
-            id: `user-${Date.now()}`,
-            content: "Completing application generation from design process...",
-            type: "user",
-            timestamp: new Date(),
-          };
-          setMessages([userMessage]);
-          
-          setTimeout(async () => {
-            console.log("🚀 STARTING WORKFLOW WITH GENERIC PROMPT");
-            await startCompleteWorkflow(genericPrompt, projectId);
-          }, 500);
-        }
-      } else if (existingProject && projectId) {
-        console.log("📂 EXISTING PROJECT: Loading project and messages");
-        await loadProject(projectId);
-        await loadProjectMessages(projectId);
-      } else if (projectId) {
-        console.log("🔍 PROJECT ID ONLY: Loading project details");
-        await loadProject(projectId);
-        await loadProjectMessages(projectId);
-      } else {
-        console.log("⭐ NO PROJECT: Ready for user input");
-        setProjectStatus("idle");
+    hasInitialized.current = true;
+
+    const initialize = async () => {
+      console.log("🚀 ChatPage initialization started");
+      console.log("🔍 Navigation state:", {
+        fromWorkflow,
+        navPrompt,
+        projectId,
+        existingProject,
+      });
+
+      if (fromWorkflow || navPrompt) {
+        setIsNavigating(true);
       }
-    } catch (error) {
-      console.error("❌ Initialization error:", error);
-      setError("Failed to initialize project");
-      setProjectStatus("error");
-    } finally {
-      setIsNavigating(false);
+
+      const serverHealthy = await checkServerHealth();
+      if (!serverHealthy) {
+        setProjectStatus("error");
+        setIsNavigating(false);
+        return;
+      }
+
+      try {
+        if (fromWorkflow && projectId) {
+          console.log("🎨 AUTO-STARTING WORKFLOW FROM INDEX PAGE");
+
+          // Load the project first
+          await loadProject(projectId);
+
+          // Add user message if we have navPrompt
+          if (navPrompt) {
+            const userMessage: Message = {
+              id: `user-${Date.now()}`,
+              content: navPrompt,
+              type: "user",
+              timestamp: new Date(),
+            };
+            setMessages([userMessage]);
+
+            // Small delay to let the UI update, then start workflow
+            setTimeout(async () => {
+              console.log("🚀 STARTING COMPLETE WORKFLOW AUTOMATICALLY");
+              await startCompleteWorkflow(navPrompt, projectId);
+            }, 500);
+          } else {
+            // If no prompt, create a generic one for workflow completion
+            const genericPrompt =
+              "Complete the application generation based on the design choices from the design process.";
+            const userMessage: Message = {
+              id: `user-${Date.now()}`,
+              content:
+                "Completing application generation from design process...",
+              type: "user",
+              timestamp: new Date(),
+            };
+            setMessages([userMessage]);
+
+            setTimeout(async () => {
+              console.log("🚀 STARTING WORKFLOW WITH GENERIC PROMPT");
+              await startCompleteWorkflow(genericPrompt, projectId);
+            }, 500);
+          }
+        } else if (existingProject && projectId) {
+          console.log("📂 EXISTING PROJECT: Loading project and messages");
+          await loadProject(projectId);
+          await loadProjectMessages(projectId);
+        } else if (projectId) {
+          console.log("🔍 PROJECT ID ONLY: Loading project details");
+          await loadProject(projectId);
+          await loadProjectMessages(projectId);
+        } else {
+          console.log("⭐ NO PROJECT: Ready for user input");
+          setProjectStatus("idle");
+        }
+      } catch (error) {
+        console.error("❌ Initialization error:", error);
+        setError("Failed to initialize project");
+        setProjectStatus("error");
+      } finally {
+        setIsNavigating(false);
+      }
+
+      console.log("✅ ChatPage initialization complete");
+    };
+
+    // Small delay to prevent blocking UI
+    setTimeout(initialize, 100);
+  }, []); // Empty dependency array - only run once on mount
+
+  // ALSO ADD: Additional useEffect to monitor fromWorkflow state changes
+  useEffect(() => {
+    // This effect handles cases where fromWorkflow state might change after initial mount
+    if (!hasInitialized.current) return;
+
+    if (
+      fromWorkflow &&
+      projectId &&
+      !isWorkflowActive &&
+      !isStreamingGeneration
+    ) {
+      console.log(
+        "🔄 fromWorkflow detected after initialization, checking if workflow should start"
+      );
+
+      // Check if we haven't started a workflow yet
+      if (workflowSteps.length === 0 && !isLoading) {
+        console.log("🚀 Starting delayed workflow from fromWorkflow state");
+
+        const genericPrompt =
+          "Complete the application generation based on the design choices.";
+        const userMessage: Message = {
+          id: `user-delayed-${Date.now()}`,
+          content: "Completing application generation from design process...",
+          type: "user",
+          timestamp: new Date(),
+        };
+
+        setMessages((prev) => [...prev, userMessage]);
+
+        setTimeout(async () => {
+          await startCompleteWorkflow(genericPrompt, projectId);
+        }, 1000);
+      }
     }
-
-    console.log("✅ ChatPage initialization complete");
-  };
-
-  // Small delay to prevent blocking UI
-  setTimeout(initialize, 100);
-}, []); // Empty dependency array - only run once on mount
-
-// ALSO ADD: Additional useEffect to monitor fromWorkflow state changes
-useEffect(() => {
-  // This effect handles cases where fromWorkflow state might change after initial mount
-  if (!hasInitialized.current) return;
-  
-  if (fromWorkflow && projectId && !isWorkflowActive && !isStreamingGeneration) {
-    console.log("🔄 fromWorkflow detected after initialization, checking if workflow should start");
-    
-    // Check if we haven't started a workflow yet
-    if (workflowSteps.length === 0 && !isLoading) {
-      console.log("🚀 Starting delayed workflow from fromWorkflow state");
-      
-      const genericPrompt = "Complete the application generation based on the design choices.";
-      const userMessage: Message = {
-        id: `user-delayed-${Date.now()}`,
-        content: "Completing application generation from design process...",
-        type: "user",
-        timestamp: new Date(),
-      };
-      
-      setMessages(prev => [...prev, userMessage]);
-      
-      setTimeout(async () => {
-        await startCompleteWorkflow(genericPrompt, projectId);
-      }, 1000);
-    }
-  }
-}, [fromWorkflow, projectId, isWorkflowActive, isStreamingGeneration, workflowSteps.length, isLoading]);
-
-// DEBUGGING: Add this useEffect to log state changes
-useEffect(() => {
-  console.log("🔍 ChatPage State Update:", {
+  }, [
     fromWorkflow,
     projectId,
     isWorkflowActive,
     isStreamingGeneration,
-    workflowStepsCount: workflowSteps.length,
-    hasInitialized: hasInitialized.current,
+    workflowSteps.length,
+    isLoading,
+  ]);
+
+  // DEBUGGING: Add this useEffect to log state changes
+  useEffect(() => {
+    console.log("🔍 ChatPage State Update:", {
+      fromWorkflow,
+      projectId,
+      isWorkflowActive,
+      isStreamingGeneration,
+      workflowStepsCount: workflowSteps.length,
+      hasInitialized: hasInitialized.current,
+      projectStatus,
+      currentProjectId: currentProjectId.current, // ✅ Fixed
+    });
+  }, [
+    fromWorkflow,
+    projectId,
+    isWorkflowActive,
+    isStreamingGeneration,
+    workflowSteps.length,
     projectStatus,
-    currentProjectId: currentProjectId.current  // ✅ Fixed
-  });
-}, [fromWorkflow, projectId, isWorkflowActive, isStreamingGeneration, workflowSteps.length, projectStatus]); // Empty dependency array - only run once on mount
+  ]); // Empty dependency array - only run once on mount
 
   // Cleanup effect
   useEffect(() => {
@@ -1860,59 +2236,59 @@ useEffect(() => {
     };
   }, []);
 
-   return {
-  // Refs
-  messagesEndRef,
-  
-  // Location data
-  projectId,
-  existingProject,
-  supabaseConfig,
-  clerkId,
-  passedUserId,
-  fromWorkflow,
-  navPrompt,
-  baseUrl,
-  
-  // NEW: Add scope data
-  scope,
-  projectScope,
-  getWorkflowSteps,
-  
-  // Enhanced functions
-  scrollToBottom,
-  getCurrentUserId,
-  addWorkflowStep,
-  updateWorkflowStep,
-  resetStreamingState,
-  handleStreamingData,
-  checkServerHealth,
-  loadProject,
-  loadProjectMessages,
-  startStreamingFrontendGeneration,
-  startCompleteWorkflow,
-  clearConversation,
-  stopWorkflow,
-  handlePromptChange,
-  handleSubmit,
-  handleKeyPress,
-  handlePaste,
-  retryConnection,
-  formatDuration,
-  formatSpeed,
-  
-  // New enhanced functions
-  toggleCodeStreamVisibility,
-  shouldShowCodeStreamAsMain,
-  sendModificationRequest,
-  handleImageSelect,
-  removeImage,
-  clearSelectedImages,
-  handleAssetSelect,
-  removeAsset,
-  clearSelectedAssets,
-  clearClipboardImage,
-  toggleUploadMenu,
-  selectUploadMode,
-};
+  return {
+    // Refs
+    messagesEndRef,
+
+    // Location data
+    projectId,
+    existingProject,
+    supabaseConfig,
+    clerkId,
+    passedUserId,
+    fromWorkflow,
+    navPrompt,
+    baseUrl,
+
+    // NEW: Add scope data
+    scope,
+    projectScope,
+    getWorkflowSteps,
+
+    // Enhanced functions
+    scrollToBottom,
+    getCurrentUserId,
+    addWorkflowStep,
+    updateWorkflowStep,
+    resetStreamingState,
+    handleStreamingData,
+    checkServerHealth,
+    loadProject,
+    loadProjectMessages,
+    startStreamingFrontendGeneration,
+    startCompleteWorkflow,
+    clearConversation,
+    stopWorkflow,
+    handlePromptChange,
+    handleSubmit,
+    handleKeyPress,
+    handlePaste,
+    retryConnection,
+    formatDuration,
+    formatSpeed,
+
+    // New enhanced functions
+    toggleCodeStreamVisibility,
+    shouldShowCodeStreamAsMain,
+    sendModificationRequest,
+    handleImageSelect,
+    removeImage,
+    clearSelectedImages,
+    handleAssetSelect,
+    removeAsset,
+    clearSelectedAssets,
+    clearClipboardImage,
+    toggleUploadMenu,
+    selectUploadMode,
+  };
 };
