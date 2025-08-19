@@ -4,7 +4,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import axios from "axios";
 import { StreamingCodeParser } from "../pages/streaming";
-import { WorkflowStateManager } from "../utils/WorkflowStateManager";
+import { WorkflowStateManager } from "../utils/workflowStateManager";
 
 import type {
   Project,
@@ -58,7 +58,6 @@ export const useChatPageState = () => {
   const [selectedAssets, setSelectedAssets] = useState<File[]>([]);
   const assetInputRef = useRef<HTMLInputElement>(null);
   const [uploadMode, setUploadMode] = useState<"images" | "assets">("images");
-
   // NEW: Add clipboard image state
   const [clipboardImage, setClipboardImage] = useState<File | null>(null);
   const [isStreamingGeneration, setIsStreamingGeneration] = useState(false);
@@ -248,7 +247,6 @@ export const useChatPageLogic = (
     assetInputRef,
     uploadMode,
     setUploadMode,
-    clipboardImage,
     setClipboardImage,
     showUploadMenu,
     setShowUploadMenu,
@@ -731,12 +729,6 @@ export const useChatPageLogic = (
     setClipboardImage(null);
   }, [setSelectedAssets, setClipboardImage]);
 
-  // Utility function to manually clear clipboard image state
-  const clearClipboardImage = useCallback(() => {
-    setClipboardImage(null);
-    console.log("🧹 Clipboard image state cleared manually");
-  }, [setClipboardImage]);
-
   const toggleUploadMenu = useCallback(() => {
     setShowUploadMenu((prev) => !prev);
     // Always clear clipboard image when toggling menu
@@ -747,10 +739,13 @@ export const useChatPageLogic = (
     (mode: "images" | "assets") => {
       setUploadMode(mode);
       setShowUploadMenu(false);
+      // Clear current selections when switching modes
+      setSelectedImages([]);
+      setSelectedAssets([]);
       // Clear clipboard image when switching modes
       setClipboardImage(null);
     },
-    [setUploadMode, setShowUploadMenu, setClipboardImage]
+    [setUploadMode, setShowUploadMenu, setSelectedImages, setSelectedAssets, setClipboardImage]
   );
   // ENHANCED: Improved chunk processing for better file display
   const processChunkQueue = useCallback(async () => {
@@ -815,7 +810,17 @@ export const useChatPageLogic = (
             isComplete: false,
           });
 
-          // ENHANCED: Show code stream prominently during generation
+          // Update workflow state progress
+
+          const currentProgress = 50 + (data.percentage || 0) * 0.5; // Frontend is second half
+          WorkflowStateManager.setCurrentStage(
+            projId,
+            "Frontend Generation",
+            "running",
+            projectScope,
+            currentProgress
+          );
+
           if (
             data.phase === "processing" ||
             data.phase === "parsing" ||
@@ -827,13 +832,11 @@ export const useChatPageLogic = (
             console.log(
               "✅ Generation complete, keeping stream visible for review"
             );
-            // Keep visible longer for final review
             setTimeout(() => {
-              // Only hide if we have a preview URL, otherwise keep showing code
               if (data.result?.previewUrl) {
                 setShowCodeStream(false);
               }
-            }, 5000); // 5 seconds instead of 3
+            }, 5000);
           }
           break;
 
@@ -857,27 +860,17 @@ export const useChatPageLogic = (
               "characters"
             );
 
-            // ENHANCED: Ensure code stream is prominently visible when receiving chunks
             setShowCodeStream(true);
 
-            // Throttle chunk processing for performance - reduced for more responsive updates
             const now = Date.now();
             if (now - lastChunkProcessTime.current > 100) {
-              // Reduced from 150ms to 100ms
               lastChunkProcessTime.current = now;
 
               setAccumulatedCodeContent((prev) => {
                 const newContent = prev + data.chunk;
-
-                // Update streaming code content for display
                 setStreamingCodeContent(newContent);
-
-                // Add to processing queue for file parsing
                 chunkProcessingQueue.current.push(newContent);
-
-                // Process queue asynchronously
                 setTimeout(processChunkQueue, 0);
-
                 return newContent;
               });
 
@@ -898,18 +891,15 @@ export const useChatPageLogic = (
             data.message || "Application creation completed!"
           );
 
-          // ENHANCED: Keep showing stream for final review, then transition to preview
           console.log("🎉 Generation complete - showing final result");
 
-          // Keep stream visible longer for user to see completion
           setTimeout(() => {
-            // Only hide if we have a preview URL, otherwise keep showing code
             if (data.result?.previewUrl) {
               setShowCodeStream(false);
             }
             setStreamingCodeContent("");
             setAccumulatedCodeContent("");
-          }, 6000); // Increased to 6 seconds
+          }, 6000);
 
           setStreamingStats((prev) => ({
             ...prev,
@@ -925,7 +915,21 @@ export const useChatPageLogic = (
             setIsWorkflowActive(false);
             setWorkflowProgress(100);
 
-            // Final files display
+            // **CRITICAL**: Mark Frontend Generation as completed and clear workflow state
+            WorkflowStateManager.markStageCompleted(
+              projId,
+              "Frontend Generation",
+              100
+            );
+
+            // Clear workflow state after successful completion (with delay for user to see completion)
+            setTimeout(() => {
+              WorkflowStateManager.clear(projId);
+              console.log(
+                "🗑️ Workflow state cleared after successful completion"
+              );
+            }, 30000); // Clear after 30 seconds
+
             if (data.result.files) {
               const finalFiles = data.result.files.map((file: any) => ({
                 filename: file.path || file.filename,
@@ -937,7 +941,9 @@ export const useChatPageLogic = (
               setGeneratedFiles(finalFiles);
               console.log("📁 Final files set:", finalFiles.length, "files");
             }
+
             setCanModify(true);
+
             updateWorkflowStep("Frontend Generation", {
               message: `✅ Application deployed successfully! ${
                 data.result.files?.length || 0
@@ -949,31 +955,31 @@ export const useChatPageLogic = (
             const completionMessage: Message = {
               id: `completion-${Date.now()}`,
               content: `🎉 **Application Created Successfully!**
-
-**📊 Generation Summary:**
-- **Design Files**: Created with modern styling and configuration
-- **File Structure**: ${
-                data.result.structure?.fileCount || "Multiple"
-              } files organized  
-- **Backend**: Database schema and API endpoints generated
-- **Frontend**: ${data.result.files?.length || 0} React components created
-- **Deployment**: Live application deployed successfully
-
-**🚀 Your Application:**
-- **Live URL**: [View Application](${data.result.previewUrl})
-- **Download**: [Source Code](${data.result.downloadUrl})
-- **Framework**: React + TypeScript + Vite
-- **Styling**: Modern CSS with responsive design
-- **Database**: Configured with migrations
-- **Hosting**: Production-ready deployment
-
-**✨ Features:**
-- Fast loading with optimized assets
-- Secure HTTPS connection
-- Mobile-responsive design
-- Database integration ready
-
-Your application is now live and ready to use!`,
+  
+  **📊 Generation Summary:**
+  - **Design Files**: Created with modern styling and configuration
+  - **File Structure**: ${
+    data.result.structure?.fileCount || "Multiple"
+  } files organized  
+  - **Backend**: Database schema and API endpoints generated
+  - **Frontend**: ${data.result.files?.length || 0} React components created
+  - **Deployment**: Live application deployed successfully
+  
+  **🚀 Your Application:**
+  - **Live URL**: [View Application](${data.result.previewUrl})
+  - **Download**: [Source Code](${data.result.downloadUrl})
+  - **Framework**: React + TypeScript + Vite
+  - **Styling**: Modern CSS with responsive design
+  - **Database**: Configured with migrations
+  - **Hosting**: Production-ready deployment
+  
+  **✨ Features:**
+  - Fast loading with optimized assets
+  - Secure HTTPS connection
+  - Mobile-responsive design
+  - Database integration ready
+  
+  Your application is now live and ready to use!`,
               type: "assistant",
               timestamp: new Date(),
             };
@@ -993,7 +999,6 @@ Your application is now live and ready to use!`,
               });
             }
 
-            // Hide code stream after showing result - only if preview is available
             setTimeout(() => {
               if (data.result.previewUrl) {
                 setShowCodeStream(false);
@@ -1008,6 +1013,14 @@ Your application is now live and ready to use!`,
           setIsWorkflowActive(false);
           setProjectStatus("error");
           setShowCodeStream(false);
+
+          // **PERSIST**: Mark as failed
+          WorkflowStateManager.setCurrentStage(
+            projId,
+            currentWorkflowStep || "Frontend Generation",
+            "failed",
+            projectScope
+          );
 
           updateWorkflowStep("Frontend Generation", {
             message: `❌ Failed: ${data.error || "Unknown error"}`,
@@ -1038,6 +1051,9 @@ Your application is now live and ready to use!`,
       setError,
       setMessages,
       processChunkQueue,
+      setCanModify,
+      currentWorkflowStep,
+      projectScope,
     ]
   );
 
@@ -1369,6 +1385,47 @@ Your application is now live and ready to use!`,
         `🚀 Starting ${projectScope} workflow for project ${projId} with prompt: "${userPrompt}"`
       );
 
+      // **CRITICAL FIX**: Check existing workflow state before starting
+      const existingState = WorkflowStateManager.load(projId);
+
+      if (existingState) {
+        console.log("📋 Found existing workflow state:", existingState);
+
+        // If workflow is already completed, don't restart
+        if (existingState.status === "completed") {
+          console.log("✅ Workflow already completed, loading final state");
+          setProjectStatus("ready");
+          setIsWorkflowActive(false);
+          setWorkflowProgress(100);
+
+          // Try to load the final project state
+          await loadProject(projId);
+          return;
+        }
+
+        // If workflow is running or failed, we'll resume/restart from current stage
+        if (
+          existingState.status === "running" ||
+          existingState.status === "failed"
+        ) {
+          console.log(
+            `🔄 Resuming workflow from stage: ${existingState.currentStage}`
+          );
+          setCurrentWorkflowStep(existingState.currentStage);
+
+          // Restore completed steps
+          const restoredSteps = existingState.completedStages.map((stage) => ({
+            step: stage,
+            message: `✅ ${stage} completed (restored)`,
+            isComplete: true,
+          }));
+          setWorkflowSteps(restoredSteps);
+
+          // Restore progress
+          setWorkflowProgress(existingState.progress);
+        }
+      }
+
       if (isWorkflowActive || isGenerating.current) {
         console.log("🔄 Workflow already in progress, skipping...");
         return;
@@ -1391,8 +1448,13 @@ Your application is now live and ready to use!`,
       setIsLoading(true);
       setError("");
       setProjectStatus("loading");
-      setWorkflowProgress(0);
-      setWorkflowSteps([]);
+
+      // Only reset progress if no existing state
+      if (!existingState) {
+        setWorkflowProgress(0);
+        setWorkflowSteps([]);
+      }
+
       isGenerating.current = true;
 
       try {
@@ -1405,167 +1467,309 @@ Your application is now live and ready to use!`,
           workflowStepsForScope.map((s) => s.name)
         );
 
+        // Initialize workflow state if not exists
+        if (!existingState) {
+          WorkflowStateManager.setCurrentStage(
+            projId,
+            "Design Generation",
+            "running",
+            projectScope,
+            0
+          );
+        }
+
+        // Get completed stages (from existing state or empty)
+        const completedStages = existingState?.completedStages || [];
+
+        // **GUARD**: Define which stages should run
+        const shouldRunDesignGeneration =
+          !completedStages.includes("Design Generation");
+        const shouldRunStructurePlanning =
+          !completedStages.includes("Structure Planning");
+        const shouldRunBackendGeneration =
+          !completedStages.includes("Backend Generation");
+        const shouldRunFrontendGeneration = !completedStages.includes(
+          "Frontend Generation"
+        );
+
         if (projectScope === "frontend") {
           // FRONTEND ONLY WORKFLOW - 2 steps
 
           // Step 1: Design Generation (50% progress)
-          addWorkflowStep({
-            step: "Design Generation",
-            message: "Creating design files and structure...",
-            isComplete: false,
-          });
-          setWorkflowProgress(25);
-
-          const generateResponse = await axios.post(
-            `${baseUrl}/api/design/generate`,
-            {
-              projectId: projId,
-              prompt: userPrompt,
-              scope: projectScope, // Send scope to backend
-            }
-          );
-
-          if (!generateResponse.data.success) {
-            throw new Error(
-              generateResponse.data.error || "Failed to generate design files"
+          if (shouldRunDesignGeneration) {
+            console.log("🎨 Running Design Generation...");
+            WorkflowStateManager.setCurrentStage(
+              projId,
+              "Design Generation",
+              "running",
+              projectScope,
+              25
             );
+
+            addWorkflowStep({
+              step: "Design Generation",
+              message: "Creating design files and structure...",
+              isComplete: false,
+            });
+            setWorkflowProgress(25);
+
+            const generateResponse = await axios.post(
+              `${baseUrl}/api/design/generate`,
+              {
+                projectId: projId,
+                prompt: userPrompt,
+                scope: projectScope,
+              }
+            );
+
+            if (!generateResponse.data.success) {
+              throw new Error(
+                generateResponse.data.error || "Failed to generate design files"
+              );
+            }
+
+            updateWorkflowStep("Design Generation", {
+              message: `✅ Generated ${
+                generateResponse.data.files
+                  ? Object.keys(generateResponse.data.files).length
+                  : 0
+              } design files successfully!`,
+              isComplete: true,
+              data: generateResponse.data,
+            });
+
+            // **PERSIST**: Mark stage as completed
+            WorkflowStateManager.markStageCompleted(
+              projId,
+              "Design Generation",
+              50
+            );
+            setWorkflowProgress(50);
+
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          } else {
+            console.log("⏭️ Skipping Design Generation (already completed)");
+            setWorkflowProgress(50);
           }
 
-          updateWorkflowStep("Design Generation", {
-            message: `✅ Generated ${
-              generateResponse.data.files
-                ? Object.keys(generateResponse.data.files).length
-                : 0
-            } design files successfully!`,
-            isComplete: true,
-            data: generateResponse.data,
-          });
-          setWorkflowProgress(50);
-
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-
           // Step 2: Frontend Generation (streaming) - 100% progress
-          addWorkflowStep({
-            step: "Frontend Generation",
-            message: "Starting frontend generation with live deployment...",
-            isComplete: false,
-          });
+          if (shouldRunFrontendGeneration) {
+            console.log("⚛️ Running Frontend Generation...");
+            WorkflowStateManager.setCurrentStage(
+              projId,
+              "Frontend Generation",
+              "running",
+              projectScope,
+              75
+            );
 
-          await startStreamingFrontendGeneration(projId);
+            addWorkflowStep({
+              step: "Frontend Generation",
+              message: "Starting frontend generation with live deployment...",
+              isComplete: false,
+            });
+
+            await startStreamingFrontendGeneration(projId);
+
+            // Note: Completion will be marked in handleStreamingData when "result" is received
+          } else {
+            console.log("⏭️ Skipping Frontend Generation (already completed)");
+            setProjectStatus("ready");
+            setIsWorkflowActive(false);
+            setWorkflowProgress(100);
+          }
         } else {
           // FULLSTACK WORKFLOW - 4 steps
 
           // Step 1: Design Generation (25% progress)
-          addWorkflowStep({
-            step: "Design Generation",
-            message: "Creating design files and structure...",
-            isComplete: false,
-          });
-          setWorkflowProgress(20);
-
-          const generateResponse = await axios.post(
-            `${baseUrl}/api/design/generate`,
-            {
-              projectId: projId,
-              prompt: userPrompt,
-              scope: projectScope, // Send scope to backend
-            }
-          );
-
-          if (!generateResponse.data.success) {
-            throw new Error(
-              generateResponse.data.error || "Failed to generate design files"
+          if (shouldRunDesignGeneration) {
+            console.log("🎨 Running Design Generation...");
+            WorkflowStateManager.setCurrentStage(
+              projId,
+              "Design Generation",
+              "running",
+              projectScope,
+              20
             );
+
+            addWorkflowStep({
+              step: "Design Generation",
+              message: "Creating design files and structure...",
+              isComplete: false,
+            });
+            setWorkflowProgress(20);
+
+            const generateResponse = await axios.post(
+              `${baseUrl}/api/design/generate`,
+              {
+                projectId: projId,
+                prompt: userPrompt,
+                scope: projectScope,
+              }
+            );
+
+            if (!generateResponse.data.success) {
+              throw new Error(
+                generateResponse.data.error || "Failed to generate design files"
+              );
+            }
+
+            updateWorkflowStep("Design Generation", {
+              message: `✅ Generated ${
+                generateResponse.data.files
+                  ? Object.keys(generateResponse.data.files).length
+                  : 0
+              } design files successfully!`,
+              isComplete: true,
+              data: generateResponse.data,
+            });
+
+            WorkflowStateManager.markStageCompleted(
+              projId,
+              "Design Generation",
+              40
+            );
+            setWorkflowProgress(40);
+
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          } else {
+            console.log("⏭️ Skipping Design Generation (already completed)");
+            setWorkflowProgress(40);
           }
 
-          updateWorkflowStep("Design Generation", {
-            message: `✅ Generated ${
-              generateResponse.data.files
-                ? Object.keys(generateResponse.data.files).length
-                : 0
-            } design files successfully!`,
-            isComplete: true,
-            data: generateResponse.data,
-          });
-          setWorkflowProgress(40);
-
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-
-          // Step 2: Plan structure (50% progress)
-          addWorkflowStep({
-            step: "Structure Planning",
-            message: "Planning file structure and documentation...",
-            isComplete: false,
-          });
-
-          const planResponse = await axios.post(
-            `${baseUrl}/api/design/plan-structure`,
-            {
-              projectId: projId,
-              scope: projectScope, // Send scope to backend
-            }
-          );
-
-          if (!planResponse.data.success) {
-            throw new Error(
-              planResponse.data.error || "Failed to plan structure"
+          // Step 2: Structure Planning (50% progress)
+          if (shouldRunStructurePlanning) {
+            console.log("📋 Running Structure Planning...");
+            WorkflowStateManager.setCurrentStage(
+              projId,
+              "Structure Planning",
+              "running",
+              projectScope,
+              50
             );
+
+            addWorkflowStep({
+              step: "Structure Planning",
+              message: "Planning file structure and documentation...",
+              isComplete: false,
+            });
+
+            const planResponse = await axios.post(
+              `${baseUrl}/api/design/plan-structure`,
+              {
+                projectId: projId,
+                scope: projectScope,
+              }
+            );
+
+            if (!planResponse.data.success) {
+              throw new Error(
+                planResponse.data.error || "Failed to plan structure"
+              );
+            }
+
+            updateWorkflowStep("Structure Planning", {
+              message: `✅ Planned structure with ${
+                planResponse.data.totalFileCount || 0
+              } files!`,
+              isComplete: true,
+              data: planResponse.data,
+            });
+
+            WorkflowStateManager.markStageCompleted(
+              projId,
+              "Structure Planning",
+              60
+            );
+            setWorkflowProgress(60);
+
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          } else {
+            console.log("⏭️ Skipping Structure Planning (already completed)");
+            setWorkflowProgress(60);
           }
 
-          updateWorkflowStep("Structure Planning", {
-            message: `✅ Planned structure with ${
-              planResponse.data.totalFileCount || 0
-            } files!`,
-            isComplete: true,
-            data: planResponse.data,
-          });
-          setWorkflowProgress(60);
-
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-
-          // Step 3: Generate backend (75% progress)
-          addWorkflowStep({
-            step: "Backend Generation",
-            message:
-              "Generating backend files, database schema, and API endpoints...",
-            isComplete: false,
-          });
-
-          const backendResponse = await axios.post(
-            `${baseUrl}/api/design/generate-backend`,
-            {
-              projectId: projId,
-              scope: projectScope, // Send scope to backend
-            }
-          );
-
-          if (!backendResponse.data.success) {
-            throw new Error(
-              backendResponse.data.error || "Failed to generate backend"
+          // Step 3: Backend Generation (75% progress)
+          if (shouldRunBackendGeneration) {
+            console.log("🔧 Running Backend Generation...");
+            WorkflowStateManager.setCurrentStage(
+              projId,
+              "Backend Generation",
+              "running",
+              projectScope,
+              70
             );
+
+            addWorkflowStep({
+              step: "Backend Generation",
+              message:
+                "Generating backend files, database schema, and API endpoints...",
+              isComplete: false,
+            });
+
+            const backendResponse = await axios.post(
+              `${baseUrl}/api/design/generate-backend`,
+              {
+                projectId: projId,
+                scope: projectScope,
+              }
+            );
+
+            if (!backendResponse.data.success) {
+              throw new Error(
+                backendResponse.data.error || "Failed to generate backend"
+              );
+            }
+
+            updateWorkflowStep("Backend Generation", {
+              message: `✅ Generated backend with database schema and ${
+                backendResponse.data.files
+                  ? Object.keys(backendResponse.data.files).length
+                  : 0
+              } files!`,
+              isComplete: true,
+              data: backendResponse.data,
+            });
+
+            WorkflowStateManager.markStageCompleted(
+              projId,
+              "Backend Generation",
+              80
+            );
+            setWorkflowProgress(80);
+
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          } else {
+            console.log("⏭️ Skipping Backend Generation (already completed)");
+            setWorkflowProgress(80);
           }
 
-          updateWorkflowStep("Backend Generation", {
-            message: `✅ Generated backend with database schema and ${
-              backendResponse.data.files
-                ? Object.keys(backendResponse.data.files).length
-                : 0
-            } files!`,
-            isComplete: true,
-            data: backendResponse.data,
-          });
-          setWorkflowProgress(80);
+          // Step 4: Frontend Generation (streaming) - 100% progress
+          if (shouldRunFrontendGeneration) {
+            console.log("⚛️ Running Frontend Generation...");
+            WorkflowStateManager.setCurrentStage(
+              projId,
+              "Frontend Generation",
+              "running",
+              projectScope,
+              90
+            );
 
-          await new Promise((resolve) => setTimeout(resolve, 1000));
+            addWorkflowStep({
+              step: "Frontend Generation",
+              message: "Starting frontend generation with live deployment...",
+              isComplete: false,
+            });
 
-          // Step 4: Generate frontend (streaming) - 100% progress
-          addWorkflowStep({
-            step: "Frontend Generation",
-            message: "Starting frontend generation with live deployment...",
-            isComplete: false,
-          });
+            await startStreamingFrontendGeneration(projId);
 
-          await startStreamingFrontendGeneration(projId);
+            // Note: Completion will be marked in handleStreamingData when "result" is received
+          } else {
+            console.log("⏭️ Skipping Frontend Generation (already completed)");
+            setProjectStatus("ready");
+            setIsWorkflowActive(false);
+            setWorkflowProgress(100);
+          }
         }
       } catch (error) {
         console.error("❌ Workflow failed:", error);
@@ -1574,6 +1778,16 @@ Your application is now live and ready to use!`,
         setError(errorMessage);
         setIsWorkflowActive(false);
         setProjectStatus("error");
+
+        // **PERSIST**: Mark as failed
+        if (projId) {
+          WorkflowStateManager.setCurrentStage(
+            projId,
+            currentWorkflowStep || "unknown",
+            "failed",
+            projectScope
+          );
+        }
 
         if (currentWorkflowStep) {
           updateWorkflowStep(currentWorkflowStep, {
@@ -1604,6 +1818,7 @@ Your application is now live and ready to use!`,
       setWorkflowSteps,
       startStreamingFrontendGeneration,
       getWorkflowSteps,
+      loadProject,
     ]
   );
 
@@ -1814,6 +2029,54 @@ Your application is now live and ready to use!`,
       isProcessingQueue.current = false;
     };
   }, []); // Empty dependency array - only runs on actual unmount
+
+  // ADD this new useEffect after your existing ones in useChatPageLogic:
+
+  // Cleanup workflow state on page unload (only for actual navigation away)
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      // Only clear workflow state if navigating away from the app entirely
+      // Don't clear on refresh - we want to restore state
+      console.log("🔄 Page unloading - keeping workflow state for restore");
+    };
+
+    const handlePageHide = (event: PageTransitionEvent) => {
+      // Only clear if page is not being cached (true navigation away)
+      if (!event.persisted && projectId) {
+        console.log(
+          "🗑️ True navigation away - keeping workflow state for potential restore"
+        );
+        // Don't clear here either - let the state expire naturally after 24h
+      }
+    };
+
+    // Listen for actual navigation away (not refresh)
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("pagehide", handlePageHide);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("pagehide", handlePageHide);
+
+      // Clear processing queues on unmount
+      chunkProcessingQueue.current = [];
+      isProcessingQueue.current = false;
+    };
+  }, [projectId]);
+
+  // Optional: Clear workflow state when opening existing projects from Index
+  useEffect(() => {
+    // If this is an existing project (not fromWorkflow), clear any stale workflow state
+    if (existingProject && projectId && !fromWorkflow) {
+      const existingState = WorkflowStateManager.load(projectId);
+      if (existingState) {
+        console.log(
+          "🗑️ Clearing stale workflow state for existing project from Index"
+        );
+        WorkflowStateManager.clear(projectId);
+      }
+    }
+  }, [existingProject, projectId, fromWorkflow]);
 
   // Place these useEffect hooks right before your return statement in useChatPageLogic
   const handleSubmit = useCallback(async () => {
@@ -2099,8 +2362,36 @@ Your application is now live and ready to use!`,
         if (fromWorkflow && projectId) {
           console.log("🎨 AUTO-STARTING WORKFLOW FROM INDEX PAGE");
 
-          // Load the project first
+          // **CRITICAL FIX**: Load the project first AND check workflow state
           await loadProject(projectId);
+
+          // Check if there's already a workflow state
+          const existingWorkflowState = WorkflowStateManager.load(projectId);
+
+          if (existingWorkflowState) {
+            console.log(
+              "📋 Found existing workflow state:",
+              existingWorkflowState
+            );
+
+            if (existingWorkflowState.status === "completed") {
+              console.log(
+                "✅ Project workflow already completed, showing final state"
+              );
+              setProjectStatus("ready");
+              setIsNavigating(false);
+              setWorkflowProgress(100);
+              setIsWorkflowActive(false);
+              return;
+            }
+
+            if (existingWorkflowState.status === "running") {
+              console.log(
+                "🔄 Workflow is running, will resume in startCompleteWorkflow"
+              );
+              // Don't return here - let startCompleteWorkflow handle the resume logic
+            }
+          }
 
           // Add user message if we have navPrompt
           if (navPrompt) {
@@ -2137,6 +2428,11 @@ Your application is now live and ready to use!`,
           }
         } else if (existingProject && projectId) {
           console.log("📂 EXISTING PROJECT: Loading project and messages");
+
+          // **FIX**: Clear any stale workflow state for existing projects opened from Index
+          WorkflowStateManager.clear(projectId);
+          console.log("🗑️ Cleared stale workflow state for existing project");
+
           await loadProject(projectId);
           await loadProjectMessages(projectId);
         } else if (projectId) {
@@ -2205,7 +2501,23 @@ Your application is now live and ready to use!`,
     workflowSteps.length,
     isLoading,
   ]);
+  // Close upload menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (showUploadMenu) {
+        const target = event.target as Element;
+        const uploadButton = target.closest("[data-upload-menu]");
+        if (!uploadButton) {
+          setShowUploadMenu(false);
+        }
+      }
+    };
 
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [showUploadMenu, setShowUploadMenu]);
   // DEBUGGING: Add this useEffect to log state changes
   useEffect(() => {
     console.log("🔍 ChatPage State Update:", {
@@ -2287,7 +2599,11 @@ Your application is now live and ready to use!`,
     handleAssetSelect,
     removeAsset,
     clearSelectedAssets,
-    clearClipboardImage,
+    // Expose clipboard helpers
+    // Note: clipboardImage is part of state return from useChatPageState
+    // Provide a manual clear in logic hook as utility
+    // @ts-ignore - available in closure
+    clearClipboardImage: () => setClipboardImage(null),
     toggleUploadMenu,
     selectUploadMode,
   };
