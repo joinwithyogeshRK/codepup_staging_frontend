@@ -1337,8 +1337,12 @@ const Index = () => {
           );
 
           const fetchedProjects = projectsResponse.data;
-          console.log("✅ Projects fetched:", fetchedProjects.length);
-          setProjects(fetchedProjects);
+          // console.log("✅ Projects fetched:", fetchedProjects.length);
+          // setProjects(fetchedProjects);
+          // Filter out deleted projects on the client side
+          const activeProjects = fetchedProjects.filter(project => project.status !== 'deleted');
+          console.log("✅ Projects fetched:", fetchedProjects.length, "Active projects:", activeProjects.length);
+          setProjects(activeProjects);
 
           // Fetch session information for all projects (if session support is available)
           if (fetchedProjects.length > 0 && hasSessionSupport) {

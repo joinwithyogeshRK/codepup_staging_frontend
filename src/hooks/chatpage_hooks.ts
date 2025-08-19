@@ -54,6 +54,9 @@ const fileInputRef = useRef<HTMLInputElement>(null);
 const [selectedAssets, setSelectedAssets] = useState<File[]>([]);
 const assetInputRef = useRef<HTMLInputElement>(null);
 const [uploadMode, setUploadMode] = useState<'images' | 'assets'>('images');
+
+// NEW: Add clipboard image state
+const [clipboardImage, setClipboardImage] = useState<File | null>(null);
   const [isStreamingGeneration, setIsStreamingGeneration] = useState(false);
   const [streamingProgress, setStreamingProgress] = useState(0);
   const [streamingPhase, setStreamingPhase] = useState<string>("");
@@ -131,6 +134,7 @@ const [uploadMode, setUploadMode] = useState<'images' | 'assets'>('images');
    selectedAssets, setSelectedAssets,
   assetInputRef,
   uploadMode, setUploadMode,
+  clipboardImage, setClipboardImage,
 showUploadMenu, setShowUploadMenu,
     
   };
@@ -189,6 +193,7 @@ export const useChatPageLogic = (state: ReturnType<typeof useChatPageState>) => 
     selectedAssets, setSelectedAssets,
   assetInputRef,
   uploadMode, setUploadMode,
+  clipboardImage, setClipboardImage,
   showUploadMenu, setShowUploadMenu,
   } = state;
 
@@ -539,11 +544,15 @@ const handleImageSelect = useCallback((event: React.ChangeEvent<HTMLInputElement
 
 const removeImage = useCallback((index: number) => {
   setSelectedImages(prev => prev.filter((_, i) => i !== index));
-}, [setSelectedImages]);
+  // Clear clipboard image when removing an image to allow new pastes
+  setClipboardImage(null);
+}, [setSelectedImages, setClipboardImage]);
 
 const clearSelectedImages = useCallback(() => {
   setSelectedImages([]);
-}, [setSelectedImages]);
+  // Clear clipboard image when clearing all images
+  setClipboardImage(null);
+}, [setSelectedImages, setClipboardImage]);
 
 // NEW: Asset handling functions
 const handleAssetSelect = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
@@ -593,23 +602,34 @@ const handleAssetSelect = useCallback((event: React.ChangeEvent<HTMLInputElement
 
 const removeAsset = useCallback((index: number) => {
   setSelectedAssets(prev => prev.filter((_, i) => i !== index));
-}, [setSelectedAssets]);
+  // Clear clipboard image when removing an asset to allow new pastes
+  setClipboardImage(null);
+}, [setSelectedAssets, setClipboardImage]);
 
 const clearSelectedAssets = useCallback(() => {
   setSelectedAssets([]);
-}, [setSelectedAssets]);
+  // Clear clipboard image when clearing all assets
+  setClipboardImage(null);
+}, [setSelectedAssets, setClipboardImage]);
+
+// Utility function to manually clear clipboard image state
+const clearClipboardImage = useCallback(() => {
+  setClipboardImage(null);
+  console.log('🧹 Clipboard image state cleared manually');
+}, [setClipboardImage]);
 
 const toggleUploadMenu = useCallback(() => {
   setShowUploadMenu(prev => !prev);
-}, [setShowUploadMenu]);
+  // Always clear clipboard image when toggling menu
+  setClipboardImage(null);
+}, [setShowUploadMenu, setClipboardImage]);
 
 const selectUploadMode = useCallback((mode: 'images' | 'assets') => {
   setUploadMode(mode);
   setShowUploadMenu(false);
-  // Clear current selections when switching modes
-  setSelectedImages([]);
-  setSelectedAssets([]);
-}, [setUploadMode, setShowUploadMenu, setSelectedImages, setSelectedAssets]);
+  // Clear clipboard image when switching modes
+  setClipboardImage(null);
+}, [setUploadMode, setShowUploadMenu, setClipboardImage]);
   // ENHANCED: Improved chunk processing for better file display
   const processChunkQueue = useCallback(async () => {
     if (isProcessingQueue.current || chunkProcessingQueue.current.length === 0) {
@@ -1599,6 +1619,49 @@ setSelectedAssets([]);
   setSelectedAssets,     // NEW: Add setSelectedAssets
 ]);
 
+  // Handle clipboard paste - detect images and show upload options
+  const handlePaste = useCallback((e: React.ClipboardEvent) => {
+    console.log('📋 Paste event triggered');
+    const items = Array.from(e.clipboardData.items);
+    console.log('📋 Clipboard items:', items.map(item => ({ type: item.type, kind: item.kind })));
+    
+    const imageItem = items.find(item => item.type.startsWith('image/'));
+    
+    if (imageItem) {
+      console.log('📋 Image item found:', imageItem.type);
+      e.preventDefault(); // Prevent default text paste
+      
+      // Convert clipboard item to file
+      const file = imageItem.getAsFile();
+      if (file) {
+        console.log('📋 File created from clipboard:', file.name, file.type, file.size);
+        
+        // Always clear any existing clipboard image first to ensure new paste works
+        setClipboardImage(null);
+        
+        // Store the new clipboard image temporarily
+        const clipboardImageFile = new File([file], `clipboard-${Date.now()}.png`, {
+          type: imageItem.type
+        });
+        
+        console.log('📋 Clipboard image file created:', clipboardImageFile.name);
+        
+        // Store the clipboard image in state
+        setClipboardImage(clipboardImageFile);
+        
+        // Show category selection for clipboard image
+        setShowUploadMenu(true);
+        
+        console.log('📋 Clipboard image state set and menu opened');
+      } else {
+        console.log('❌ Failed to get file from clipboard item');
+      }
+    } else {
+      console.log('📋 No image item found in clipboard');
+    }
+    // For non-image content, let the default paste behavior happen
+  }, [setClipboardImage, setShowUploadMenu]);
+
   const handleKeyPress = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === "Enter" && !e.shiftKey) {
@@ -1773,23 +1836,7 @@ useEffect(() => {
     }
   }
 }, [fromWorkflow, projectId, isWorkflowActive, isStreamingGeneration, workflowSteps.length, isLoading]);
-// Close upload menu when clicking outside
-useEffect(() => {
-  const handleClickOutside = (event: MouseEvent) => {
-    if (showUploadMenu) {
-      const target = event.target as Element;
-      const uploadButton = target.closest('[data-upload-menu]');
-      if (!uploadButton) {
-        setShowUploadMenu(false);
-      }
-    }
-  };
 
-  document.addEventListener('mousedown', handleClickOutside);
-  return () => {
-    document.removeEventListener('mousedown', handleClickOutside);
-  };
-}, [showUploadMenu, setShowUploadMenu]);
 // DEBUGGING: Add this useEffect to log state changes
 useEffect(() => {
   console.log("🔍 ChatPage State Update:", {
@@ -1813,7 +1860,7 @@ useEffect(() => {
     };
   }, []);
 
- return {
+   return {
   // Refs
   messagesEndRef,
   
@@ -1849,6 +1896,7 @@ useEffect(() => {
   handlePromptChange,
   handleSubmit,
   handleKeyPress,
+  handlePaste,
   retryConnection,
   formatDuration,
   formatSpeed,
@@ -1863,7 +1911,8 @@ useEffect(() => {
   handleAssetSelect,
   removeAsset,
   clearSelectedAssets,
-toggleUploadMenu,
-selectUploadMode,
+  clearClipboardImage,
+  toggleUploadMenu,
+  selectUploadMode,
 };
 };
