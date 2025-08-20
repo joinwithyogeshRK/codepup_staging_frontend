@@ -1194,15 +1194,11 @@ selectUploadMode,
           onClick={() => {
             console.log('🖼️ Images button clicked, clipboardImage:', clipboardImage);
             if (clipboardImage) {
-              // Add clipboard image to images
+              // Add clipboard image to images (replace existing selection)
               console.log('🖼️ Adding clipboard image to selectedImages');
-              setSelectedImages(prev => {
-                const newImages = [...prev, clipboardImage];
-                console.log('🖼️ New selectedImages state:', newImages);
-                return newImages;
-              });
+              setSelectedImages([clipboardImage]); // Only one image allowed
               // Switch to images mode to show the preview
-              selectUploadMode('images');
+              selectUploadMode('images', true); // Skip clearing to keep the image
               setClipboardImage(null); // Clear clipboard image
               setShowUploadMenu(false);
               console.log('🖼️ Clipboard image added to Images category');
@@ -1222,15 +1218,11 @@ selectUploadMode,
           onClick={() => {
             console.log('📁 Assets button clicked, clipboardImage:', clipboardImage);
             if (clipboardImage) {
-              // Add clipboard image to assets
+              // Add clipboard image to assets (replace existing selection)
               console.log('📁 Adding clipboard image to selectedAssets');
-              setSelectedAssets(prev => {
-                const newAssets = [...prev, clipboardImage];
-                console.log('📁 New selectedAssets state:', newAssets);
-                return newAssets;
-              });
+              setSelectedAssets([clipboardImage]); // Only one asset allowed
               // Switch to assets mode to show the preview
-              selectUploadMode('assets');
+              selectUploadMode('assets', true); // Skip clearing to keep the asset
               setClipboardImage(null); // Clear clipboard image
               setShowUploadMenu(false);
               console.log('📁 Clipboard image added to Assets category');
