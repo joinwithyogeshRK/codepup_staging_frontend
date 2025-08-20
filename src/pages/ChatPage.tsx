@@ -2,6 +2,8 @@
 
 import React, { useContext, useEffect, useState, useCallback, useRef } from "react";
 import { MyContext } from "../context/FrontendStructureContext";
+import ReactMarkdown from 'react-markdown'; // For rendering markdown in chat messages
+import remarkGfm from 'remark-gfm'; // GitHub Flavored Markdown support
 import {
   Send,
   Code,
@@ -83,13 +85,13 @@ const {
   isStreamingModification,
   isModifying,
   projectScope,
-  selectedImages, 
-  setSelectedImages,
+  selectedImages, setSelectedImages,
   fileInputRef,
   // NEW: Add asset state
-  selectedAssets,
+  selectedAssets, setSelectedAssets,
   assetInputRef,
   uploadMode,
+  clipboardImage, setClipboardImage,
   setPreviewUrl,
   setMessages,
   setError,
@@ -105,6 +107,7 @@ setShowUploadMenu,
   handlePromptChange,
   handleSubmit,
   handleKeyPress,
+  handlePaste,
   retryConnection,
   formatDuration,
   formatSpeed,
@@ -126,22 +129,47 @@ setShowUploadMenu,
  toggleUploadMenu,
 selectUploadMode,
 } = logic;
-useEffect(() => {
-  const handleClickOutside = (event: MouseEvent) => {
-    if (showUploadMenu) {
-      const target = event.target as Element;
-      const uploadButton = target.closest('[data-upload-menu]');
-      if (!uploadButton) {
-        setShowUploadMenu(false);
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (showUploadMenu) {
+        const target = event.target as Element;
+        const uploadButton = target.closest('[data-upload-menu]');
+        if (!uploadButton) {
+          setShowUploadMenu(false);
+          // Clear clipboard image when menu is closed
+          if (clipboardImage) {
+            setClipboardImage(null);
+          }
+        }
       }
-    }
-  };
+    };
 
-  document.addEventListener('mousedown', handleClickOutside);
-  return () => {
-    document.removeEventListener('mousedown', handleClickOutside);
-  };
-}, [showUploadMenu, setShowUploadMenu]);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showUploadMenu, setShowUploadMenu, clipboardImage, setClipboardImage]);
+
+  // Debug effect for selectedAssets
+  useEffect(() => {
+    console.log('📁 selectedAssets state changed:', selectedAssets);
+  }, [selectedAssets]);
+
+  // Ensure iframe refreshes when previewUrl changes (new preview or deploy)
+  useEffect(() => {
+    if (previewUrl) {
+      // Bump cache-busting so iframe reloads even if browser caches aggressively
+      setLastRefreshTime(Date.now());
+    }
+  }, [previewUrl]);
+
+  // Ensure iframe refreshes after a modification completes even if the URL stays identical
+  useEffect(() => {
+    if (!isStreamingModification && streamingData?.type === 'complete') {
+      setLastRefreshTime(Date.now());
+    }
+  }, [isStreamingModification, streamingData?.type]);
+  
   // Deploy function
   const handleDeploy = useCallback(async () => {
     if (!projectId) {
@@ -904,12 +932,77 @@ useEffect(() => {
                         </div>
                       )}
                       <div className="text-white text-sm flex-1 min-w-0 overflow-hidden">
-                        <p className="whitespace-pre-wrap break-words word-wrap-break-word overflow-wrap-anywhere">
-                          {message.content}
-                          {message.isStreaming && (
-                            <span className="inline-block w-2 h-4 bg-blue-500 ml-1 animate-pulse"></span>
-                          )}
-                        </p>
+                        <div className="whitespace-pre-wrap break-words word-wrap-break-word overflow-wrap-anywhere">
+                          {/* Render message content as markdown with custom styling */}
+                          <ReactMarkdown 
+                            remarkPlugins={[remarkGfm]}
+                            components={{
+                              // Links - blue with hover effect
+                              a: ({children, ...props}) => (
+                                <a 
+                                  {...props} 
+                                  className="text-blue-400 hover:text-blue-300 underline"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  {children}
+                                </a>
+                              ),
+                              // Bold text - white and semibold
+                              strong: ({children, ...props}) => (
+                                <strong {...props} className="font-semibold text-white">
+                                  {children}
+                                </strong>
+                              ),
+                              // Headers - white with proper spacing
+                              h1: ({children, ...props}) => (
+                                <h1 {...props} className="text-lg font-bold text-white mb-2">
+                                  {children}
+                                </h1>
+                              ),
+                              h2: ({children, ...props}) => (
+                                <h2 {...props} className="text-base font-semibold text-white mb-1">
+                                  {children}
+                                </h2>
+                              ),
+                              // Lists - bullet and numbered with spacing
+                              ul: ({children, ...props}) => (
+                                <ul {...props} className="list-disc list-inside mb-2 space-y-1">
+                                  {children}
+                                </ul>
+                              ),
+                              ol: ({children, ...props}) => (
+                                <ol {...props} className="list-decimal list-inside mb-2 space-y-1">
+                                  {children}
+                                </ol>
+                              ),
+                              // Code - inline and block with dark background
+                              code: ({children, className, ...props}) => {
+                                const isInline = !className;
+                                return isInline ? (
+                                  <code {...props} className="bg-slate-700 px-1 py-0.5 rounded text-sm font-mono">
+                                    {children}
+                                  </code>
+                                ) : (
+                                  <code {...props} className="block bg-slate-700 p-2 rounded text-sm font-mono overflow-x-auto">
+                                    {children}
+                                  </code>
+                                );
+                              },
+                              // Blockquotes - left border with italic text
+                              blockquote: ({children, ...props}) => (
+                                <blockquote {...props} className="border-l-4 border-slate-500 pl-4 italic text-slate-300">
+                                  {children}
+                                </blockquote>
+                              ),
+                            }}
+                          >
+                            {message.content}
+                          </ReactMarkdown>
+                        </div>
+                        {message.isStreaming && (
+                          <span className="inline-block w-2 h-4 bg-blue-500 ml-1 animate-pulse"></span>
+                        )}
                       </div>
                       {message.isStreaming && (
                         <Loader2 className="w-3 h-3 text-slate-400 animate-spin mt-0.5 flex-shrink-0" />
@@ -995,11 +1088,14 @@ useEffect(() => {
   )}
 
   <div className="relative">
+    
+    
     <textarea
       className="w-full bg-black/50 border border-slate-600/50 rounded-xl text-white p-3 pr-32 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 resize-none transition-all duration-200 placeholder-slate-400 text-sm"
       value={prompt}
       onChange={handlePromptChange}
       onKeyPress={handleKeyPress}
+      onPaste={handlePaste}
       placeholder={
         isServerHealthy === false
           ? "Server offline..."
@@ -1078,23 +1174,69 @@ useEffect(() => {
     {/* Dropdown Menu */}
     {showUploadMenu && (
       <div className="absolute bottom-full right-0 mb-2 bg-black/90 backdrop-blur-sm border border-slate-600/50 rounded-lg shadow-xl py-1 min-w-[140px]">
+        {/* Clipboard Image Header */}
+        {clipboardImage && (
+          <div className="px-3 py-2 border-b border-slate-600/50">
+            <div className="text-xs text-slate-400 mb-2">📋 Clipboard Image Detected</div>
+            <div className="flex items-center gap-2 mb-2">
+              <img
+                src={URL.createObjectURL(clipboardImage)}
+                alt="Clipboard"
+                className="w-8 h-8 object-cover rounded border border-slate-600"
+              />
+              <span className="text-xs text-slate-300 truncate">{clipboardImage.name}</span>
+            </div>
+            <div className="text-xs text-slate-500">Select category to add:</div>
+          </div>
+        )}
+        
         <button
           onClick={() => {
-            selectUploadMode('images');
-            fileInputRef.current?.click();
+            console.log('🖼️ Images button clicked, clipboardImage:', clipboardImage);
+            if (clipboardImage) {
+              // Add clipboard image to images (replace existing selection)
+              console.log('🖼️ Adding clipboard image to selectedImages');
+              setSelectedImages([clipboardImage]); // Only one image allowed
+              // Switch to images mode to show the preview
+              selectUploadMode('images', true); // Skip clearing to keep the image
+              setClipboardImage(null); // Clear clipboard image
+              setShowUploadMenu(false);
+              console.log('🖼️ Clipboard image added to Images category');
+            } else {
+              // Regular file upload
+              console.log('🖼️ Regular file upload for Images');
+              selectUploadMode('images');
+              fileInputRef.current?.click();
+            }
           }}
           className="w-full px-3 py-2 text-left text-sm text-slate-300 hover:bg-slate-700/50 hover:text-white transition-colors flex items-center gap-2"
         >
           🖼️ <span>Images</span>
+          {clipboardImage && <span className="text-xs text-blue-400">(Add clipboard)</span>}
         </button>
         <button
           onClick={() => {
-            selectUploadMode('assets');
-            assetInputRef.current?.click();
+            console.log('📁 Assets button clicked, clipboardImage:', clipboardImage);
+            if (clipboardImage) {
+              // Add clipboard image to assets (replace existing selection)
+              console.log('📁 Adding clipboard image to selectedAssets');
+              setSelectedAssets([clipboardImage]); // Only one asset allowed
+              // Switch to assets mode to show the preview
+              selectUploadMode('assets', true); // Skip clearing to keep the asset
+              setClipboardImage(null); // Clear clipboard image
+              setShowUploadMenu(false);
+              console.log('📁 Clipboard image added to Assets category');
+            } else {
+              // Regular file upload
+              console.log('📁 Regular file upload for Assets');
+              selectUploadMode('assets');
+              assetInputRef.current?.click();
+            }
           }}
           className="w-full px-3 py-2 text-left text-sm text-slate-300 hover:bg-slate-700/50 hover:text-white transition-colors flex items-center gap-2"
         >
           📁 <span>Assets</span>
+          {clipboardImage && <span className="text-xs text-blue-400">(Add clipboard)</span>}
         </button>
       </div>
     )}

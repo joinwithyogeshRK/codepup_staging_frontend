@@ -1,148 +1,389 @@
 // Enhanced Streaming Code Display Component - Main Content Version
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { 
-  FileText, 
-  CheckCircle, 
-  Clock, 
-} from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { FileText, CheckCircle, Clock } from "lucide-react";
+import Editor from "@monaco-editor/react";
 
+// Prevent Monaco from showing errors
+import * as monaco from "monaco-editor";
+monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
+  noSemanticValidation: true,
+  noSyntaxValidation: true,
+});
 
-
+monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions({
+  noSemanticValidation: true,
+  noSyntaxValidation: true,
+});
 
 export const StreamingCodeDisplay: React.FC<{
   content: string;
   isStreaming: boolean;
-  files: Array<{ filename: string; content: string; isComplete: boolean; size?: number }>;
+  files: Array<{
+    filename: string;
+    content: string;
+    isComplete: boolean;
+    size?: number;
+  }>;
   currentFile?: string;
   progress: number;
 }> = ({ content, isStreaming, files, currentFile, progress }) => {
-  const [displayContent, setDisplayContent] = useState('');
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [streamingSpeed, setStreamingSpeed] = useState(0);
-  const startTimeRef = useRef(Date.now());
-  const animationFrameRef = useRef<number | undefined>(undefined);
-  const lastUpdateRef = useRef(0);
-  const [isUserScrolling, setIsUserScrolling] = useState(false);
-  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // === File state management ===
+  type FileContentState = {
+    filename: string;
+    content: string;
+    isComplete: boolean;
+    size?: number;
+  };
+  const [fileStates, setFileStates] = useState<FileContentState[]>([]);
+  const editorRefs = useRef<Map<string, any>>(new Map()); // Store Monaco editor instances
+  
+  // === Buffer-based file checking (every 5 seconds) ===
+  const fileCheckIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const lastCheckTimeRef = useRef(0);
+  const CHECK_INTERVAL = 5000; // Check every 5 seconds
+  const processedFilesRef = useRef<Set<string>>(new Set()); // Track processed files to prevent duplicates
 
-  // PERFORMANCE: Throttled content update
-  const throttledSetDisplayContent = useCallback((newContent: string) => {
-    const now = Date.now();
-    if (now - lastUpdateRef.current < 100) {
-      return;
-    }
-    lastUpdateRef.current = now;
-    setDisplayContent(newContent);
-  }, []);
+  // === VS Code-like file tree state ===
+  const [selectedFile, setSelectedFile] = useState<string>("src/App.tsx"); // Currently selected file in editor
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set(["src"])); // Expanded folders in tree
 
-  // Auto-scroll to bottom function
-  const scrollToBottom = useCallback(() => {
-    if (contentRef.current && !isUserScrolling) {
-      contentRef.current.scrollTo({
-        top: contentRef.current.scrollHeight,
-        behavior: 'smooth'
-      });
-    }
-  }, [isUserScrolling]);
+  // === Streaming buffer management (for Monaco) ===
+  const bufferRef = useRef(""); // Accumulates incoming stream chunks
+  const hasSkippedPrefixRef = useRef(false); // Tracks if we've skipped the JSON prefix
 
-  // Handle user scroll detection
-  const handleScroll = useCallback(() => {
-    if (!contentRef.current) return;
-    
-    const { scrollTop, scrollHeight, clientHeight } = contentRef.current;
-    const isAtBottom = scrollTop + clientHeight >= scrollHeight - 50; // 50px threshold
-    
-    if (!isAtBottom) {
-      setIsUserScrolling(true);
-      
-      // Clear existing timeout
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
+  // === Monaco Editor Helpers ===
+  // Auto-scroll editor to show latest content
+  const autoScrollEditor = useCallback((filename: string) => {
+    const editor = editorRefs.current.get(filename);
+    if (!editor) return;
+    try {
+      const model = editor.getModel();
+      if (model) {
+        const lineCount = model.getLineCount();
+        const lastLine = Math.max(1, lineCount);
+        editor.revealLineInCenter(lastLine);
+        const lastLineContent = model.getLineContent(lastLine);
+        if (lastLineContent && lastLineContent.length > 0) {
+          editor.revealPositionInCenter({ lineNumber: lastLine, column: lastLineContent.length + 1 });
+        }
       }
-      
-      // Resume auto-scroll after 3 seconds of no scrolling
-      scrollTimeoutRef.current = setTimeout(() => {
-        setIsUserScrolling(false);
-      }, 3000);
-    } else {
-      setIsUserScrolling(false);
+    } catch {
+      // no-op
     }
   }, []);
 
-  // Streaming content effect with auto-scroll
-  useEffect(() => {
-    if (!isStreaming) {
-      setDisplayContent(content);
-      return;
-    }
-
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
-
-    const elapsed = (Date.now() - startTimeRef.current) / 1000;
-    const speed = content.length / elapsed;
-    
-    if (elapsed % 0.5 < 0.1) {
-      setStreamingSpeed(prevSpeed => {
-        if (Math.abs(speed - prevSpeed) > 500) {
-          return speed;
+  // Update or add file to state
+  const updateOrAddFile = useCallback((filename: string, fullContent: string, markComplete: boolean) => {
+    setFileStates(prev => {
+      const idx = prev.findIndex(f => f.filename === filename);
+      const newState: FileContentState = { 
+        filename, 
+        content: fullContent, 
+        isComplete: markComplete,
+        size: fullContent.length
+      };
+      
+      if (idx >= 0) {
+        const existing = prev[idx];
+        if (existing.content !== fullContent) {
+          const updated = [...prev];
+          updated[idx] = newState;
+          autoScrollEditor(filename);
+          return updated;
         }
-        return prevSpeed;
-      });
-    }
-
-    let index = displayContent.length;
-    const chunkSize = Math.min(50, Math.max(5, Math.floor(speed / 2000)));
-    
-    const updateContent = () => {
-      if (index < content.length) {
-        const nextIndex = Math.min(index + chunkSize, content.length);
-        throttledSetDisplayContent(content.slice(0, nextIndex));
-        index = nextIndex;
-        
-        // Auto-scroll every 5 chunks (better performance)
-        if (index % (chunkSize * 5) === 0) {
-          setTimeout(scrollToBottom, 100);
-        }
-        
-        animationFrameRef.current = requestAnimationFrame(updateContent);
+        return prev;
+      } else {
+        autoScrollEditor(filename);
+        return [...prev, newState];
       }
-    };
+    });
+  }, [autoScrollEditor]);
 
-    animationFrameRef.current = requestAnimationFrame(updateContent);
-
-    return () => {
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-    };
-  }, [content, isStreaming, throttledSetDisplayContent, displayContent.length, scrollToBottom]);
-
-  // Auto-scroll when content changes
+  // Sync incoming files prop to Monaco file states
   useEffect(() => {
-    if (isStreaming) {
-      scrollToBottom();
-    }
-  }, [displayContent, isStreaming, scrollToBottom]);
+    if (!files || files.length === 0) return;
+    files.forEach(f => {
+      updateOrAddFile(f.filename, f.content, !!f.isComplete);
+    });
+  }, [files, updateOrAddFile]);
 
-  // Cleanup scroll timeout
+  // Cleanup on component unmount
   useEffect(() => {
     return () => {
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
+      if (fileCheckIntervalRef.current) {
+        clearInterval(fileCheckIntervalRef.current);
       }
+      processedFilesRef.current.clear();
     };
   }, []);
 
-  if (!isStreaming && !content) return null;
+  if (!isStreaming && !content && files.length === 0) return null;
 
-  const completedFiles = files.filter(f => f.isComplete);
+  const completedFiles = files.filter((f) => f.isComplete);
+  const monacoFiles = fileStates.length > 0 ? fileStates : files.map(f => ({
+    filename: f.filename,
+    content: f.content,
+    isComplete: f.isComplete,
+    size: f.content.length
+  }));
+
+  // === Memory Management ===
+  const MAX_BUFFER_SIZE = 1000000; // 1MB buffer limit
+  const MAX_FILES_DISPLAY = 20; // Limit displayed files for performance
+
+  // === VS Code-like Display Logic ===
+  const shouldShowFileTree = fileStates.length > 0;
+  const selectedFileExists = fileStates.some(f => f.filename === selectedFile);
+  
+  // Auto-select first file if selected file doesn't exist
+  useEffect(() => {
+    if (fileStates.length > 0 && !selectedFileExists) {
+      const firstFile = fileStates[0].filename;
+      setSelectedFile(firstFile);
+    }
+  }, [fileStates, selectedFileExists]);
+
+  // Force layout recalculation to fix click issues
+  useEffect(() => {
+    if (shouldShowFileTree) {
+      // Force a reflow by accessing offsetHeight
+      const container = document.querySelector('.file-tree-container') as HTMLElement;
+      if (container) {
+        container.offsetHeight; // Force reflow
+      }
+      
+      // Also trigger on window resize
+      const handleResize = () => {
+        if (container) {
+          container.offsetHeight; // Force reflow
+        }
+      };
+      
+      window.addEventListener('resize', handleResize);
+      return () => window.removeEventListener('resize', handleResize);
+    }
+  }, [shouldShowFileTree]);
+
+  // Additional fix: Force layout when files are added
+  useEffect(() => {
+    if (fileStates.length > 0) {
+      // Small delay to ensure DOM is updated
+      const timer = setTimeout(() => {
+        const container = document.querySelector('.file-tree-container') as HTMLElement;
+        if (container) {
+          container.offsetHeight; // Force reflow
+        }
+      }, 100);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [fileStates.length]);
+  
+  // Handle viewport changes that affect click detection
+  useEffect(() => {
+    let timeoutId: NodeJS.Timeout;
+    
+    const handleViewportChange = () => {
+      // Clear previous timeout
+      clearTimeout(timeoutId);
+      
+      // Debounce the layout recalculation
+      timeoutId = setTimeout(() => {
+        const container = document.querySelector('.file-tree-container') as HTMLElement;
+        if (container) {
+          // Force layout recalculation
+          container.style.display = 'none';
+          container.offsetHeight; // Trigger reflow
+          container.style.display = '';
+        }
+      }, 100);
+    };
+
+    // Listen for various events that might affect layout
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('orientationchange', handleViewportChange);
+    
+    // Also listen for DevTools opening/closing (this is the key fix)
+    const mediaQuery = window.matchMedia('(max-width: 1024px)');
+    mediaQuery.addEventListener('change', handleViewportChange);
+    
+    return () => {
+      clearTimeout(timeoutId);
+      window.removeEventListener('resize', handleViewportChange);
+      window.removeEventListener('orientationchange', handleViewportChange);
+      mediaQuery.removeEventListener('change', handleViewportChange);
+    };
+  }, []);
+
+  // Build hierarchical folder structure from file paths
+  const buildFolderStructure = useCallback((files: FileContentState[]) => {
+    const structure: Record<string, any> = {};
+    
+    files.forEach(file => {
+      const pathParts = file.filename.split('/');
+      let current = structure;
+      
+      // Navigate/create directory structure
+      for (let i = 0; i < pathParts.length - 1; i++) {
+        const part = pathParts[i];
+        if (!current[part]) {
+          current[part] = { type: 'folder', children: {} };
+        }
+        current = current[part].children;
+      }
+      
+      // Add file
+      const fileName = pathParts[pathParts.length - 1];
+      current[fileName] = { 
+        type: 'file', 
+        ...file,
+        path: file.filename 
+      };
+    });
+    
+    return structure;
+  }, []);
+
+  const folderStructure = useMemo(() => {
+    return buildFolderStructure(fileStates);
+  }, [fileStates, buildFolderStructure]);
+
+  // Get content of currently selected file
+  const getSelectedFileContent = useCallback(() => {
+    const file = fileStates.find(f => f.filename === selectedFile);
+    return file?.content || '';
+  }, [fileStates, selectedFile]);
+
+  // Get language for Monaco editor based on file extension
+  const getSelectedFileLanguage = useCallback(() => {
+    const ext = selectedFile.split('.').pop()?.toLowerCase();
+    if (ext === 'tsx' || ext === 'ts') return 'typescript';
+    if (ext === 'jsx' || ext === 'js') return 'javascript';
+    if (ext === 'css') return 'css';
+    if (ext === 'html') return 'html';
+    if (ext === 'json') return 'json';
+    return 'plaintext';
+  }, [selectedFile]);
+  
+  // Cleanup large buffers
+  useEffect(() => {
+    if (bufferRef.current.length > MAX_BUFFER_SIZE) {
+      bufferRef.current = bufferRef.current.slice(-MAX_BUFFER_SIZE / 2);
+    }
+  }, [content]);
+
+  // Limit displayed files for performance
+  const limitedMonacoFiles = useMemo(() => {
+    return monacoFiles.slice(0, MAX_FILES_DISPLAY);
+  }, [monacoFiles]);
+
+  // === Monaco Editor Error Handling ===
+  // Handle Monaco editor errors with fallback to text display
+  const handleEditorError = useCallback((error: any, filename: string) => {
+    console.error(`Monaco Editor Error for ${filename}:`, error);
+    // Fallback to simple text display if Monaco fails
+    setFileStates(prev => prev.map(f => 
+      f.filename === filename ? { ...f, monacoError: true } : f
+    ));
+  }, []);
+
+  // === Editor Instance Cleanup ===
+  // Cleanup Monaco editor instances on unmount
+  useEffect(() => {
+    return () => {
+      // Cleanup Monaco editor instances
+      editorRefs.current.forEach((editor: any) => {
+        try {
+          if (editor && editor.dispose) {
+            editor.dispose();
+          }
+        } catch (e) {
+          console.warn('Error disposing Monaco editor:', e);
+        }
+      });
+      editorRefs.current.clear();
+    };
+  }, []);
+
+  // === File Tree Component ===
+  const FileTreeItem = React.memo(({ item, path = '', level = 0 }: { item: any, path?: string, level?: number }) => {
+    const isFolder = item.type === 'folder';
+    const isExpanded = expandedFolders.has(path);
+    const isSelected = selectedFile === path;
+    
+    // Use useCallback to ensure stable function references
+    const handleClick = useCallback((e: React.MouseEvent) => {
+      console.log('Click detected on:', path, 'isFolder:', isFolder);
+      e.preventDefault();
+      e.stopPropagation();
+      
+      // Use requestAnimationFrame to ensure DOM is ready
+      requestAnimationFrame(() => {
+        if (isFolder) {
+          console.log('Calling toggleFolder');
+          const newExpanded = new Set(expandedFolders);
+          if (isExpanded) {
+            newExpanded.delete(path);
+          } else {
+            newExpanded.add(path);
+          }
+          setExpandedFolders(newExpanded);
+        } else {
+          console.log('Calling selectFile');
+          setSelectedFile(path);
+        }
+      });
+    }, [isFolder, path, isExpanded, expandedFolders, setExpandedFolders, setSelectedFile]);
+  
+    const getIcon = () => {
+      if (isFolder) return isExpanded ? '📁' : '📂';
+      return '•'; // All files get the same bullet dot
+    };
+  
+    return (
+      <div className="file-tree-item">
+        <div 
+          className={`flex items-center gap-2 px-2 py-1 text-sm cursor-pointer hover:bg-gray-700/50 transition-colors relative ${
+            isSelected ? 'bg-blue-600/20 text-blue-300' : 'text-gray-300'
+          }`}
+          style={{ 
+            paddingLeft: `${level * 16 + 8}px`,
+            minHeight: '28px',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+          }}
+          onClick={handleClick}
+          onMouseDown={(e) => e.preventDefault()} // Prevent text selection issues
+        >
+          <span className="text-xs select-none pointer-events-none">{getIcon()}</span>
+          <span className="truncate select-none pointer-events-none">{path.split('/').pop()}</span>
+          {isFolder && (
+            <span className="ml-auto text-xs select-none pointer-events-none">
+              {isExpanded ? '▼' : '▶'}
+            </span>
+          )}
+        </div>
+        {isFolder && isExpanded && (
+          <div className="folder-children">
+            {Object.entries(item.children).map(([name, child]: [string, any]) => (
+              <FileTreeItem 
+                key={`${path}/${name}`}
+                item={child} 
+                path={`${path}/${name}`}
+                level={level + 1}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  });
 
   return (
-    <div className="h-full relative">
- <style dangerouslySetInnerHTML={{
-        __html: `
+    <div className="h-full relative" style={{ minHeight: '400px', width: '100%', overflow: 'hidden' }}>
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
           #streaming-content::-webkit-scrollbar {
             display: none !important;
             width: 0 !important;
@@ -157,167 +398,247 @@ export const StreamingCodeDisplay: React.FC<{
             display: none !important;
             width: 0 !important;
           }
-        `
-      }} />
-      {/* Enhanced Transparent Screen Overlay - BEHIND PUPPY */}
-{isStreaming && (
-  <div className="absolute inset-0 z-10 rounded-lg">
-    {/* Extremely light backdrop - barely visible */}
-    <div className="absolute inset-0 bg-gray-100/15 rounded-lg"></div>
-    
-    {/* Optional: Very faint gradient */}
-    <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-gray-50/5 rounded-lg"></div>
-  </div>
-)}
-
-      {/* Bouncing Puppy Overlay - ON TOP OF EVERYTHING */}
-      {isStreaming && (
-        <div className="puppy-overlay z-50">
-          {/* Translucent glow background */}
-          <div className="absolute inset-0 bg-blue-500/10 rounded-full w-32 h-32 blur-xl -translate-x-16 -translate-y-16 animate-pulse"></div>
           
-          {/* Main bouncing puppy */}
-          <img
-            src="/main.png"
-            alt="CodePup Logo"
-            className="w-20 h-20 object-contain puppy-bounce puppy-float"
-            style={{
-              filter: 'drop-shadow(0 8px 25px rgba(59, 130, 246, 0.6)) drop-shadow(0 0 15px rgba(255, 255, 255, 0.4))',
-            }}
-          />
+          /* Monaco grid container scrollbar styling */
+          .monaco-grid-container::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+          }
+          .monaco-grid-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+          }
+          .monaco-grid-container::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+          }
+          .monaco-grid-container::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+          }
           
-          {/* Pulsing rings around puppy */}
-          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-24 h-24">
-            <div className="absolute inset-0 border-2 border-blue-400/30 rounded-full animate-ping"></div>
-            <div className="absolute inset-2 border-2 border-purple-400/20 rounded-full animate-ping" style={{ animationDelay: '0.5s' }}></div>
-            <div className="absolute inset-4 border-2 border-blue-300/15 rounded-full animate-ping" style={{ animationDelay: '1s' }}></div>
-          </div>
-        </div>
-      )}
+          /* Ensure Monaco editor windows maintain consistent height */
+          .monaco-editor-window {
+            height: 400px !important;
+            min-height: 400px !important;
+            max-height: 400px !important;
+          }
+          
+          /* Grid layout improvements */
+          .monaco-grid {
+            display: grid;
+            gap: 16px;
+            align-items: start;
+            justify-items: stretch;
+          }
+          
+          /* Ensure editor container takes full height */
+          .monaco-editor-container {
+            height: calc(400px - 60px) !important;
+            min-height: calc(400px - 60px) !important;
+            max-height: calc(400px - 60px) !important;
+          }
 
-      {/* Main streaming content - BEHIND OVERLAYS */}
-      <div className={`h-full text-gray-800 flex flex-col border border-gray-200/50 rounded-lg overflow-hidden relative z-5 ${
-        isStreaming ? 'bg-white/90' : 'bg-white/95'
-      }`}>
-        
+          /* Force proper layout for file tree items */
+          .file-tree-item > div {
+            position: relative !important;
+            z-index: 1 !important;
+            pointer-events: auto !important;
+            touch-action: manipulation !important;
+          }
+
+          /* Ensure no overlapping elements */
+          .file-tree-container {
+            position: relative !important;
+            z-index: 10 !important;
+          }
+
+          /* Fix for potential Monaco editor overlay issues */
+          .monaco-editor {
+            position: relative !important;
+            z-index: 1 !important;
+          }
+                    
+        `,
+        }}
+      />
+      
+
+     
+
+      {/* Main VS Code-like content - BEHIND OVERLAYS */}
+      <div
+        className={`h-full text-gray-300 flex flex-col border border-gray-700 rounded-lg overflow-hidden relative ${
+          isStreaming ? "bg-gray-900/90" : "bg-gray-900/95"
+        }`}
+      >
         {/* Simple Header */}
-        <div className="bg-gray-50/80 backdrop-blur-sm border-b border-gray-200/50 p-4">
+        <div className="bg-gray-800 backdrop-blur-sm border-b border-gray-700 p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
-                <span className="text-lg font-medium text-gray-700">Generating Code</span>
+                <span className="text-lg font-medium text-gray-200">
+                  Generating Code
+                </span>
               </div>
-              
-              {isStreaming && streamingSpeed > 0 && (
-                <div className="text-sm text-gray-500">
-                  {(streamingSpeed / 1000).toFixed(1)}k chars/s
-                </div>
-              )}
+
+
             </div>
 
-            <div className="flex items-center gap-4 text-sm text-gray-600">
-              <span>{completedFiles.length}/{files.length} files</span>
+            <div className="flex items-center gap-4 text-sm text-gray-400">
+              <span>
+                {completedFiles.length}/{files.length} files
+              </span>
               <span>{progress.toFixed(0)}%</span>
-              {/* Auto-scroll indicator */}
-              {isStreaming && (
-                <div className="flex items-center gap-1">
-                  <div className={`w-2 h-2 rounded-full ${isUserScrolling ? 'bg-orange-500' : 'bg-green-500'}`}></div>
-                  <span className="text-xs">{isUserScrolling ? 'Manual' : 'Auto'}</span>
-                </div>
-              )}
+
             </div>
           </div>
 
           {/* Simple Progress Bar */}
-          <div className="mt-3 w-full bg-gray-200 rounded-full h-2">
+          <div className="mt-3 w-full bg-gray-700 rounded-full h-2">
             <div
               className="bg-blue-500 h-2 rounded-full transition-all duration-500 ease-out relative"
               style={{ width: `${progress}%` }}
             >
               {isStreaming && (
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-pulse rounded-full"></div>
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-blue-300/30 to-transparent animate-pulse rounded-full"></div>
               )}
             </div>
           </div>
 
           {/* Current File Indicator */}
           {currentFile && (
-            <div className="mt-2 flex items-center gap-2 text-sm text-gray-600">
+            <div className="mt-2 flex items-center gap-2 text-sm text-gray-400">
               <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-              <span>Generating: <span className="font-medium">{currentFile.split('/').pop()}</span></span>
+              <span>
+                Generating:{" "}
+                <span className="font-medium">
+                  {currentFile.split("/").pop()}
+                </span>
+              </span>
             </div>
           )}
         </div>
 
-        {/* Content Area with Auto-Scroll */}
-      <div className="flex-1 overflow-hidden">
-          <div 
-          id="streaming-content"
-          ref={contentRef}
-          className="h-full p-6 overflow-auto bg-gray-50/50 scroll-smooth"
-          style={{
-            scrollbarWidth: 'none',
-            msOverflowStyle: 'none',
-            overflow: 'auto'
-          }}
-          onScroll={handleScroll}
-        >
-            <div className="bg-white rounded-lg p-4 border border-gray-200/50 shadow-sm relative">
+        {/* Content Area: VS Code-like layout with file tree and single editor */}
+        <div className="flex-1 overflow-hidden flex">
+          {/* File Tree Sidebar */}
+          {shouldShowFileTree && (
+            <div className="w-64 bg-gray-900 border-r border-gray-700 flex flex-col file-tree-container">
+              {/* File Tree Header */}
+              <div className="px-4 py-3 border-b border-gray-700 bg-gray-800">
+                <h3 className="text-sm font-medium text-gray-300">EXPLORER</h3>
+              </div>
               
-              {/* CODE CONTENT - AT THE BOTTOM */}
-              <pre className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-700 font-mono relative z-5">
-                {displayContent.length > 15000 
-                  ? '...[showing recent content]...\n' + displayContent.slice(-15000)
-                  : displayContent
-                }
-                {isStreaming && (
-                  <span className="inline-block w-2 h-4 bg-blue-500 ml-1 animate-pulse"></span>
-                )}
-              </pre>
+              {/* File Tree Content */}
+              <div className="flex-1 overflow-auto">
+                {Object.entries(folderStructure).map(([name, item]: [string, any]) => (
+                  <FileTreeItem 
+                    key={name}
+                    item={item} 
+                    path={name}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
-              {/* LIGHTER BACKDROP OVERLAY - OVER CODE, UNDER FILES */}
-              {isStreaming && (
-                <div className="absolute inset-0 z-10 rounded-lg">
-                  {/* Much lighter backdrop - you can see through it */}
-                  <div className="absolute inset-0 bg-white/20 backdrop-blur-[1px] rounded-lg"></div>
-                  
-                  {/* Very subtle gradient */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-blue-50/10 via-transparent to-purple-50/10 rounded-lg"></div>
+          {/* Monaco Editor Area */}
+          <div className="flex-1 flex flex-col bg-gray-900">
+            {/* Editor Header */}
+            {selectedFile && (
+              <div className="px-4 py-2 bg-gray-800 border-b border-gray-700 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-gray-300">{selectedFile}</span>
+                  {!fileStates.find(f => f.filename === selectedFile)?.isComplete && (
+                    <span className="text-xs text-yellow-400 flex items-center">
+                      <span className="w-2 h-2 bg-yellow-400 rounded-full mr-1 animate-pulse"></span>
+                      AI Coding...
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Monaco Editor */}
+            <div className="flex-1">
+              {selectedFile && shouldShowFileTree ? (
+                <Editor
+                  height="100%"
+                  language={getSelectedFileLanguage()}
+                  value={getSelectedFileContent()}
+                  theme="vs-dark"
+                  onMount={(editor: any) => {
+                    editorRefs.current.set(selectedFile, editor);
+                    try {
+                      editor.onDidChangeModelContent(() => {
+                        // Handle content changes if needed
+                      });
+                    } catch (error) {
+                      handleEditorError(error, selectedFile);
+                    }
+                  }}
+                  options={{
+                    readOnly: true,
+                    minimap: { enabled: false },
+                    lineNumbers: "on",
+                    renderLineHighlight: "all",
+                    scrollBeyondLastLine: false,
+                    wordWrap: "on",
+                    fontSize: 14,
+                    automaticLayout: true,
+                    codeLens: false,
+                    contextmenu: false,
+                    quickSuggestions: false,
+                    parameterHints: { enabled: false },
+                    suggestOnTriggerCharacters: false,
+                    // Disable code folding
+                    folding: false,
+                    // Disable bracket pair colorization
+                    bracketPairColorization: { enabled: false },
+                    // Disable inlay hints
+                    inlayHints: { enabled: "off" },
+                    // Disable hover
+                    hover: { enabled: false },
+                    // Disable links
+                    links: false,
+                    // Disable color decorators
+                    colorDecorators: false,
+                    // Disable format on save
+                    formatOnPaste: false,
+                    formatOnType: false,
+                  }}
+                />
+              ) : (
+                <div className="h-full flex items-center justify-center bg-gray-900">
+                  <div className="text-center text-gray-500">
+                    <div className="w-16 h-16 bg-gray-800 rounded-lg mx-auto mb-4 flex items-center justify-center">
+                      <FileText className="w-8 h-8 text-gray-400" />
+                    </div>
+                    <p className="text-lg text-gray-300">Ready for code generation</p>
+                    <p className="text-sm text-gray-500">Files will appear here when generated</p>
+                  </div>
                 </div>
               )}
-
-              {/* ANIMATED FILES DISPLAY - ABOVE BACKDROP, BELOW PUPPY */}
-              {isStreaming && (
-    <div className="absolute inset-0 z-10 rounded-lg">
-      <div className="absolute inset-0 bg-gray-100/12 rounded-lg"></div>
-    </div>
-  )}
             </div>
           </div>
-
-          {/* Scroll to bottom button - appears when user is scrolling */}
-          {isStreaming && isUserScrolling && (
-            <button
-              onClick={() => {
-                setIsUserScrolling(false);
-                scrollToBottom();
-              }}
-              className="absolute bottom-4 right-4 z-40 bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-full shadow-lg transition-all duration-200"
-              title="Scroll to bottom"
-            >
-              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M14.707 12.293a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 111.414-1.414L9 14.586V3a1 1 0 012 0v11.586l2.293-2.293a1 1 0 011.414 0z" clipRule="evenodd" />
-              </svg>
-            </button>
-          )}
         </div>
 
         {/* Simple Footer */}
-        <div className="bg-gray-50/90 border-t border-gray-200/50 p-3">
-          <div className="flex items-center justify-between text-xs text-gray-500">
-            <span>{displayContent.length.toLocaleString()} characters</span>
+        <div className="bg-gray-800/90 border-t border-gray-700 p-3">
+          <div className="flex items-center justify-between text-xs text-gray-400">
+            <span>
+              {shouldShowFileTree 
+                ? `${fileStates.length} files generated`
+                : `${content.length.toLocaleString()} characters`
+              }
+            </span>
             <span>{progress.toFixed(1)}% complete</span>
+            {shouldShowFileTree && (
+              <span className="text-blue-400">
+                {fileStates.filter(f => f.isComplete).length}/{fileStates.length} ready
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -328,17 +649,24 @@ export const StreamingCodeDisplay: React.FC<{
 export class StreamingCodeParser {
   private static lastParseTime = 0;
   private static parseCache = new Map<string, any>();
-  
+
   static parseStreamingChunk(chunk: string): {
-    files: Array<{ filename: string; content: string; isComplete: boolean; size: number }>;
+    files: Array<{
+      filename: string;
+      content: string;
+      isComplete: boolean;
+      size: number;
+    }>;
     currentFile?: string;
     progress: number;
     totalSize: number;
   } {
     const now = Date.now();
-    
+
     // Cache key based on chunk size and content hash
-    const cacheKey = `${chunk.length}-${chunk.slice(0, 100).replace(/\s/g, '')}`;
+    const cacheKey = `${chunk.length}-${chunk
+      .slice(0, 100)
+      .replace(/\s/g, "")}`;
     if (now - this.lastParseTime < 100 && this.parseCache.has(cacheKey)) {
       return this.parseCache.get(cacheKey);
     }
@@ -346,8 +674,13 @@ export class StreamingCodeParser {
 
     // Limit chunk size for performance but keep more context
     const limitedChunk = chunk.length > 50000 ? chunk.slice(-50000) : chunk;
-    
-    const files: Array<{ filename: string; content: string; isComplete: boolean; size: number }> = [];
+
+    const files: Array<{
+      filename: string;
+      content: string;
+      isComplete: boolean;
+      size: number;
+    }> = [];
     let currentFile: string | undefined;
     let progress = 0;
     let totalSize = 0;
@@ -357,7 +690,7 @@ export class StreamingCodeParser {
       const extractedJson = this.extractJsonFromText(limitedChunk);
       if (extractedJson) {
         const data = JSON.parse(extractedJson);
-        
+
         // Handle different JSON structures (same as LLMCodeParser)
         let codefilesData: Record<string, string>;
 
@@ -378,15 +711,20 @@ export class StreamingCodeParser {
 
         // Extract and unescape code files using LLMCodeParser logic
         Object.entries(codefilesData).forEach(([path, content]) => {
-          const filename = path.replace(/^[\/\\]+/, '');
+          const filename = path.replace(/^[\/\\]+/, "");
           const unescapedContent = this.unescapeString(content as string);
           const size = unescapedContent.length;
           const isComplete = this.isFileComplete(unescapedContent, filename);
-          
+
           if (this.isValidFilename(filename)) {
-            files.push({ filename, content: unescapedContent, isComplete, size });
+            files.push({
+              filename,
+              content: unescapedContent,
+              isComplete,
+              size,
+            });
             totalSize += size;
-            
+
             if (!isComplete) {
               currentFile = filename;
             }
@@ -394,11 +732,16 @@ export class StreamingCodeParser {
         });
 
         if (files.length > 0) {
-          console.log(`✅ LLMCodeParser JSON Strategy: Found ${files.length} files`);
+          console.log(
+            `✅ LLMCodeParser JSON Strategy: Found ${files.length} files`
+          );
         }
       }
     } catch (e) {
-      console.log('LLMCodeParser JSON parsing failed, trying fallback methods:', e);
+      console.log(
+        "LLMCodeParser JSON parsing failed, trying fallback methods:",
+        e
+      );
     }
 
     // Strategy 2: Enhanced JSON structure parsing (existing logic as fallback)
@@ -407,7 +750,7 @@ export class StreamingCodeParser {
         const jsonPatterns = [
           /\{[^{}]*"codefiles"\s*:\s*\{((?:[^{}]|\{[^{}]*\})*)\}[^{}]*\}/g,
           /"codefiles"\s*:\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g,
-          /"codefiles"\s*:\s*\{([\s\S]*?)\}/g
+          /"codefiles"\s*:\s*\{([\s\S]*?)\}/g,
         ];
 
         for (const pattern of jsonPatterns) {
@@ -417,19 +760,21 @@ export class StreamingCodeParser {
               const codefilesContent = match[1];
               const parsedFiles = this.parseCodefilesContent(codefilesContent);
               files.push(...parsedFiles);
-              
+
               if (parsedFiles.length > 0) {
-                console.log(`✅ JSON Strategy: Found ${parsedFiles.length} files`);
+                console.log(
+                  `✅ JSON Strategy: Found ${parsedFiles.length} files`
+                );
                 break;
               }
             } catch (e) {
-              console.log('JSON parse attempt failed:', e);
+              console.log("JSON parse attempt failed:", e);
             }
           }
           if (files.length > 0) break;
         }
       } catch (e) {
-        console.log('JSON parsing failed, trying fallback methods:', e);
+        console.log("JSON parsing failed, trying fallback methods:", e);
       }
     }
 
@@ -439,25 +784,25 @@ export class StreamingCodeParser {
         const filePatterns = [
           /"([^"]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))"\s*:\s*"((?:[^"\\]|\\.)*)"/g,
           /'([^']+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))'\s*:\s*'((?:[^'\\]|\\.)*)'/g,
-          /([^"'\s]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql))\s*:\s*"((?:[^"\\]|\\.)*)"/g
+          /([^"'\s]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql))\s*:\s*"((?:[^"\\]|\\.)*)"/g,
         ];
 
         for (const pattern of filePatterns) {
           const matches = Array.from(limitedChunk.matchAll(pattern));
           for (const match of matches) {
-            const filename = match[1].trim().replace(/^[\/\\]+/, '');
+            const filename = match[1].trim().replace(/^[\/\\]+/, "");
             let content = match[2];
-            
+
             // Use LLMCodeParser unescaping
             content = this.unescapeString(content);
-            
+
             const size = content.length;
             const isComplete = this.isFileComplete(content, filename);
-            
+
             if (content.length > 10 && this.isValidFilename(filename)) {
               files.push({ filename, content, isComplete, size });
               totalSize += size;
-              
+
               if (!isComplete) {
                 currentFile = filename;
               }
@@ -469,7 +814,7 @@ export class StreamingCodeParser {
           }
         }
       } catch (e) {
-        console.log('Direct pattern parsing failed:', e);
+        console.log("Direct pattern parsing failed:", e);
       }
     }
 
@@ -479,21 +824,21 @@ export class StreamingCodeParser {
         /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala):([^\n]+)\n([\s\S]*?)```/g,
         /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala)\s+([^\n]+)\n([\s\S]*?)```/g,
         /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala)\s*\n\/\/\s*([^\n]+)\n([\s\S]*?)```/g,
-        /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala)\s*\n\/\*\s*([^\*]+)\s*\*\/\n([\s\S]*?)```/g
+        /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala)\s*\n\/\*\s*([^\*]+)\s*\*\/\n([\s\S]*?)```/g,
       ];
 
       for (const pattern of markdownPatterns) {
         const matches = Array.from(limitedChunk.matchAll(pattern));
         for (const match of matches) {
-          const filename = match[1].trim().replace(/^[\/\\]+/, '');
+          const filename = match[1].trim().replace(/^[\/\\]+/, "");
           const content = match[2].trim();
           const size = content.length;
-          
+
           if (content.length > 20 && this.isValidFilename(filename)) {
             const isComplete = this.isFileComplete(content, filename);
             files.push({ filename, content, isComplete, size });
             totalSize += size;
-            
+
             if (!isComplete) {
               currentFile = filename;
             }
@@ -512,21 +857,21 @@ export class StreamingCodeParser {
         /##\s*([^\n]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))\s*\n```[^\n]*\n([\s\S]*?)```/g,
         /###?\s*`([^`]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))`\s*\n```[^\n]*\n([\s\S]*?)```/g,
         /File:\s*([^\n]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))\s*\n```[^\n]*\n([\s\S]*?)```/g,
-        /\*\*([^\*]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))\*\*\s*\n```[^\n]*\n([\s\S]*?)```/g
+        /\*\*([^\*]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))\*\*\s*\n```[^\n]*\n([\s\S]*?)```/g,
       ];
 
       for (const pattern of headerPatterns) {
         const matches = Array.from(limitedChunk.matchAll(pattern));
         for (const match of matches) {
-          const filename = match[1].trim().replace(/^[\/\\]+/, '');
+          const filename = match[1].trim().replace(/^[\/\\]+/, "");
           const content = match[2].trim();
           const size = content.length;
-          
+
           if (content.length > 20 && this.isValidFilename(filename)) {
             const isComplete = this.isFileComplete(content, filename);
             files.push({ filename, content, isComplete, size });
             totalSize += size;
-            
+
             if (!isComplete) {
               currentFile = filename;
             }
@@ -547,9 +892,14 @@ export class StreamingCodeParser {
 
     // If we have a current file being generated, adjust progress
     if (currentFile && uniqueFiles.length > 0) {
-      const fileIndex = uniqueFiles.findIndex(f => f.filename === currentFile);
+      const fileIndex = uniqueFiles.findIndex(
+        (f) => f.filename === currentFile
+      );
       if (fileIndex !== -1) {
-        progress = Math.max(progress, ((fileIndex + 0.5) / uniqueFiles.length) * 100);
+        progress = Math.max(
+          progress,
+          ((fileIndex + 0.5) / uniqueFiles.length) * 100
+        );
       }
     }
 
@@ -557,11 +907,11 @@ export class StreamingCodeParser {
     totalSize = uniqueFiles.reduce((sum, file) => sum + file.size, 0);
     progress = Math.min(Math.max(progress, 0), 99);
 
-    const result = { 
-      files: uniqueFiles, 
-      currentFile, 
-      progress, 
-      totalSize 
+    const result = {
+      files: uniqueFiles,
+      currentFile,
+      progress,
+      totalSize,
     };
 
     // Cache result
@@ -574,12 +924,20 @@ export class StreamingCodeParser {
     }
 
     // Debug logging
-    console.log(`🔍 Parser found ${uniqueFiles.length} files, progress: ${progress.toFixed(1)}%`);
+    console.log(
+      `🔍 Parser found ${
+        uniqueFiles.length
+      } files, progress: ${progress.toFixed(1)}%`
+    );
     if (currentFile) {
       console.log(`📝 Currently generating: ${currentFile}`);
     }
     if (uniqueFiles.length > 0) {
-      console.log(`📁 Files: ${uniqueFiles.map(f => `${f.filename} (${f.size}b)`).join(', ')}`);
+      console.log(
+        `📁 Files: ${uniqueFiles
+          .map((f) => `${f.filename} (${f.size}b)`)
+          .join(", ")}`
+      );
     }
 
     return result;
@@ -635,136 +993,184 @@ export class StreamingCodeParser {
       .replace(/\\\\/g, "\\");
   }
 
-  private static parseCodefilesContent(content: string): Array<{ filename: string; content: string; isComplete: boolean; size: number }> {
-    const files: Array<{ filename: string; content: string; isComplete: boolean; size: number }> = [];
-    
+  private static parseCodefilesContent(
+    content: string
+  ): Array<{
+    filename: string;
+    content: string;
+    isComplete: boolean;
+    size: number;
+  }> {
+    const files: Array<{
+      filename: string;
+      content: string;
+      isComplete: boolean;
+      size: number;
+    }> = [];
+
     try {
       // Try to parse as JSON first
       const jsonContent = `{${content}}`;
       const parsed = JSON.parse(jsonContent);
-      
+
       Object.entries(parsed).forEach(([filename, fileContent]) => {
-        if (typeof fileContent === 'string' && this.isValidFilename(filename)) {
+        if (typeof fileContent === "string" && this.isValidFilename(filename)) {
           const unescapedContent = this.unescapeString(fileContent);
           const size = unescapedContent.length;
           const isComplete = this.isFileComplete(unescapedContent, filename);
-          
+
           files.push({ filename, content: unescapedContent, isComplete, size });
         }
       });
     } catch (e) {
       // If JSON parsing fails, try manual parsing
-      const filePattern = /"([^"]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql))"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
+      const filePattern =
+        /"([^"]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql))"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
       let match;
-      
+
       while ((match = filePattern.exec(content)) !== null) {
         const filename = match[1].trim();
         const fileContent = this.unescapeString(match[2]);
         const size = fileContent.length;
         const isComplete = this.isFileComplete(fileContent, filename);
-        
+
         if (this.isValidFilename(filename)) {
           files.push({ filename, content: fileContent, isComplete, size });
         }
       }
     }
-    
+
     return files;
   }
 
   private static isValidFilename(filename: string): boolean {
     // Check if filename has valid extension and reasonable length
-    const validExtensions = /\.(tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala)$/i;
-    return validExtensions.test(filename) && 
-           filename.length > 3 && 
-           filename.length < 200 &&
-           !filename.includes('..') &&
-           !/[<>:"|?*]/.test(filename);
+    const validExtensions =
+      /\.(tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala)$/i;
+    return (
+      validExtensions.test(filename) &&
+      filename.length > 3 &&
+      filename.length < 200 &&
+      !filename.includes("..") &&
+      !/[<>:"|?*]/.test(filename)
+    );
   }
 
   private static isFileComplete(content: string, filename: string): boolean {
     if (content.length < 30) return false;
-    
+
     // Check for incomplete indicators
     const incompleteIndicators = [
-      '...',
-      '// ... rest of',
-      '/* ... */',
-      '// TODO',
-      '// INCOMPLETE',
-      '// PARTIAL',
-      '..more content..',
-      'TRUNCATED',
-      '[CONTENT CONTINUES]'
+      "...",
+      "// ... rest of",
+      "/* ... */",
+      "// TODO",
+      "// INCOMPLETE",
+      "// PARTIAL",
+      "..more content..",
+      "TRUNCATED",
+      "[CONTENT CONTINUES]",
     ];
-    
-    const hasIncompleteIndicator = incompleteIndicators.some(indicator => 
+
+    const hasIncompleteIndicator = incompleteIndicators.some((indicator) =>
       content.toLowerCase().includes(indicator.toLowerCase())
     );
-    
+
     if (hasIncompleteIndicator) return false;
-    
+
     // Basic structure checks based on file type
-    const ext = filename.split('.').pop()?.toLowerCase();
-    
+    const ext = filename.split(".").pop()?.toLowerCase();
+
     switch (ext) {
-      case 'tsx':
-      case 'jsx':
-        return content.includes('export') && (content.includes('return') || content.includes('React'));
-      case 'ts':
-      case 'js':
-        return content.includes('export') || content.includes('function') || content.includes('const');
-      case 'css':
-        return content.includes('{') && content.includes('}');
-      case 'json':
+      case "tsx":
+      case "jsx":
+        return (
+          content.includes("export") &&
+          (content.includes("return") || content.includes("React"))
+        );
+      case "ts":
+      case "js":
+        return (
+          content.includes("export") ||
+          content.includes("function") ||
+          content.includes("const")
+        );
+      case "css":
+        return content.includes("{") && content.includes("}");
+      case "json":
         try {
           JSON.parse(content);
           return true;
         } catch {
           return false;
         }
-      case 'html':
-        return content.includes('<') && content.includes('>');
+      case "html":
+        return content.includes("<") && content.includes(">");
       default:
         return content.length > 50;
     }
   }
 
-  private static deduplicateFiles(files: Array<{ filename: string; content: string; isComplete: boolean; size: number }>): Array<{ filename: string; content: string; isComplete: boolean; size: number }> {
-    const fileMap = new Map<string, { filename: string; content: string; isComplete: boolean; size: number }>();
-    
-    files.forEach(file => {
+  private static deduplicateFiles(
+    files: Array<{
+      filename: string;
+      content: string;
+      isComplete: boolean;
+      size: number;
+    }>
+  ): Array<{
+    filename: string;
+    content: string;
+    isComplete: boolean;
+    size: number;
+  }> {
+    const fileMap = new Map<
+      string,
+      { filename: string; content: string; isComplete: boolean; size: number }
+    >();
+
+    files.forEach((file) => {
       const existing = fileMap.get(file.filename);
       if (!existing || file.content.length > existing.content.length) {
         fileMap.set(file.filename, file);
       }
     });
-    
+
     return Array.from(fileMap.values());
   }
 
-  private static calculateProgress(files: Array<{ filename: string; content: string; isComplete: boolean; size: number }>, chunkLength: number): number {
+  private static calculateProgress(
+    files: Array<{
+      filename: string;
+      content: string;
+      isComplete: boolean;
+      size: number;
+    }>,
+    chunkLength: number
+  ): number {
     if (files.length === 0) {
       // Base progress on chunk size if no files detected
       return Math.min((chunkLength / 100000) * 100, 90);
     }
-    
-    const completedFiles = files.filter(f => f.isComplete).length;
+
+    const completedFiles = files.filter((f) => f.isComplete).length;
     const totalFiles = files.length;
-    
+
     // Calculate progress based on completion ratio
     let progress = (completedFiles / totalFiles) * 100;
-    
+
     // Adjust based on total content size
     const totalSize = files.reduce((sum, file) => sum + file.size, 0);
     if (totalSize > 50000) {
       progress = Math.min(progress + 10, 95);
     }
-    
+
     return progress;
   }
 
-  static categorizeFiles(files: Array<{ filename: string; content: string; isComplete: boolean }>) {
+  static categorizeFiles(
+    files: Array<{ filename: string; content: string; isComplete: boolean }>
+  ) {
     const categories = {
       components: [] as any[],
       pages: [] as any[],
@@ -774,27 +1180,61 @@ export class StreamingCodeParser {
       types: [] as any[],
       tests: [] as any[],
       assets: [] as any[],
-      other: [] as any[]
+      other: [] as any[],
     };
 
-    files.forEach(file => {
+    files.forEach((file) => {
       const path = file.filename.toLowerCase();
-      
-      if (path.includes('component') || path.includes('/components/') || path.endsWith('.tsx') || path.endsWith('.jsx')) {
+
+      if (
+        path.includes("component") ||
+        path.includes("/components/") ||
+        path.endsWith(".tsx") ||
+        path.endsWith(".jsx")
+      ) {
         categories.components.push(file);
-      } else if (path.includes('page') || path.includes('/pages/') || path.includes('/views/')) {
+      } else if (
+        path.includes("page") ||
+        path.includes("/pages/") ||
+        path.includes("/views/")
+      ) {
         categories.pages.push(file);
-      } else if (path.includes('util') || path.includes('/utils/') || path.includes('/helpers/')) {
+      } else if (
+        path.includes("util") ||
+        path.includes("/utils/") ||
+        path.includes("/helpers/")
+      ) {
         categories.utils.push(file);
-      } else if (path.includes('.css') || path.includes('style') || path.includes('/styles/')) {
+      } else if (
+        path.includes(".css") ||
+        path.includes("style") ||
+        path.includes("/styles/")
+      ) {
         categories.styles.push(file);
-      } else if (path.includes('config') || path.includes('.config.') || path.includes('vite') || path.includes('package.json')) {
+      } else if (
+        path.includes("config") ||
+        path.includes(".config.") ||
+        path.includes("vite") ||
+        path.includes("package.json")
+      ) {
         categories.config.push(file);
-      } else if (path.includes('type') || path.includes('/types/') || path.includes('.d.ts')) {
+      } else if (
+        path.includes("type") ||
+        path.includes("/types/") ||
+        path.includes(".d.ts")
+      ) {
         categories.types.push(file);
-      } else if (path.includes('test') || path.includes('.test.') || path.includes('.spec.')) {
+      } else if (
+        path.includes("test") ||
+        path.includes(".test.") ||
+        path.includes(".spec.")
+      ) {
         categories.tests.push(file);
-      } else if (path.includes('asset') || path.includes('/assets/') || path.includes('/public/')) {
+      } else if (
+        path.includes("asset") ||
+        path.includes("/assets/") ||
+        path.includes("/public/")
+      ) {
         categories.assets.push(file);
       } else {
         categories.other.push(file);
@@ -807,7 +1247,14 @@ export class StreamingCodeParser {
   /**
    * Generate a structure tree like LLMCodeParser (optional utility)
    */
-  static generateStructureTree(files: Array<{ filename: string; content: string; isComplete: boolean; size: number }>): Record<string, any> {
+  static generateStructureTree(
+    files: Array<{
+      filename: string;
+      content: string;
+      isComplete: boolean;
+      size: number;
+    }>
+  ): Record<string, any> {
     const structure: Record<string, any> = {};
 
     files.forEach((file) => {
@@ -834,43 +1281,55 @@ export class StreamingCodeParser {
 
 // Enhanced File Completion Tracker for Messages - Unchanged for sidebar use
 export const FileCompletionTracker: React.FC<{
-  files: Array<{ filename: string; content: string; isComplete: boolean; size?: number }>;
+  files: Array<{
+    filename: string;
+    content: string;
+    isComplete: boolean;
+    size?: number;
+  }>;
   currentFile?: string;
   showCategories?: boolean;
 }> = ({ files, currentFile, showCategories = false }) => {
-  const [expandedCategories, setExpandedCategories] = useState<string[]>(['components', 'pages']);
-  
+  const [expandedCategories, setExpandedCategories] = useState<string[]>([
+    "components",
+    "pages",
+  ]);
+
   const getFileIcon = (filename: string) => {
     const ext = filename.toLowerCase();
-    if (ext.includes('.tsx') || ext.includes('.jsx')) return '⚛️';
-    if (ext.includes('.ts') || ext.includes('.js')) return '📜';
-    if (ext.includes('.css')) return '🎨';
-    if (ext.includes('.json')) return '📋';
-    if (ext.includes('.html')) return '🌐';
-    if (ext.includes('config')) return '⚙️';
-    if (ext.includes('package.json')) return '📦';
-    if (ext.includes('.md')) return '📝';
-    return '📄';
+    if (ext.includes(".tsx") || ext.includes(".jsx")) return "⚛️";
+    if (ext.includes(".ts") || ext.includes(".js")) return "📜";
+    if (ext.includes(".css")) return "🎨";
+    if (ext.includes(".json")) return "📋";
+    if (ext.includes(".html")) return "🌐";
+    if (ext.includes("config")) return "⚙️";
+    if (ext.includes("package.json")) return "📦";
+    if (ext.includes(".md")) return "📝";
+    return "📄";
   };
 
   const getFileName = (filepath: string) => {
-    return filepath.split('/').pop() || filepath;
+    return filepath.split("/").pop() || filepath;
   };
 
   const getFileSize = (file: { size?: number }) => {
-    if (!file.size) return '';
-    return file.size > 1024 ? `${(file.size / 1024).toFixed(1)}KB` : `${file.size}B`;
+    if (!file.size) return "";
+    return file.size > 1024
+      ? `${(file.size / 1024).toFixed(1)}KB`
+      : `${file.size}B`;
   };
 
   if (files.length === 0) return null;
 
-  const categories = showCategories ? StreamingCodeParser.categorizeFiles(files) : null;
-  const completedFiles = files.filter(f => f.isComplete);
+  const categories = showCategories
+    ? StreamingCodeParser.categorizeFiles(files)
+    : null;
+  const completedFiles = files.filter((f) => f.isComplete);
 
   const toggleCategory = (category: string) => {
-    setExpandedCategories(prev => 
-      prev.includes(category) 
-        ? prev.filter(c => c !== category)
+    setExpandedCategories((prev) =>
+      prev.includes(category)
+        ? prev.filter((c) => c !== category)
         : [...prev, category]
     );
   };
@@ -882,32 +1341,32 @@ export const FileCompletionTracker: React.FC<{
           key={`${categoryName}-${index}`}
           className={`flex items-center gap-2 text-xs p-2 rounded transition-all duration-200 ${
             file.filename === currentFile
-              ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+              ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
               : file.isComplete
-              ? 'bg-green-500/10 text-green-300'
-              : 'bg-slate-700/20 text-slate-400'
+              ? "bg-green-500/10 text-green-300"
+              : "bg-slate-700/20 text-slate-400"
           }`}
         >
-          <span className="text-sm flex-shrink-0">{getFileIcon(file.filename)}</span>
-          
+          <span className="text-sm flex-shrink-0">
+            {getFileIcon(file.filename)}
+          </span>
+
           <div className="flex-1 min-w-0">
             <div className="font-medium truncate" title={file.filename}>
               {getFileName(file.filename)}
             </div>
-            {file.filename.includes('/') && (
+            {file.filename.includes("/") && (
               <div className="text-xs opacity-60 truncate">
-                {file.filename.split('/').slice(0, -1).join('/')}
+                {file.filename.split("/").slice(0, -1).join("/")}
               </div>
             )}
           </div>
 
           <div className="flex items-center gap-2 flex-shrink-0">
             {file.size && (
-              <span className="text-xs opacity-70">
-                {getFileSize(file)}
-              </span>
+              <span className="text-xs opacity-70">{getFileSize(file)}</span>
             )}
-            
+
             {file.filename === currentFile ? (
               <div className="flex items-center gap-1">
                 <div className="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
@@ -927,13 +1386,18 @@ export const FileCompletionTracker: React.FC<{
     <div className="bg-slate-800/20 border border-slate-700/30 rounded-lg p-3 mb-3">
       <div className="flex items-center gap-2 mb-3">
         <FileText className="w-4 h-4 text-green-400" />
-        <span className="text-sm font-medium text-green-400">Generated Files</span>
+        <span className="text-sm font-medium text-green-400">
+          Generated Files
+        </span>
         <span className="text-xs text-slate-400">
           ({completedFiles.length}/{files.length})
         </span>
-        {files.some(f => f.size) && (
+        {files.some((f) => f.size) && (
           <span className="text-xs text-blue-400">
-            {(files.reduce((acc, f) => acc + (f.size || 0), 0) / 1024).toFixed(1)}KB
+            {(files.reduce((acc, f) => acc + (f.size || 0), 0) / 1024).toFixed(
+              1
+            )}
+            KB
           </span>
         )}
       </div>
@@ -943,17 +1407,18 @@ export const FileCompletionTracker: React.FC<{
           <div className="space-y-2">
             {Object.entries(categories).map(([categoryName, categoryFiles]) => {
               if (categoryFiles.length === 0) return null;
-              
+
               const isExpanded = expandedCategories.includes(categoryName);
-              const categoryIcon = {
-                components: '🧩',
-                pages: '📄',
-                utils: '🔧',
-                styles: '🎨',
-                config: '⚙️',
-                types: '🏷️',
-                other: '📁'
-              }[categoryName] || '📁';
+              const categoryIcon =
+                {
+                  components: "🧩",
+                  pages: "📄",
+                  utils: "🔧",
+                  styles: "🎨",
+                  config: "⚙️",
+                  types: "🏷️",
+                  other: "📁",
+                }[categoryName] || "📁";
 
               return (
                 <div key={categoryName}>
@@ -963,10 +1428,12 @@ export const FileCompletionTracker: React.FC<{
                   >
                     <span>{categoryIcon}</span>
                     <span className="capitalize">{categoryName}</span>
-                    <span className="text-slate-500">({categoryFiles.length})</span>
-                    <span className="ml-auto">{isExpanded ? '−' : '+'}</span>
+                    <span className="text-slate-500">
+                      ({categoryFiles.length})
+                    </span>
+                    <span className="ml-auto">{isExpanded ? "−" : "+"}</span>
                   </button>
-                  
+
                   {isExpanded && renderFiles(categoryFiles, categoryName)}
                 </div>
               );
@@ -982,7 +1449,8 @@ export const FileCompletionTracker: React.FC<{
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
             <span className="text-xs text-blue-300">
-              Generating: <span className="font-medium">{getFileName(currentFile)}</span>
+              Generating:{" "}
+              <span className="font-medium">{getFileName(currentFile)}</span>
             </span>
           </div>
         </div>
