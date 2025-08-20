@@ -1556,7 +1556,7 @@ selectUploadMode,
 
                   {/* 4 Workflow Steps */}
                   <div className="space-y-3">
-                    {getWorkflowSteps(projectScope).map((step) => {
+                    {getWorkflowSteps(projectScope)?.map((step) => {
                       const stepData = workflowSteps.find(
                         (s) => s.step === step.name
                       );

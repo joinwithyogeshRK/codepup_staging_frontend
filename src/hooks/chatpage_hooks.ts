@@ -1510,13 +1510,13 @@ export const useChatPageLogic = (
       try {
         // Get workflow steps based on scope
         const workflowStepsForScope = getWorkflowSteps(projectScope);
-        const totalSteps = workflowStepsForScope.length;
-        console.log("total step:", totalSteps);
+        // const totalSteps = workflowStepsForScope.length;
+        // console.log("total step:", totalSteps);
 
-        console.log(
-          `📋 ${projectScope} workflow has ${totalSteps} steps:`,
-          workflowStepsForScope.map((s) => s.name)
-        );
+        // console.log(
+        //   `📋 ${projectScope} workflow has ${totalSteps} steps:`,
+        //   workflowStepsForScope.map((s) => s.name)
+        // );
 
         // Initialize workflow state if not exists
         if (!existingState) {
