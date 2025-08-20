@@ -58,8 +58,10 @@ export const useChatPageState = () => {
   const [selectedAssets, setSelectedAssets] = useState<File[]>([]);
   const assetInputRef = useRef<HTMLInputElement>(null);
   const [uploadMode, setUploadMode] = useState<"images" | "assets">("images");
+
   // NEW: Add clipboard image state
   const [clipboardImage, setClipboardImage] = useState<File | null>(null);
+
   const [isStreamingGeneration, setIsStreamingGeneration] = useState(false);
   const [streamingProgress, setStreamingProgress] = useState(0);
   const [streamingPhase, setStreamingPhase] = useState<string>("");
@@ -624,6 +626,7 @@ export const useChatPageLogic = (
         return true;
       });
 
+
       // Clear any existing assets and clipboard image when selecting new images
       setSelectedAssets([]);
       setClipboardImage(null);
@@ -642,19 +645,23 @@ export const useChatPageLogic = (
   const removeImage = useCallback(
     (index: number) => {
       setSelectedImages((prev) => prev.filter((_, i) => i !== index));
+
       // Clear clipboard image when removing an image to allow new pastes
       setClipboardImage(null);
       // Note: We don't clear selectedAssets here as user might want to switch to assets
     },
     [setSelectedImages, setClipboardImage]
+
   );
 
   const clearSelectedImages = useCallback(() => {
     setSelectedImages([]);
+
     // Clear clipboard image when clearing all images
     setClipboardImage(null);
     // Note: We don't clear selectedAssets here as user might want to keep them
   }, [setSelectedImages, setClipboardImage]);
+
 
   // NEW: Asset handling functions
   const handleAssetSelect = useCallback(
@@ -702,6 +709,7 @@ export const useChatPageLogic = (
           return false;
         }
 
+
         if (file.size > maxSize) {
           setError(`Asset too large: ${file.name}. Maximum size is 10MB.`);
           return false;
@@ -711,6 +719,7 @@ export const useChatPageLogic = (
         return true;
       });
 
+
       // Clear any existing images and clipboard image when selecting new assets
       setSelectedImages([]);
       setClipboardImage(null);
@@ -718,25 +727,31 @@ export const useChatPageLogic = (
       // Only allow one asset at a time
       setSelectedAssets(validAssets.slice(0, 1));
 
+
       if (event.target) {
         event.target.value = "";
       }
     },
+
     [setSelectedAssets, setSelectedImages, setClipboardImage, setError]
+
   );
 
   const removeAsset = useCallback(
     (index: number) => {
       setSelectedAssets((prev) => prev.filter((_, i) => i !== index));
+
       // Clear clipboard image when removing an asset to allow new pastes
       setClipboardImage(null);
       // Note: We don't clear selectedImages here as user might want to switch to images
     },
     [setSelectedAssets, setClipboardImage]
+
   );
 
   const clearSelectedAssets = useCallback(() => {
     setSelectedAssets([]);
+
     // Clear clipboard image when clearing all assets
     setClipboardImage(null);
     // Note: We don't clear selectedImages here as user might want to keep them
@@ -762,6 +777,7 @@ export const useChatPageLogic = (
       }
     },
     [setUploadMode, setShowUploadMenu, setSelectedImages, setSelectedAssets, setClipboardImage]
+
   );
   // ENHANCED: Improved chunk processing for better file display
   const processChunkQueue = useCallback(async () => {
@@ -938,8 +954,6 @@ export const useChatPageLogic = (
               100
             );
 
-            // Preserve workflow state to allow refresh restoring completed status.
-            // It will naturally expire via WorkflowStateManager TTL.
 
             if (data.result.files) {
               const finalFiles = data.result.files.map((file: any) => ({
@@ -1459,6 +1473,7 @@ export const useChatPageLogic = (
       setIsLoading(true);
       setError("");
       setProjectStatus("loading");
+
 
       // Only reset progress if no existing state
       if (!existingState) {
@@ -2080,9 +2095,11 @@ export const useChatPageLogic = (
     // If this is an existing project (not fromWorkflow), clear any stale workflow state
     if (existingProject && projectId && !fromWorkflow) {
       const existingState = WorkflowStateManager.load(projectId);
+      
       if (existingState && existingState.status !== "completed") {
         console.log(
           "🗑️ Clearing stale non-completed workflow state for existing project from Index"
+
         );
         WorkflowStateManager.clear(projectId);
       }
@@ -2208,6 +2225,7 @@ export const useChatPageLogic = (
     setSelectedAssets, // NEW: Add setSelectedAssets
   ]);
 
+
   // Handle clipboard paste - detect images and show upload options
   const handlePaste = useCallback(
     (e: React.ClipboardEvent) => {
@@ -2270,6 +2288,7 @@ export const useChatPageLogic = (
     },
     [setClipboardImage, setShowUploadMenu, setSelectedImages, setSelectedAssets]
   );
+
 
   const handleKeyPress = useCallback(
     (e: React.KeyboardEvent) => {
@@ -2442,12 +2461,14 @@ export const useChatPageLogic = (
         } else if (existingProject && projectId) {
           console.log("📂 EXISTING PROJECT: Loading project and messages");
 
+
           // **FIX**: Only clear stale workflow state for non-completed projects
           const existingState = WorkflowStateManager.load(projectId);
           if (existingState && existingState.status !== "completed") {
             WorkflowStateManager.clear(projectId);
             console.log("🗑️ Cleared stale non-completed workflow state for existing project");
           }
+
 
           await loadProject(projectId);
           await loadProjectMessages(projectId);
@@ -2615,6 +2636,7 @@ export const useChatPageLogic = (
     handleAssetSelect,
     removeAsset,
     clearSelectedAssets,
+
     // Expose clipboard helpers
     // Note: clipboardImage is part of state return from useChatPageState
     // Provide a manual clear in logic hook as utility
