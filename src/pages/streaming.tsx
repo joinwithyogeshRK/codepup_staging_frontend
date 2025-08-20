@@ -567,7 +567,7 @@ export const StreamingCodeDisplay: React.FC<{
                   height="100%"
                   language={getSelectedFileLanguage()}
                   value={getSelectedFileContent()}
-                  theme="vs-dark"
+                  theme="vs-light"
                   onMount={(editor: any) => {
                     editorRefs.current.set(selectedFile, editor);
                     try {
