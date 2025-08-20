@@ -744,9 +744,9 @@ const Index = () => {
     null
   );
   const [showProjectTypeSelector, setShowProjectTypeSelector] = useState(true);
-  // const [selectedProjectType, setSelectedProjectType] = useState<
-  //   "frontend" | "fullstack" | null
-  // >(null);
+  const [selectedProjectType, setSelectedProjectType] = useState<
+    "frontend" | "fullstack" | null
+  >(null);
   const [isConfigValid, setIsConfigValid] = useState(false);
 
   // Workflow states
@@ -865,6 +865,10 @@ const Index = () => {
         formData.append("prompt", userPrompt);
         formData.append("userId", dbUser!.id.toString());
         formData.append("projectId", projectId.toString());
+        formData.append(
+        "scope",
+        projects.find(p => p.id === projectId)?.scope || selectedProjectType || "frontend"
+        );
 
         selectedImages.forEach((image) => {
           formData.append("images", image);
@@ -969,7 +973,7 @@ const Index = () => {
             ? projectSessions[project.id]?.sessionId
             : project.lastSessionId,
           supabaseConfig: supabaseConfig,
-          scope: project.scope || "frontend",
+          scope: project.scope,
           clerkId: clerkUser?.id,
           userId: dbUser?.id,
         },
@@ -1024,7 +1028,7 @@ const Index = () => {
     }
 
     // Check if Supabase config is required and valid
-    if (!supabaseConfig || !isConfigValid) {
+    if (selectedProjectType === "fullstack" && (!supabaseConfig || !isConfigValid)) {
       setShowSupabaseConfig(true);
       return;
     }
@@ -1059,6 +1063,14 @@ const Index = () => {
     async (projectType: "frontend" | "fullstack") => {
       if (!dbUser) {
         console.error("User not authenticated");
+        return;
+      }
+
+      setSelectedProjectType(projectType);
+
+      // Only require backend setup for fullstack
+      if (projectType === "fullstack" && (!supabaseConfig || !isConfigValid)) {
+        setShowSupabaseConfig(true);
         return;
       }
 
@@ -1189,10 +1201,16 @@ const Index = () => {
 
   // Generate final application
   const generateApplication = useCallback(async () => {
-    if (!currentProjectId || !dbUser || !supabaseConfig) return;
+    if (!currentProjectId || !dbUser) return;
 
     // Find the current project to get its scope
     const currentProject = projects.find((p) => p.id === currentProjectId);
+
+    // Only block if it's fullstack and no backend config
+    if (currentProject?.scope === "fullstack" && !supabaseConfig) {
+      setShowSupabaseConfig(true);
+      return;
+    }
 
     // ✅ Navigate to chatPage with the existing project (like the old flow)
     navigate("/chatPage", {
@@ -1203,7 +1221,7 @@ const Index = () => {
         userId: dbUser.id,
         supabaseConfig: supabaseConfig,
         fromWorkflow: true, // This tells chatPage it came from the workflow
-        scope: currentProject?.scope || "frontend", // Add scope here
+        scope: currentProject?.scope, // Add scope here
       },
     });
   }, [currentProjectId, dbUser, supabaseConfig, navigate, projects]);
@@ -2037,12 +2055,12 @@ const Index = () => {
                           value={prompt}
                           onChange={handlePromptChange}
                           placeholder={
-                            !isConfigValid
+                            selectedProjectType === "fullstack" && !isConfigValid
                               ? "Configure backend settings first to create projects..."
                               : "Describe your app idea in detail... (Ctrl/Cmd + Enter to choose project type)"
                           }
                           className="mb-4 border-2 focus:outline-0 border-neutral-400 rounded-lg text-white p-4 w-full h-36 bg-black/50 backdrop-blur-sm transition-all duration-300 placeholder-neutral-500 resize-none"
-                          disabled={!isConfigValid}
+                          disabled={selectedProjectType === "fullstack" && !isConfigValid}
                         />
 
                         <motion.button
@@ -2066,7 +2084,7 @@ const Index = () => {
                           className="w-full px-7 rounded-lg py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium flex items-center justify-center gap-2"
                           onClick={handleSubmit}
                           disabled={
-                            isLoading || !prompt.trim() || !isConfigValid
+                            isLoading || !prompt.trim() || (selectedProjectType === "fullstack" && !isConfigValid)
                           }
                         >
                           <motion.span
@@ -2103,7 +2121,7 @@ const Index = () => {
                                   ? "Analyzing..."
                                   : "Creating Project..."}
                               </>
-                            ) : !isConfigValid ? (
+                            ) : (selectedProjectType === "fullstack" && !isConfigValid) ? (
                               "Configure Backend First"
                             ) : workflowActive ? (
                               <>
