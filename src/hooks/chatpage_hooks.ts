@@ -980,31 +980,8 @@ export const useChatPageLogic = (
             const completionMessage: Message = {
               id: `completion-${Date.now()}`,
               content: `🎉 **Application Created Successfully!**
-  
-  **📊 Generation Summary:**
-  - **Design Files**: Created with modern styling and configuration
-  - **File Structure**: ${
-    data.result.structure?.fileCount || "Multiple"
-  } files organized  
-  - **Backend**: Database schema and API endpoints generated
-  - **Frontend**: ${data.result.files?.length || 0} React components created
-  - **Deployment**: Live application deployed successfully
-  
-  **🚀 Your Application:**
-  - **Live URL**: [View Application](${data.result.previewUrl})
-  - **Download**: [Source Code](${data.result.downloadUrl})
-  - **Framework**: React + TypeScript + Vite
-  - **Styling**: Modern CSS with responsive design
-  - **Database**: Configured with migrations
-  - **Hosting**: Production-ready deployment
-  
-  **✨ Features:**
-  - Fast loading with optimized assets
-  - Secure HTTPS connection
-  - Mobile-responsive design
-  - Database integration ready
-  
-  Your application is now live and ready to use!`,
+**Live URL**: [View Application](${data.result.previewUrl})
+Your application is now live and ready to use!`,
               type: "assistant",
               timestamp: new Date(),
             };

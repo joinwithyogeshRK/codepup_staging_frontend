@@ -17,18 +17,19 @@ const CopyLinkButton = ({ link }: { link: string }) => {
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <button
-        onClick={handleCopy}
-        className="px-1 py-1 text-xs  text-white rounded-lg hover:bg-blue-700 active:scale-95 transition"
-      >
-        <Copy className="" />
-      </button>
-      {copied && (
-        <span className="text-green-500 text-sm font-medium">
-          ✅ Link copied!
-        </span>
-      )}
-    </div>
+  <button
+    onClick={handleCopy}
+    className="px-1 py-1 text-gray-800 rounded-lg hover:bg-gray-300 active:scale-95 transition text-xs"
+  >
+    <Copy className="" />
+  </button>
+  {copied && (
+    <span className="text-green-600 text-sm font-medium">
+      ✅ Link copied!
+    </span>
+  )}
+</div>
+
   );
 };
 

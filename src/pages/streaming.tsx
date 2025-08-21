@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { FileText, CheckCircle, Clock } from "lucide-react";
 import Editor from "@monaco-editor/react";
+import { Folder, FolderOpen } from "lucide-react";
 
 // Prevent Monaco from showing errors
 import * as monaco from "monaco-editor";
@@ -336,15 +337,19 @@ export const StreamingCodeDisplay: React.FC<{
     }, [isFolder, path, isExpanded, expandedFolders, setExpandedFolders, setSelectedFile]);
   
     const getIcon = () => {
-      if (isFolder) return isExpanded ? '📁' : '📂';
-      return '•'; // All files get the same bullet dot
+      if (isFolder) {
+        return isExpanded 
+          ? <FolderOpen className="w-4 h-4 text-strong inline-block" /> 
+          : <Folder className="w-4 h-4 text-strong inline-block" />;
+      }
+      return null;
     };
   
     return (
       <div className="file-tree-item">
         <div 
-          className={`flex items-center gap-2 px-2 py-1 text-sm cursor-pointer hover:bg-gray-700/50 transition-colors relative ${
-            isSelected ? 'bg-blue-600/20 text-blue-300' : 'text-gray-300'
+          className={`flex items-center gap-2 px-2 py-1 text-sm cursor-pointer transition-colors relative ${
+            isSelected ? 'bg-primary-subtle text-primary' : 'text-body hover:bg-subtle'
           }`}
           style={{ 
             paddingLeft: `${level * 16 + 8}px`,
@@ -405,15 +410,15 @@ export const StreamingCodeDisplay: React.FC<{
             height: 8px;
           }
           .monaco-grid-container::-webkit-scrollbar-track {
-            background: #f1f1f1;
+            background: #f9f9f9;
             border-radius: 4px;
           }
           .monaco-grid-container::-webkit-scrollbar-thumb {
-            background: #c1c1c1;
+            background: #888;
             border-radius: 4px;
           }
           .monaco-grid-container::-webkit-scrollbar-thumb:hover {
-            background: #a8a8a8;
+            background: #555;
           }
           
           /* Ensure Monaco editor windows maintain consistent height */
@@ -467,67 +472,21 @@ export const StreamingCodeDisplay: React.FC<{
 
       {/* Main VS Code-like content - BEHIND OVERLAYS */}
       <div
-        className={`h-full text-gray-300 flex flex-col border border-gray-700 rounded-lg overflow-hidden relative ${
-          isStreaming ? "bg-gray-900/90" : "bg-gray-900/95"
+        className={`h-full text-body flex flex-col border border-default rounded-lg overflow-hidden relative ${
+          isStreaming ? "bg-surface-weak" : "bg-surface-overlay"
         }`}
       >
         {/* Simple Header */}
-        <div className="bg-gray-800 backdrop-blur-sm border-b border-gray-700 p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
-                <span className="text-lg font-medium text-gray-200">
-                  Generating Code
-                </span>
-              </div>
-
-
-            </div>
-
-            <div className="flex items-center gap-4 text-sm text-gray-400">
-              <span>
-                {completedFiles.length}/{files.length} files
-              </span>
-              <span>{progress.toFixed(0)}%</span>
-
-            </div>
-          </div>
-
-          {/* Simple Progress Bar */}
-          <div className="mt-3 w-full bg-gray-700 rounded-full h-2">
-            <div
-              className="bg-blue-500 h-2 rounded-full transition-all duration-500 ease-out relative"
-              style={{ width: `${progress}%` }}
-            >
-              {isStreaming && (
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-blue-300/30 to-transparent animate-pulse rounded-full"></div>
-              )}
-            </div>
-          </div>
-
-          {/* Current File Indicator */}
-          {currentFile && (
-            <div className="mt-2 flex items-center gap-2 text-sm text-gray-400">
-              <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-              <span>
-                Generating:{" "}
-                <span className="font-medium">
-                  {currentFile.split("/").pop()}
-                </span>
-              </span>
-            </div>
-          )}
-        </div>
+        
 
         {/* Content Area: VS Code-like layout with file tree and single editor */}
         <div className="flex-1 overflow-hidden flex">
           {/* File Tree Sidebar */}
           {shouldShowFileTree && (
-            <div className="w-64 bg-gray-900 border-r border-gray-700 flex flex-col file-tree-container">
+            <div className="w-64 bg-subtle border-r border-default flex flex-col file-tree-container">
               {/* File Tree Header */}
-              <div className="px-4 py-3 border-b border-gray-700 bg-gray-800">
-                <h3 className="text-sm font-medium text-gray-300">EXPLORER</h3>
+              <div className="px-4 py-3 border-b border-default bg-neutral-tile">
+                <h3 className="text-sm font-medium text-body">EXPLORER</h3>
               </div>
               
               {/* File Tree Content */}
@@ -544,12 +503,12 @@ export const StreamingCodeDisplay: React.FC<{
           )}
 
           {/* Monaco Editor Area */}
-          <div className="flex-1 flex flex-col bg-gray-900">
+          <div className="flex-1 flex flex-col bg-surface">
             {/* Editor Header */}
             {selectedFile && (
-              <div className="px-4 py-2 bg-gray-800 border-b border-gray-700 flex items-center justify-between">
+              <div className="px-4 py-2 bg-subtle border-b border-default flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm text-gray-300">{selectedFile}</span>
+                  <span className="text-sm text-body">{selectedFile}</span>
                   {!fileStates.find(f => f.filename === selectedFile)?.isComplete && (
                     <span className="text-xs text-yellow-400 flex items-center">
                       <span className="w-2 h-2 bg-yellow-400 rounded-full mr-1 animate-pulse"></span>
@@ -607,16 +566,22 @@ export const StreamingCodeDisplay: React.FC<{
                     // Disable format on save
                     formatOnPaste: false,
                     formatOnType: false,
+                    // 🔑 These two stop Monaco from "dulling" code
+                    "semanticHighlighting.enabled": false,
+                    occurrencesHighlight: "off",
+                    renderValidationDecorations: "off",
+                    showUnused: false,
+                    showDeprecated: false,
                   }}
                 />
               ) : (
-                <div className="h-full flex items-center justify-center bg-gray-900">
-                  <div className="text-center text-gray-500">
-                    <div className="w-16 h-16 bg-gray-800 rounded-lg mx-auto mb-4 flex items-center justify-center">
-                      <FileText className="w-8 h-8 text-gray-400" />
+                <div className="h-full flex items-center justify-center bg-surface">
+                  <div className="text-center text-muted">
+                    <div className="w-16 h-16 bg-subtle rounded-lg mx-auto mb-4 flex items-center justify-center">
+                      <FileText className="w-8 h-8 text-muted" />
                     </div>
-                    <p className="text-lg text-gray-300">Ready for code generation</p>
-                    <p className="text-sm text-gray-500">Files will appear here when generated</p>
+                    <p className="text-lg text-body">Ready for code generation</p>
+                    <p className="text-sm text-muted">Files will appear here when generated</p>
                   </div>
                 </div>
               )}
@@ -625,8 +590,8 @@ export const StreamingCodeDisplay: React.FC<{
         </div>
 
         {/* Simple Footer */}
-        <div className="bg-gray-800/90 border-t border-gray-700 p-3">
-          <div className="flex items-center justify-between text-xs text-gray-400">
+        <div className="overlay-surface-80 border-t border-default p-3">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span>
               {shouldShowFileTree 
                 ? `${fileStates.length} files generated`
@@ -635,7 +600,7 @@ export const StreamingCodeDisplay: React.FC<{
             </span>
             <span>{progress.toFixed(1)}% complete</span>
             {shouldShowFileTree && (
-              <span className="text-blue-400">
+              <span className="text-primary">
                 {fileStates.filter(f => f.isComplete).length}/{fileStates.length} ready
               </span>
             )}
@@ -1341,7 +1306,7 @@ export const FileCompletionTracker: React.FC<{
           key={`${categoryName}-${index}`}
           className={`flex items-center gap-2 text-xs p-2 rounded transition-all duration-200 ${
             file.filename === currentFile
-              ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+              ? "bg-primary-ghost text-primary-weak border border-blue-500/30"
               : file.isComplete
               ? "bg-green-500/10 text-green-300"
               : "bg-slate-700/20 text-slate-400"
@@ -1369,12 +1334,12 @@ export const FileCompletionTracker: React.FC<{
 
             {file.filename === currentFile ? (
               <div className="flex items-center gap-1">
-                <div className="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
+                <div className="w-2 h-2 bg-primary-weak rounded-full animate-pulse"></div>
               </div>
             ) : file.isComplete ? (
-              <CheckCircle className="w-3 h-3 text-green-400" />
+              <CheckCircle className="w-3 h-3 text-success-weak" />
             ) : (
-              <Clock className="w-3 h-3 text-slate-400" />
+              <Clock className="w-3 h-3 text-muted" />
             )}
           </div>
         </div>
@@ -1385,15 +1350,15 @@ export const FileCompletionTracker: React.FC<{
   return (
     <div className="bg-slate-800/20 border border-slate-700/30 rounded-lg p-3 mb-3">
       <div className="flex items-center gap-2 mb-3">
-        <FileText className="w-4 h-4 text-green-400" />
-        <span className="text-sm font-medium text-green-400">
+        <FileText className="w-4 h-4 text-success-weak" />
+        <span className="text-sm font-medium text-success-weak">
           Generated Files
         </span>
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-muted">
           ({completedFiles.length}/{files.length})
         </span>
         {files.some((f) => f.size) && (
-          <span className="text-xs text-blue-400">
+          <span className="text-xs text-primary-weak">
             {(files.reduce((acc, f) => acc + (f.size || 0), 0) / 1024).toFixed(
               1
             )}
@@ -1424,11 +1389,11 @@ export const FileCompletionTracker: React.FC<{
                 <div key={categoryName}>
                   <button
                     onClick={() => toggleCategory(categoryName)}
-                    className="flex items-center gap-2 text-xs font-medium text-slate-300 hover:text-white transition-colors w-full text-left mb-1"
+                    className="flex items-center gap-2 text-xs font-medium text-slate-300 hover:text-on-solid transition-colors w-full text-left mb-1"
                   >
                     <span>{categoryIcon}</span>
                     <span className="capitalize">{categoryName}</span>
-                    <span className="text-slate-500">
+                    <span className="text-muted">
                       ({categoryFiles.length})
                     </span>
                     <span className="ml-auto">{isExpanded ? "−" : "+"}</span>
@@ -1445,10 +1410,10 @@ export const FileCompletionTracker: React.FC<{
       </div>
 
       {currentFile && (
-        <div className="mt-3 p-2 bg-blue-500/10 rounded border border-blue-500/20">
+        <div className="mt-3 p-2 bg-primary-ghost rounded border border-blue-500/20">
           <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
-            <span className="text-xs text-blue-300">
+            <div className="w-2 h-2 bg-primary-weak rounded-full animate-pulse"></div>
+            <span className="text-xs text-primary-weak">
               Generating:{" "}
               <span className="font-medium">{getFileName(currentFile)}</span>
             </span>

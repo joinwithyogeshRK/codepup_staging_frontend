@@ -29,6 +29,7 @@ import { useChatPageState, useChatPageLogic } from "../hooks/chatpage_hooks";
 import { v4 as uuidv4 } from "uuid";
 import CopyLinkButton from "../components/CopyToClip";
 import type { ContextValue } from "../types/index";
+import { WorkflowStateManager } from "../utils/workflowStateManager";
 // Close upload menu when clicking outside
 
 const ChatPage: React.FC = () => {
@@ -52,6 +53,9 @@ const ChatPage: React.FC = () => {
   const [deploymentUrl, setDeploymentUrl] = useState<string | null>(null);
   const [deployError, setDeployError] = useState<string | null>(null);
   const [lastDeployTime, setLastDeployTime] = useState<Date | null>(null);
+
+  // Tab state for Preview/Code switching
+  const [activeTab, setActiveTab] = useState<'preview' | 'code'>('preview');
 
 const {
   // State
@@ -96,8 +100,15 @@ const {
   setMessages,
   setError,
   showUploadMenu,
-setShowUploadMenu,
+  setShowUploadMenu,
 } = state;
+
+  // Auto-switch to Preview tab when generation is complete and preview is available (only once)
+  useEffect(() => {
+    if (previewUrl && !isStreamingGeneration && activeTab === 'code') {
+      setActiveTab('preview');
+    }
+  }, [previewUrl, isStreamingGeneration]); // Remove activeTab dependency
 
  const {
   // Functions
@@ -358,14 +369,14 @@ selectUploadMode,
     isServerHealthy !== false;
 
   return (
-    <div className="w-full bg-gradient-to-br from-black via-neutral-950 to-black h-screen flex">
+    <div className="w-full bg-app h-screen flex">
       {/* Chat Section - 25% width */}
-      <div className="w-1/4 flex flex-col border-r border-slate-700/50">
+      <div className="sidebar">
         {/* Header */}
-        <div className="bg-slate-black/50 backdrop-blur-sm border-b border-slate-700/50 p-4">
+        <div className="header-bar">
           <div className="flex items-center justify-between">
             <div>
-              <a href="/" className="text-xl font-semibold text-white">
+              <a href="/" className="text-xl font-semibold text-strong">
                 CodePup
               </a>
             </div>
@@ -374,12 +385,12 @@ selectUploadMode,
               <button
                 onClick={handleDeploy}
                 disabled={!canDeploy || isDeploying}
-                className={`p-1.5 rounded transition-colors text-xs font-medium flex items-center gap-1 ${
+                className={`btn p-1.5 ${
                   canDeploy && !isDeploying
-                    ? "bg-green-600 hover:bg-green-700 text-white"
+                    ? "btn-success"
                     : deploymentUrl
-                    ? "bg-green-500/20 text-green-400 cursor-default"
-                    : "bg-slate-600 text-slate-400 cursor-not-allowed"
+                    ? "btn-soft-success"
+                    : "btn-disabled"
                 }`}
                 title={
                   !projectId
@@ -413,7 +424,7 @@ selectUploadMode,
               <CopyLinkButton link={shareAbleUrl} />
               <button
                 onClick={clearConversation}
-                className="p-1.5 text-slate-400 hover:text-white transition-colors"
+                className="icon-btn"
                 title="Clear conversation"
               >
                 <RefreshCw className="w-4 h-4" />
@@ -421,7 +432,7 @@ selectUploadMode,
               {(isStreamingGeneration || isWorkflowActive) && (
                 <button
                   onClick={stopWorkflow}
-                  className="p-1.5 text-red-400 hover:text-red-300 transition-colors"
+                  className="icon-btn-danger"
                   title="Stop process"
                 >
                   <Activity className="w-4 h-4" />
@@ -431,7 +442,7 @@ selectUploadMode,
                 <button
                   onClick={retryConnection}
                   disabled={isRetrying}
-                  className="p-1.5 text-red-400 hover:text-red-300 transition-colors"
+                  className="icon-btn-danger"
                   title="Retry connection"
                 >
                   {isRetrying ? (
@@ -446,12 +457,12 @@ selectUploadMode,
 
           {/* Deployment Status Bar */}
           {(deploymentUrl || deployError || lastDeployTime) && (
-            <div className="mt-3 p-2 rounded-lg border">
+            <div className="mt-3 alert p-2">
               {deploymentUrl && (
-                <div className="bg-green-500/10 border-green-500/20 border rounded p-2">
+                <div className="alert alert-success p-2">
                   <div className="flex items-center gap-2 mb-1">
-                    <CheckCircle className="w-3 h-3 text-green-400" />
-                    <span className="text-xs font-medium text-green-400">
+                    <CheckCircle className="w-3 h-3 text-success-weak" />
+                    <span className="text-xs font-medium text-success-weak">
                       Production Deployed
                     </span>
                   </div>
@@ -459,12 +470,12 @@ selectUploadMode,
                     href={deploymentUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs text-green-300 hover:text-green-200 underline break-all"
+                    className="text-xs link-success break-all"
                   >
                     {deploymentUrl}
                   </a>
                   {lastDeployTime && (
-                    <div className="text-xs text-green-500 mt-1">
+                    <div className="text-xs text-success mt-1">
                       Deployed: {lastDeployTime.toLocaleTimeString()}
                     </div>
                   )}
@@ -472,19 +483,19 @@ selectUploadMode,
               )}
 
               {deployError && (
-                <div className="bg-red-500/10 border-red-500/20 border rounded p-2">
+                <div className="alert alert-error p-2">
                   <div className="flex items-center gap-2 mb-1">
-                    <AlertCircle className="w-3 h-3 text-red-400" />
-                    <span className="text-xs font-medium text-red-400">
+                    <AlertCircle className="w-3 h-3 text-danger-weak" />
+                    <span className="text-xs font-medium text-danger-weak">
                       Deployment Error
                     </span>
                   </div>
-                  <p className="text-xs text-red-300 break-words">
+                  <p className="text-xs text-danger-weak break-words">
                     {deployError}
                   </p>
                   <button
                     onClick={() => setDeployError(null)}
-                    className="text-xs text-red-400 hover:text-red-300 mt-1 underline"
+                    className="text-xs text-danger-weak hover:text-danger mt-1 underline"
                   >
                     Dismiss
                   </button>
@@ -494,255 +505,16 @@ selectUploadMode,
           )}
         </div>
 
-        {/* Workflow Progress Section */}
-        {isWorkflowActive && (
-          <div className="bg-gradient-to-r from-blue-900/30 to-purple-900/30 border-b border-blue-500/20 p-3">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <img
-                  src="/main.png"
-                  alt="CodePup Logo"
-                  className="w-8 h-8 md:w-8 md:h-8 object-contain"
-                />
-                <span className="text-xs font-medium text-blue-400">
-                  {projectScope === "frontend" ? "FRONTEND" : "FULLSTACK"}{" "}
-                  APPLICATION GENERATION
-                </span>
-              </div>
-              <span className="text-xs text-blue-300">{workflowProgress}%</span>
-            </div>
-
-            {/* Single Overall Progress Bar */}
-            <div className="w-full bg-slate-800/50 rounded-full h-2 mb-3">
-              <div
-                className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full transition-all duration-300 ease-out"
-                style={{ width: `${workflowProgress}%` }}
-              ></div>
-            </div>
-
-            {/* Current Step Info */}
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-xs font-medium text-purple-400">
-                {currentWorkflowStep || "Initializing"}
-              </span>
-              {isWorkflowActive && (
-                <div className="flex space-x-1">
-                  <div className="w-1 h-1 bg-blue-400 rounded-full animate-pulse"></div>
-                  <div
-                    className="w-1 h-1 bg-blue-400 rounded-full animate-pulse"
-                    style={{ animationDelay: "0.2s" }}
-                  ></div>
-                  <div
-                    className="w-1 h-1 bg-blue-400 rounded-full animate-pulse"
-                    style={{ animationDelay: "0.4s" }}
-                  ></div>
-                </div>
-              )}
-            </div>
-
-            {/* Generated Files Display */}
-            {(isStreamingGeneration || generatedFiles.length > 0) && (
-              <div className="bg-gradient-to-r from-blue-50/20 to-purple-50/20 backdrop-blur-md rounded-xl p-3 border border-blue-200/30 shadow-lg">
-                {/* Header */}
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 bg-blue-100/20 rounded-lg flex items-center justify-center">
-                      <FileText className="w-4 h-4 text-blue-300" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-semibold text-white">
-                        Generated Files
-                      </h3>
-                      <p className="text-xs text-slate-400">
-                        {generatedFiles.filter((f) => f.isComplete).length} of{" "}
-                        {generatedFiles.length} completed
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Mini progress ring */}
-                  <div className="relative w-8 h-8">
-                    <svg
-                      className="w-8 h-8 transform -rotate-90"
-                      viewBox="0 0 36 36"
-                    >
-                      <path
-                        className="text-slate-600"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                        fill="none"
-                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                      />
-                      <path
-                        className="text-blue-400"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                        strokeDasharray={`${
-                          (generatedFiles.filter((f) => f.isComplete).length /
-                            generatedFiles.length) *
-                          100
-                        }, 100`}
-                        strokeLinecap="round"
-                        fill="none"
-                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                      />
-                    </svg>
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-xs font-bold text-white">
-                        {Math.round(
-                          (generatedFiles.filter((f) => f.isComplete).length /
-                            generatedFiles.length) *
-                            100
-                        )}
-                        %
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Compact File List */}
-                <div
-                  className="grid grid-cols-1 gap-2 max-h-32 overflow-y-auto scrollbar-hide"
-                  style={{
-                    scrollbarWidth: "none",
-                    msOverflowStyle: "none",
-                  }}
-                >
-                  <style>{`
-            .scrollbar-hide::-webkit-scrollbar {
-              display: none;
-            }
-          `}</style>
-
-                  {generatedFiles.slice(0, 6).map((file, index) => (
-                    <div
-                      key={index}
-                      className={`group relative p-2 rounded-lg border transition-all duration-300 ${
-                        file.isComplete
-                          ? "bg-green-500/20 border-green-400/30"
-                          : file.filename === currentGeneratingFile
-                          ? "bg-blue-500/20 border-blue-400/30 animate-pulse"
-                          : "bg-slate-700/20 border-slate-600/30"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        {/* Status Icon */}
-                        <div className="relative">
-                          {file.isComplete ? (
-                            <div className="w-5 h-5 bg-green-500 rounded-full flex items-center justify-center">
-                              <svg
-                                className="w-3 h-3 text-white"
-                                fill="currentColor"
-                                viewBox="0 0 20 20"
-                              >
-                                <path
-                                  fillRule="evenodd"
-                                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                  clipRule="evenodd"
-                                />
-                              </svg>
-                            </div>
-                          ) : file.filename === currentGeneratingFile ? (
-                            <div className="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin"></div>
-                          ) : (
-                            <div className="w-5 h-5 bg-slate-500 rounded-full flex items-center justify-center">
-                              <Clock className="w-3 h-3 text-slate-300" />
-                            </div>
-                          )}
-                        </div>
-
-                        {/* File Info */}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`text-xs font-medium truncate ${
-                                file.isComplete
-                                  ? "text-green-300"
-                                  : file.filename === currentGeneratingFile
-                                  ? "text-blue-300"
-                                  : "text-slate-300"
-                              }`}
-                            >
-                              {file.filename.split("/").pop()}
-                            </span>
-
-                            {/* File type badge */}
-                            <span
-                              className={`px-1.5 py-0.5 text-xs rounded font-medium ${
-                                file.filename.endsWith(".tsx") ||
-                                file.filename.endsWith(".jsx")
-                                  ? "bg-blue-400/20 text-blue-300"
-                                  : file.filename.endsWith(".css")
-                                  ? "bg-pink-400/20 text-pink-300"
-                                  : file.filename.endsWith(".json")
-                                  ? "bg-yellow-400/20 text-yellow-300"
-                                  : "bg-slate-400/20 text-slate-300"
-                              }`}
-                            >
-                              {file.filename.split(".").pop()?.toUpperCase()}
-                            </span>
-                          </div>
-
-                          {/* Progress bar for current file */}
-                          {file.filename === currentGeneratingFile && (
-                            <div className="mt-1 w-full bg-blue-900/30 rounded-full h-1 overflow-hidden">
-                              <div
-                                className="h-full bg-blue-400 rounded-full animate-pulse"
-                                style={{ width: "70%" }}
-                              ></div>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Status indicator */}
-                        <div className="text-xs">
-                          {file.isComplete ? (
-                            <span className="text-green-400">✓</span>
-                          ) : file.filename === currentGeneratingFile ? (
-                            <span className="text-blue-400">⚡</span>
-                          ) : (
-                            <span className="text-slate-500">⏳</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* Show more indicator */}
-                  {generatedFiles.length > 6 && (
-                    <div className="text-center py-1 text-xs text-slate-400">
-                      ... and {generatedFiles.length - 6} more files
-                    </div>
-                  )}
-                </div>
-
-                {/* Current file status */}
-                {currentGeneratingFile && (
-                  <div className="mt-2 pt-2 border-t border-slate-600/30 flex items-center gap-2">
-                    <div className="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
-                    <span className="text-xs text-blue-300">
-                      Creating:{" "}
-                      <span className="font-medium">
-                        {currentGeneratingFile.split("/").pop()}
-                      </span>
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Server Status */}
         {isServerHealthy === false && (
-          <div className="bg-red-500/10 border-b border-red-500/20 p-3">
+          <div className="banner-error">
             <div className="flex items-center gap-2 mb-1">
-              <AlertCircle className="w-4 h-4 text-red-400" />
-              <span className="text-xs font-medium text-red-400">
+              <AlertCircle className="w-4 h-4 text-danger" />
+              <span className="text-xs font-medium text-danger">
                 SERVER OFFLINE
               </span>
             </div>
-            <p className="text-xs text-red-300">
+            <p className="text-xs text-danger">
               Cannot connect to backend server
             </p>
           </div>
@@ -752,13 +524,13 @@ selectUploadMode,
         <div className="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-4 flex flex-col">
           {/* Error Display */}
           {error && (
-            <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
-              <p className="text-red-400 text-sm break-words">{error}</p>
+            <div className="alert alert-error">
+              <p className="text-danger text-sm break-words">{error}</p>
               {error.includes("Cannot connect") && (
                 <button
                   onClick={retryConnection}
                   disabled={isRetrying}
-                  className="mt-2 px-3 py-1 bg-red-500/20 hover:bg-red-500/30 text-red-300 text-xs rounded transition-colors disabled:opacity-50"
+                  className="mt-2 btn-danger-soft"
                 >
                   {isRetrying ? (
                     <>
@@ -780,7 +552,7 @@ selectUploadMode,
             isWorkflowActive ||
             isNavigating) ? (
             <div className="flex flex-col items-center justify-center h-full text-center">
-              <div className="p-4 bg-slate-800/30 rounded-full mb-4">
+              <div className="p-4 bg-surface-ghost rounded-full mb-4">
                 {isWorkflowActive ? (
                   <img
                     src="/main.png"
@@ -788,10 +560,10 @@ selectUploadMode,
                     className="w-16 h-16 md:w-8 md:h-8 object-contain"
                   />
                 ) : (
-                  <Loader2 className="w-8 h-8 text-white animate-spin" />
+                  <Loader2 className="w-8 h-8 text-strong animate-spin" />
                 )}
               </div>
-              <h3 className="text-lg font-medium text-white mb-2">
+              <h3 className="text-lg font-medium text-strong mb-2">
                 {isNavigating
                   ? "Preparing Workspace"
                   : isWorkflowActive
@@ -802,7 +574,7 @@ selectUploadMode,
                   ? "Loading Project"
                   : "Generating Code"}
               </h3>
-              <p className="text-slate-400 max-w-sm text-sm break-words">
+              <p className="text-muted max-w-sm text-sm break-words">
                 {isNavigating
                   ? "Setting up your project workspace..."
                   : isWorkflowActive
@@ -814,7 +586,7 @@ selectUploadMode,
                   : "We are generating code files please wait"}
               </p>
               {currentProject && (
-                <div className="mt-3 text-xs text-slate-500 break-all max-w-full">
+                <div className="mt-3 text-xs text-muted break-all max-w-full">
                   Project ID: {currentProject.id} • Status:{" "}
                   {currentProject.status}
                 </div>
@@ -822,13 +594,13 @@ selectUploadMode,
             </div>
           ) : messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center">
-              <div className="p-4 bg-slate-800/30 rounded-full mb-4">
-                <Code className="w-8 h-8 text-slate-400" />
+              <div className="p-4 bg-surface-ghost rounded-full mb-4">
+                <Code className="w-8 h-8 text-muted" />
               </div>
-              <h3 className="text-lg font-medium text-white mb-2">
+              <h3 className="text-lg font-medium text-strong mb-2">
                 Ready to Chat
               </h3>
-              <p className="text-slate-400 max-w-sm text-sm break-words">
+              <p className="text-muted max-w-sm text-sm break-words">
                 {currentProject && currentProject.status === "ready"
                   ? "Your project is ready! Start describing changes you'd like to make."
                   : fromWorkflow
@@ -836,7 +608,7 @@ selectUploadMode,
                   : "Start describing your project or changes you'd like to make"}
               </p>
               {currentProject && (
-                <div className="mt-3 text-xs text-slate-500 break-all max-w-full">
+                <div className="mt-3 text-xs text-muted break-all max-w-full">
                   Project: {currentProject.name || currentProject.id}
                 </div>
               )}
@@ -845,36 +617,36 @@ selectUploadMode,
             <>
               {/* Live Streaming Display */}
               {isStreamingModification && streamingData && (
-                <div className="p-3 rounded-lg bg-gradient-to-r from-slate-800/80 to-slate-700/80 border border-slate-600/50 mr-4 mb-4">
+                <div className="stream-panel stream-panel-gradient mr-4 mb-4">
                   {/* Header with live indicator */}
                   <div className="flex items-center gap-3 mb-3">
-                    <div className="w-6 h-6 bg-blue-500/20 rounded-full flex items-center justify-center">
-                      <div className="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
+                    <div className="w-6 h-6 bg-primary-ghost rounded-full flex items-center justify-center">
+                      <div className="w-2 h-2 bg-primary-weak rounded-full animate-pulse"></div>
                     </div>
                     <div className="flex-1">
-                      <h3 className="font-medium text-white">🔴 Live Stream</h3>
-                      <p className="text-xs text-slate-300">
+                      <h3 className="font-medium text-strong">🔴 Live Stream</h3>
+                      <p className="text-xs text-body">
                         Real-time modification progress
                       </p>
                     </div>
-                    <div className="text-xs text-slate-400">
+                    <div className="text-xs text-muted">
                       {new Date(streamingData.timestamp).toLocaleTimeString()}
                     </div>
                   </div>
 
                   {/* Live Stream Output */}
-                  <div className="bg-black/60 rounded-lg p-3 font-mono text-xs">
-                    <div className="text-green-400 mb-2">
+                  <div className="bg-surface-60 rounded-lg p-3 font-mono text-xs">
+                    <div className="text-success-weak mb-2">
                       📡 Latest Event: {streamingData.type}
                     </div>
 
                     {/* Show raw streaming data */}
-                    <div className="text-slate-300 whitespace-pre-wrap break-all max-h-32 overflow-y-auto">
+                    <div className="text-body whitespace-pre-wrap break-all max-h-32 overflow-y-auto">
                       {JSON.stringify(streamingData, null, 2)}
                     </div>
 
                     {/* Quick status line */}
-                    <div className="mt-2 pt-2 border-t border-slate-600 text-blue-300">
+                    <div className="mt-2 pt-2 border-t border-strong text-primary-weak">
                       <div>
                         Phase:{" "}
                         {streamingData.phase || streamingData.type || "Unknown"}
@@ -899,39 +671,37 @@ selectUploadMode,
                 .map((message) => (
                   <div
                     key={message.id}
-                    className={`p-3 rounded-lg ${
-                      message.type === "user"
-                        ? "bg-blue-600/20 ml-4"
-                        : "bg-slate-800/30 mr-4"
+                    className={`${
+                      message.type === "user" ? "message-user" : "message-assistant"
                     }`}
                   >
                     <div className="flex items-start gap-2">
                       {message.workflowStep && (
                         <div className="mt-1 flex-shrink-0">
                           {message.workflowStep === "Design Generation" && (
-                            <Palette className="w-3 h-3 text-blue-400" />
+                            <Palette className="w-3 h-3 text-primary-weak" />
                           )}
                           {message.workflowStep === "Structure Planning" && (
-                            <FileText className="w-3 h-3 text-green-400" />
+                            <FileText className="w-3 h-3 text-success-weak" />
                           )}
                           {message.workflowStep === "Backend Generation" && (
-                            <Database className="w-3 h-3 text-purple-400" />
+                            <Database className="w-3 h-3 text-accent-purple" />
                           )}
                           {message.workflowStep === "Frontend Generation" && (
-                            <Monitor className="w-3 h-3 text-orange-400" />
+                            <Monitor className="w-3 h-3 text-accent-orange" />
                           )}
                           {message.workflowStep === "Deployment" && (
-                            <Rocket className="w-3 h-3 text-green-400" />
+                            <Rocket className="w-3 h-3 text-success-weak" />
                           )}
                           {message.workflowStep === "Deployment Complete" && (
-                            <CheckCircle className="w-3 h-3 text-green-400" />
+                            <CheckCircle className="w-3 h-3 text-success-weak" />
                           )}
                           {message.workflowStep === "Deployment Error" && (
-                            <AlertCircle className="w-3 h-3 text-red-400" />
+                            <AlertCircle className="w-3 h-3 text-danger-weak" />
                           )}
                         </div>
                       )}
-                      <div className="text-white text-sm flex-1 min-w-0 overflow-hidden">
+                      <div className="text-strong text-sm flex-1 min-w-0 overflow-hidden">
                         <div className="whitespace-pre-wrap break-words word-wrap-break-word overflow-wrap-anywhere">
                           {/* Render message content as markdown with custom styling */}
                           <ReactMarkdown 
@@ -941,7 +711,7 @@ selectUploadMode,
                               a: ({children, ...props}) => (
                                 <a 
                                   {...props} 
-                                  className="text-blue-400 hover:text-blue-300 underline"
+                                  className="md-link"
                                   target="_blank"
                                   rel="noopener noreferrer"
                                 >
@@ -950,18 +720,18 @@ selectUploadMode,
                               ),
                               // Bold text - white and semibold
                               strong: ({children, ...props}) => (
-                                <strong {...props} className="font-semibold text-white">
+                                <strong {...props} className="md-strong">
                                   {children}
                                 </strong>
                               ),
                               // Headers - white with proper spacing
                               h1: ({children, ...props}) => (
-                                <h1 {...props} className="text-lg font-bold text-white mb-2">
+                                <h1 {...props} className="md-h1">
                                   {children}
                                 </h1>
                               ),
                               h2: ({children, ...props}) => (
-                                <h2 {...props} className="text-base font-semibold text-white mb-1">
+                                <h2 {...props} className="md-h2">
                                   {children}
                                 </h2>
                               ),
@@ -980,18 +750,18 @@ selectUploadMode,
                               code: ({children, className, ...props}) => {
                                 const isInline = !className;
                                 return isInline ? (
-                                  <code {...props} className="bg-slate-700 px-1 py-0.5 rounded text-sm font-mono">
+                                  <code {...props} className="code-inline">
                                     {children}
                                   </code>
                                 ) : (
-                                  <code {...props} className="block bg-slate-700 p-2 rounded text-sm font-mono overflow-x-auto">
+                                  <code {...props} className="code-block">
                                     {children}
                                   </code>
                                 );
                               },
                               // Blockquotes - left border with italic text
                               blockquote: ({children, ...props}) => (
-                                <blockquote {...props} className="border-l-4 border-slate-500 pl-4 italic text-slate-300">
+                                <blockquote {...props} className="blockquote">
                                   {children}
                                 </blockquote>
                               ),
@@ -1001,14 +771,14 @@ selectUploadMode,
                           </ReactMarkdown>
                         </div>
                         {message.isStreaming && (
-                          <span className="inline-block w-2 h-4 bg-blue-500 ml-1 animate-pulse"></span>
+                          <span className="inline-block w-2 h-4 bg-primary ml-1 animate-pulse"></span>
                         )}
                       </div>
                       {message.isStreaming && (
-                        <Loader2 className="w-3 h-3 text-slate-400 animate-spin mt-0.5 flex-shrink-0" />
+                        <Loader2 className="w-3 h-3 text-muted animate-spin mt-0.5 flex-shrink-0" />
                       )}
                     </div>
-                    <span className="text-xs text-slate-400 mt-1 block">
+                    <span className="text-xs text-muted mt-1 block">
                       {message.timestamp.toLocaleTimeString()}
                     </span>
                   </div>
@@ -1020,13 +790,13 @@ selectUploadMode,
 
         {/* Input Area */}
      
-<div className="p-4 bg-black/30 backdrop-blur-sm border-t border-slate-700/50">
+<div className="p-4 bg-surface-weak backdrop-blur-sm border-t border-default">
   {/* File Preview Area - Shows images or assets based on upload mode */}
   {((uploadMode === 'images' && selectedImages.length > 0) || 
     (uploadMode === 'assets' && selectedAssets.length > 0)) && (
-    <div className="mb-3 p-2 bg-slate-800/50 rounded-lg border border-slate-600/50">
+    <div className="mb-3 p-2 bg-subtle rounded-lg border border-default">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-xs text-slate-300">
+        <span className="text-xs text-body">
           {uploadMode === 'images' 
             ? `${selectedImages.length} image${selectedImages.length > 1 ? "s" : ""} selected`
             : `${selectedAssets.length} asset${selectedAssets.length > 1 ? "s" : ""} selected`
@@ -1034,7 +804,7 @@ selectUploadMode,
         </span>
         <button
           onClick={() => uploadMode === 'images' ? clearSelectedImages() : clearSelectedAssets()}
-          className="text-xs text-red-400 hover:text-red-300"
+          className="text-xs text-danger hover:text-danger-weak"
         >
           Clear all
         </button>
@@ -1047,11 +817,11 @@ selectUploadMode,
               <img
                 src={URL.createObjectURL(image)}
                 alt={`Preview ${index + 1}`}
-                className="w-12 h-12 object-cover rounded border border-slate-600"
+                className="w-12 h-12 object-cover rounded border border-strong"
               />
               <button
                 onClick={() => removeImage(index)}
-                className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full text-xs flex items-center justify-center"
+                className="absolute -top-1 -right-1 btn-circle-danger"
               >
                 ×
               </button>
@@ -1061,7 +831,7 @@ selectUploadMode,
           // Asset previews
           selectedAssets.map((asset, index) => (
             <div key={index} className="relative flex-shrink-0">
-              <div className="w-12 h-12 bg-slate-700 rounded border border-slate-600 flex items-center justify-center">
+              <div className="w-12 h-12 bg-tile rounded border border-strong flex items-center justify-center">
                 {asset.type.startsWith('image/') ? (
                   <img
                     src={URL.createObjectURL(asset)}
@@ -1069,14 +839,14 @@ selectUploadMode,
                     className="w-full h-full object-cover rounded"
                   />
                 ) : (
-                  <span className="text-xs text-slate-300 font-mono">
+                  <span className="text-xs text-body font-mono">
                     {asset.name.split('.').pop()?.toUpperCase() || 'FILE'}
                   </span>
                 )}
               </div>
               <button
                 onClick={() => removeAsset(index)}
-                className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full text-xs flex items-center justify-center"
+                className="absolute -top-1 -right-1 btn-circle-danger"
               >
                 ×
               </button>
@@ -1091,7 +861,7 @@ selectUploadMode,
     
     
     <textarea
-      className="w-full bg-black/50 border border-slate-600/50 rounded-xl text-white p-3 pr-32 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 resize-none transition-all duration-200 placeholder-slate-400 text-sm"
+      className="input pr-32"
       value={prompt}
       onChange={handlePromptChange}
       onKeyPress={handleKeyPress}
@@ -1165,28 +935,28 @@ selectUploadMode,
         isStreamingModification ||
         isDeploying
       }
-      className="p-1.5 bg-slate-700/50 hover:bg-slate-600/50 disabled:bg-slate-800/50 disabled:cursor-not-allowed rounded-lg transition-colors duration-200 border border-slate-600/50"
+      className="btn-neutral"
       title="Add files"
     >
-      <Plus className="w-4 h-4 text-slate-300" />
+      <Plus className="w-4 h-4 text-muted" />
     </button>
 
     {/* Dropdown Menu */}
     {showUploadMenu && (
-      <div className="absolute bottom-full right-0 mb-2 bg-black/90 backdrop-blur-sm border border-slate-600/50 rounded-lg shadow-xl py-1 min-w-[140px]">
+      <div className="absolute bottom-full right-0 mb-2 dropdown py-1 min-w-[140px]">
         {/* Clipboard Image Header */}
         {clipboardImage && (
-          <div className="px-3 py-2 border-b border-slate-600/50">
-            <div className="text-xs text-slate-400 mb-2">📋 Clipboard Image Detected</div>
+          <div className="px-3 py-2 border-b border-strong">
+            <div className="text-xs text-muted mb-2">📋 Clipboard Image Detected</div>
             <div className="flex items-center gap-2 mb-2">
               <img
                 src={URL.createObjectURL(clipboardImage)}
                 alt="Clipboard"
-                className="w-8 h-8 object-cover rounded border border-slate-600"
+                className="w-8 h-8 object-cover rounded border border-strong"
               />
-              <span className="text-xs text-slate-300 truncate">{clipboardImage.name}</span>
+              <span className="text-xs text-body truncate">{clipboardImage.name}</span>
             </div>
-            <div className="text-xs text-slate-500">Select category to add:</div>
+            <div className="text-xs text-muted">Select category to add:</div>
           </div>
         )}
         
@@ -1209,10 +979,10 @@ selectUploadMode,
               fileInputRef.current?.click();
             }
           }}
-          className="w-full px-3 py-2 text-left text-sm text-slate-300 hover:bg-slate-700/50 hover:text-white transition-colors flex items-center gap-2"
+          className="menu-item"
         >
           🖼️ <span>Images</span>
-          {clipboardImage && <span className="text-xs text-blue-400">(Add clipboard)</span>}
+          {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
         </button>
         <button
           onClick={() => {
@@ -1233,10 +1003,10 @@ selectUploadMode,
               assetInputRef.current?.click();
             }
           }}
-          className="w-full px-3 py-2 text-left text-sm text-slate-300 hover:bg-slate-700/50 hover:text-white transition-colors flex items-center gap-2"
+          className="menu-item"
         >
           📁 <span>Assets</span>
-          {clipboardImage && <span className="text-xs text-blue-400">(Add clipboard)</span>}
+          {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
         </button>
       </div>
     )}
@@ -1273,8 +1043,8 @@ selectUploadMode,
         !isModifying && 
         !isStreamingModification && 
         !isDeploying
-          ? 'bg-blue-600 hover:bg-blue-500 text-white'
-          : 'bg-slate-700 text-slate-400 cursor-not-allowed'
+          ? 'btn btn-primary'
+          : 'btn btn-inert'
       }`}
       title="Send message"
     >
@@ -1291,7 +1061,7 @@ selectUploadMode,
     </button>
   </div>
   
-  <div className="flex items-center justify-between mt-2 text-xs text-slate-400">
+  <div className="flex items-center justify-between mt-2 text-xs text-muted">
     <span>
       {isServerHealthy === false
         ? "Server offline - check connection"
@@ -1309,17 +1079,41 @@ selectUploadMode,
 </div>
 
       {/* Preview Section - 75% width */}
-      <div className="w-3/4 flex flex-col bg-slate-900/50">
+      <div className="w-3/4 flex flex-col bg-subtle-50">
         {/* Preview Header */}
-        <div className="bg-black/50 backdrop-blur-sm border-b border-slate-700/50 p-4">
+        <div className="header-bar shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-white">Live Preview</h2>
+            {/* Segmented Control Tabs */}
+            <div className="flex items-center">
+              <div className="flex bg-subtle rounded-lg p-1 border border-default">
+                <button
+                  onClick={() => setActiveTab('preview')}
+                  className={`px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
+                    activeTab === 'preview'
+                      ? 'bg-white text-strong shadow-sm border border-default'
+                      : 'text-muted hover:text-body'
+                  }`}
+                >
+                  Preview
+                </button>
+                <button
+                  onClick={() => setActiveTab('code')}
+                  className={`px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
+                    activeTab === 'code'
+                      ? 'bg-white text-strong shadow-sm border border-default'
+                      : 'text-muted hover:text-body'
+                  }`}
+                >
+                  Code
+                </button>
+              </div>
+            </div>
             <div className="flex items-center gap-4">
               {/* Enhanced refresh buttons */}
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => forceIframeRefresh("key")}
-                  className="p-1.5 text-slate-400 hover:text-white transition-colors"
+                  className="icon-btn"
                   title="Refresh with key change"
                   disabled={isIframeLoading}
                 >
@@ -1331,7 +1125,7 @@ selectUploadMode,
                 </button>
                 <button
                   onClick={() => forceIframeRefresh("all")}
-                  className="p-1.5 text-blue-400 hover:text-blue-300 transition-colors"
+                  className="icon-btn-primary"
                   title="Force complete refresh (cache bust)"
                   disabled={isIframeLoading}
                 >
@@ -1346,20 +1140,20 @@ selectUploadMode,
               {/* Deployment Status in Preview Header */}
               {isDeploying && (
                 <div className="flex items-center gap-2 text-xs">
-                  <Rocket className="w-3 h-3 text-green-400 animate-pulse" />
-                  <span className="text-green-400">Deploying...</span>
+                  <Rocket className="w-3 h-3 text-success-weak animate-pulse" />
+                  <span className="text-success-weak">Deploying...</span>
                 </div>
               )}
 
               {deploymentUrl && !isDeploying && (
                 <div className="flex items-center gap-2 text-xs">
-                  <CheckCircle className="w-3 h-3 text-green-400" />
-                  <span className="text-green-400">Production Live</span>
+                  <CheckCircle className="w-3 h-3 text-success-weak" />
+                  <span className="text-success-weak">Production Live</span>
                   <a
                     href={deploymentUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-green-300 hover:text-green-200 underline"
+                    className="link-success"
                   >
                     View Live
                   </a>
@@ -1370,22 +1164,22 @@ selectUploadMode,
               {isWorkflowActive && (
                 <div className="flex items-center gap-2 text-xs">
                   <div className="flex space-x-1">
-                    <div className="w-1 h-1 bg-blue-400 rounded-full animate-bounce"></div>
+                    <div className="w-1 h-1 bg-primary-weak rounded-full animate-bounce"></div>
                     <div
-                      className="w-1 h-1 bg-blue-400 rounded-full animate-bounce"
+                      className="w-1 h-1 bg-primary-weak rounded-full animate-bounce"
                       style={{ animationDelay: "0.1s" }}
                     ></div>
                     <div
-                      className="w-1 h-1 bg-blue-400 rounded-full animate-bounce"
+                      className="w-1 h-1 bg-primary-weak rounded-full animate-bounce"
                       style={{ animationDelay: "0.2s" }}
                     ></div>
                   </div>
-                  <span className="text-blue-400">
+                  <span className="text-primary-weak">
                     {isStreamingGeneration
                       ? `Streaming ${streamingPhase}`
                       : `Workflow ${currentWorkflowStep}`}
                   </span>
-                  <span className="text-slate-400">
+                  <span className="text-muted">
                     {isStreamingGeneration
                       ? `${streamingProgress.toFixed(0)}%`
                       : `${workflowProgress}%`}
@@ -1396,9 +1190,9 @@ selectUploadMode,
               {/* Code Stream Status */}
               {shouldShowCodeStream && (
                 <div className="flex items-center gap-2 text-xs">
-                  <Code className="w-3 h-3 text-green-400" />
-                  <span className="text-green-400">Code Generation</span>
-                  <span className="text-slate-400">
+                  <Code className="w-3 h-3 text-success-weak" />
+                  <span className="text-success-weak">Code Generation</span>
+                  <span className="text-muted">
                     {generatedFiles.filter((f) => f.isComplete).length}/
                     {generatedFiles.length} files
                   </span>
@@ -1407,13 +1201,13 @@ selectUploadMode,
 
               {/* Cache bust indicator */}
               {lastRefreshTime && (
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-muted">
                   Last refresh: {new Date(lastRefreshTime).toLocaleTimeString()}
                 </div>
               )}
 
               {(projectId || currentProjectInfo.id) && (
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-muted">
                   Project: {projectId || currentProjectInfo.id}
                 </span>
               )}
@@ -1422,7 +1216,7 @@ selectUploadMode,
                   href={previewUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-1"
+                  className="text-xs md-link transition-colors flex items-center gap-1"
                 >
                   <ExternalLink className="w-3 h-3" />
                   Open in new tab
@@ -1432,22 +1226,22 @@ selectUploadMode,
                 <div
                   className={`w-3 h-3 rounded-full ${
                     isServerHealthy === false
-                      ? "bg-red-500"
+                      ? "bg-status-offline"
                       : isWorkflowActive || isStreamingGeneration
-                      ? "bg-blue-500 animate-pulse"
+                      ? "bg-status-busy"
                       : isDeploying
-                      ? "bg-green-500 animate-pulse"
+                      ? "bg-status-deploying"
                       : projectStatus === "ready"
-                      ? "bg-green-500"
+                      ? "bg-status-ready"
                       : projectStatus === "loading" ||
                         projectStatus === "fetching"
-                      ? "bg-yellow-500"
+                      ? "bg-status-loading"
                       : projectStatus === "error"
-                      ? "bg-red-500"
-                      : "bg-gray-500"
+                      ? "bg-status-error"
+                      : "bg-status-idle"
                   }`}
                 ></div>
-                <span className="text-xs text-slate-400 capitalize">
+                <span className="text-xs text-muted capitalize">
                   {isServerHealthy === false
                     ? "offline"
                     : isWorkflowActive
@@ -1465,14 +1259,14 @@ selectUploadMode,
 
         {/* Preview Content */}
         <div className="flex-1 p-4">
-          <div className="w-full h-full bg-white rounded-lg shadow-2xl overflow-hidden relative">
+          <div className="w-full h-full panel-elevated overflow-hidden relative">
             {/* Loading overlay for iframe refresh */}
             {isIframeLoading && (
-              <div className="absolute inset-0 z-30 bg-white/80 backdrop-blur-sm flex items-center justify-center">
+              <div className="absolute inset-0 z-30 overlay-surface-80 flex items-center justify-center">
                 <div className="text-center">
-                  <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-2" />
-                  <p className="text-sm text-gray-600">Refreshing preview...</p>
-                  <p className="text-xs text-gray-500 mt-1">
+                  <Loader2 className="w-8 h-8 text-primary animate-spin mx-auto mb-2" />
+                  <p className="text-sm text-muted">Refreshing preview...</p>
+                  <p className="text-xs text-muted mt-1">
                     Cache busting in progress
                   </p>
                 </div>
@@ -1481,18 +1275,18 @@ selectUploadMode,
 
             {/* Deployment overlay */}
             {isDeploying && (
-              <div className="absolute inset-0 z-40 bg-black/50 backdrop-blur-sm flex items-center justify-center">
-                <div className="bg-white rounded-xl p-8 shadow-2xl text-center max-w-md mx-4">
-                  <Rocket className="w-16 h-16 text-green-600 mx-auto mb-4 animate-bounce" />
-                  <h3 className="text-lg font-semibold text-gray-800 mb-2">
+              <div className="absolute inset-0 z-40 overlay-surface-50 flex items-center justify-center">
+                <div className="bg-surface rounded-xl p-8 shadow-2xl text-center max-w-md mx-4">
+                  <Rocket className="w-16 h-16 text-success mx-auto mb-4 animate-bounce" />
+                  <h3 className="text-lg font-semibold text-strong mb-2">
                     Deploying to Production
                   </h3>
-                  <p className="text-gray-600 mb-4">
+                  <p className="text-muted mb-4">
                     Your app is being deployed to Vercel...
                   </p>
                   <div className="flex items-center justify-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-muted">
                       Please wait...
                     </span>
                   </div>
@@ -1500,40 +1294,95 @@ selectUploadMode,
               </div>
             )}
 
-            {/* Preview iframe with enhanced refresh capabilities */}
-            {previewUrl && (
-              <iframe
-                ref={iframeRef}
-                key={iframeKey} // Force remount when key changes
-                src={cacheBustedPreviewUrl || previewUrl}
-                className="w-full h-full absolute inset-0 z-10"
-                title="Live Preview"
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                onLoad={() => {
-                  console.log(
-                    "📱 Iframe loaded successfully with cache busting"
-                  );
-                  setIsIframeLoading(false);
-                }}
-                onError={(e) => {
-                  console.error("❌ Iframe load error:", e);
-                  setIsIframeLoading(false);
-                  setError(
-                    "Failed to load preview. The deployment might not be ready yet."
-                  );
-                }}
-              />
+            {/* Tab Content */}
+            {activeTab === 'preview' ? (
+              /* Preview Tab Content */
+              <>
+                {/* Preview iframe with enhanced refresh capabilities */}
+                {previewUrl ? (
+                  <iframe
+                    ref={iframeRef}
+                    key={iframeKey} // Force remount when key changes
+                    src={cacheBustedPreviewUrl || previewUrl}
+                    className="w-full h-full absolute inset-0 z-10"
+                    title="Live Preview"
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                    onLoad={() => {
+                      console.log(
+                        "📱 Iframe loaded successfully with cache busting"
+                      );
+                      setIsIframeLoading(false);
+                    }}
+                    onError={(e) => {
+                      console.error("❌ Iframe load error:", e);
+                      setIsIframeLoading(false);
+                      setError(
+                        "Failed to load preview. The deployment might not be ready yet."
+                      );
+                    }}
+                  />
+                ) : (
+                  /* Preview not available message */
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-placeholder">
+                    <div className="text-center max-w-md px-4">
+                      <div className="w-16 h-16 bg-neutral-tile rounded-lg mx-auto mb-4 flex items-center justify-center">
+                        <Monitor className="w-8 h-8 text-muted" />
+                      </div>
+                      <h3 className="text-lg font-semibold text-strong mb-2">
+                        Preview Not Available Yet
+                      </h3>
+                      <p className="text-muted mb-4 text-sm leading-relaxed">
+                        Preview will be shown after generation. Please wait 5-7 mins. We'll email you when generation is completed.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              /* Code Tab Content */
+              <>
+                {isStreamingGeneration ? (
+                  /* Streaming Code Display */
+                  <div className="w-full h-full overflow-hidden">
+                    <StreamingCodeDisplay
+                      content={streamingCodeContent}
+                      isStreaming={isStreamingGeneration}
+                      files={generatedFiles}
+                      currentFile={currentGeneratingFile}
+                      progress={streamingProgress}
+                    />
+                  </div>
+                ) : (
+                  /* Code not streaming message */
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-placeholder">
+                    <div className="text-center max-w-md px-4">
+                      <div className="w-16 h-16 bg-neutral-tile rounded-lg mx-auto mb-4 flex items-center justify-center">
+                        <Code className="w-8 h-8 text-muted" />
+                      </div>
+                      <h3 className="text-lg font-semibold text-strong mb-2">
+                        Code Generation
+                      </h3>
+                      <p className="text-muted mb-4 text-sm leading-relaxed">
+                        {previewUrl 
+                          ? "The code generation is completed. See preview in preview tab."
+                          : "The generated code will be shown here"
+                        }
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             {/* 4-Part Workflow Display - ABOVE EVERYTHING IN PREVIEW */}
             {isWorkflowActive && (
               <div className="absolute top-16 right-6 z-30 pointer-events-none">
-                <div className="bg-white/95 backdrop-blur-md rounded-xl p-4 border border-gray-200/50 shadow-xl min-w-80">
+                <div className="bg-surface-overlay backdrop-blur-md rounded-xl p-4 border border-default-weak shadow-xl min-w-80">
                   {/* Header */}
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                    <div className="w-8 h-8 bg-primary-subtle rounded-lg flex items-center justify-center">
                       <svg
-                        className="w-5 h-5 text-blue-600"
+                        className="w-5 h-5 text-primary"
                         fill="currentColor"
                         viewBox="0 0 20 20"
                       >
@@ -1545,10 +1394,10 @@ selectUploadMode,
                       </svg>
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-gray-800">
+                      <h3 className="text-sm font-bold text-strong">
                         Application Generation
                       </h3>
-                      <p className="text-xs text-gray-600">
+                      <p className="text-xs text-muted">
                         Building your complete app
                       </p>
                     </div>
@@ -1569,12 +1418,12 @@ selectUploadMode,
                           key={step.name}
                           className={`flex items-center gap-3 p-3 rounded-lg transition-all duration-300 ${
                             hasError
-                              ? "bg-red-50 border border-red-200"
+                              ? "bg-step-error"
                               : isComplete
-                              ? "bg-green-50 border border-green-200"
+                              ? "bg-step-success"
                               : isActive
-                              ? "bg-blue-50 border border-blue-200 animate-pulse"
-                              : "bg-gray-50 border border-gray-200"
+                              ? "bg-step-active animate-pulse"
+                              : "bg-step-default"
                           }`}
                         >
                           {/* Step Icon */}
@@ -1592,12 +1441,12 @@ selectUploadMode,
                               <h4
                                 className={`text-sm font-medium ${
                                   hasError
-                                    ? "text-red-700"
+                                    ? "text-danger"
                                     : isComplete
-                                    ? "text-green-700"
+                                    ? "text-success"
                                     : isActive
-                                    ? "text-blue-700"
-                                    : "text-gray-700"
+                                    ? "text-primary"
+                                    : "text-body"
                                 }`}
                               >
                                 {step.name}
@@ -1605,7 +1454,7 @@ selectUploadMode,
 
                               {/* Progress indicator for active step */}
                               {isActive && (
-                                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">
+                                <span className="text-xs bg-primary-subtle text-primary px-2 py-0.5 rounded-full font-medium">
                                   {workflowProgress}%
                                 </span>
                               )}
@@ -1613,12 +1462,12 @@ selectUploadMode,
                             <p
                               className={`text-xs ${
                                 hasError
-                                  ? "text-red-600"
+                                  ? "text-danger"
                                   : isComplete
-                                  ? "text-green-600"
+                                  ? "text-success"
                                   : isActive
-                                  ? "text-blue-600"
-                                  : "text-gray-500"
+                                  ? "text-primary"
+                                  : "text-muted"
                               }`}
                             >
                               {hasError
@@ -1634,9 +1483,9 @@ selectUploadMode,
                           {/* Status Icon */}
                           <div className="flex-shrink-0">
                             {hasError ? (
-                              <div className="w-6 h-6 bg-red-500 rounded-full flex items-center justify-center">
+                              <div className="w-6 h-6 bg-status-error rounded-full flex items-center justify-center">
                                 <svg
-                                  className="w-4 h-4 text-white"
+                                  className="w-4 h-4 text-on-solid"
                                   fill="currentColor"
                                   viewBox="0 0 20 20"
                                 >
@@ -1648,9 +1497,9 @@ selectUploadMode,
                                 </svg>
                               </div>
                             ) : isComplete ? (
-                              <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
+                              <div className="w-6 h-6 bg-status-ready rounded-full flex items-center justify-center">
                                 <svg
-                                  className="w-4 h-4 text-white"
+                                  className="w-4 h-4 text-on-solid"
                                   fill="currentColor"
                                   viewBox="0 0 20 20"
                                 >
@@ -1662,11 +1511,11 @@ selectUploadMode,
                                 </svg>
                               </div>
                             ) : isActive ? (
-                              <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                              <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
                             ) : (
-                              <div className="w-6 h-6 bg-gray-300 rounded-full flex items-center justify-center">
+                              <div className="w-6 h-6 bg-neutral-300 rounded-full flex items-center justify-center">
                                 <svg
-                                  className="w-4 h-4 text-gray-500"
+                                  className="w-4 h-4 text-muted"
                                   fill="currentColor"
                                   viewBox="0 0 20 20"
                                 >
@@ -1685,148 +1534,12 @@ selectUploadMode,
                   </div>
 
                   {/* Overall Progress */}
-                  <div className="mt-4 pt-3 border-t border-gray-200">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-medium text-gray-700">
-                        Overall Progress
-                      </span>
-                      <span className="text-xs font-bold text-blue-600">
-                        {workflowProgress}%
-                      </span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div
-                        className="bg-gradient-to-r from-blue-500 to-green-500 h-2 rounded-full transition-all duration-500 ease-out"
-                        style={{ width: `${workflowProgress}%` }}
-                      ></div>
-                    </div>
-                  </div>
+                  
                 </div>
               </div>
             )}
 
-            {/* Streaming Overlay - Shows on top when active with 95% opacity */}
-            {showCodeStream && isStreamingGeneration && (
-              <div className="absolute inset-0 z-20 bg-black/5 backdrop-blur-[1px]">
-                <div className="w-full h-full bg-white/95 overflow-hidden">
-                  <StreamingCodeDisplay
-                    content={streamingCodeContent}
-                    isStreaming={isStreamingGeneration}
-                    files={generatedFiles}
-                    currentFile={currentGeneratingFile}
-                    progress={streamingProgress}
-                  />
-                </div>
-              </div>
-            )}
 
-            {/* Placeholder when no preview and no streaming */}
-            {!previewUrl && !isStreamingGeneration && (
-              <div className="w-full h-full flex flex-col items-center justify-center bg-gray-50">
-                {/* Logo for workflow states */}
-                {(isWorkflowActive || isStreamingGeneration) && (
-                  <div className="mb-8 z-30">
-                    <img
-                      src="/main.png"
-                      alt="CodePup Logo"
-                      className="w-24 h-24 md:w-32 md:h-32 object-contain puppy-float mx-auto"
-                      style={{
-                        filter: "drop-shadow(0 8px 16px rgba(0,0,0,0.3))",
-                      }}
-                    />
-                  </div>
-                )}
-
-                <div className="text-center max-w-md px-4">
-                  {!isWorkflowActive &&
-                    !isStreamingGeneration &&
-                    !isDeploying && (
-                      <div className="w-16 h-16 bg-slate-200 rounded-lg mx-auto mb-4 flex items-center justify-center">
-                        {isServerHealthy === false ? (
-                          <AlertCircle className="w-8 h-8 text-red-400" />
-                        ) : projectStatus === "loading" ||
-                          projectStatus === "fetching" ? (
-                          <Loader2 className="w-8 h-8 text-slate-400 animate-spin" />
-                        ) : (
-                          <Code className="w-8 h-8 text-slate-400" />
-                        )}
-                      </div>
-                    )}
-
-                  <p className="text-slate-600 mb-4 text-sm leading-relaxed break-words">
-                    {isServerHealthy === false
-                      ? "Server offline"
-                      : isWorkflowActive
-                      ? `${currentWorkflowStep} (${workflowProgress}%)`
-                      : isStreamingGeneration
-                      ? `${streamingPhase} (${streamingProgress.toFixed(0)}%)`
-                      : isDeploying
-                      ? "Deploying to production..."
-                      : projectStatus === "fetching"
-                      ? "Fetching project..."
-                      : projectStatus === "loading"
-                      ? existingProject
-                        ? "Loading preview..."
-                        : "Generating preview..."
-                      : projectStatus === "error"
-                      ? "Failed to load preview"
-                      : currentProject?.status === "building"
-                      ? "Building project..."
-                      : currentProject?.status === "pending"
-                      ? "Build pending..."
-                      : fromWorkflow
-                      ? "Starting automatically..."
-                      : "Preview will appear here"}
-                  </p>
-
-                  {/* Additional Status Information */}
-                  {isWorkflowActive && (
-                    <div className="mt-4 space-y-2">
-                      <div className="text-xs text-slate-500 truncate">
-                        {currentWorkflowStep}
-                      </div>
-                      <div className="w-full bg-slate-300 rounded-full h-1">
-                        <div
-                          className="bg-blue-600 h-1 rounded-full transition-all duration-300"
-                          style={{ width: `${workflowProgress}%` }}
-                        ></div>
-                      </div>
-                    </div>
-                  )}
-
-                  {isStreamingGeneration && (
-                    <div className="mt-4 space-y-2">
-                      <div className="text-xs text-slate-500 truncate">
-                        {streamingPhase}
-                      </div>
-                      {generatedFiles.length > 0 && (
-                        <div className="text-xs text-slate-400 truncate">
-                          {generatedFiles.filter((f) => f.isComplete).length}/
-                          {generatedFiles.length} files
-                        </div>
-                      )}
-                      <div className="w-full bg-slate-300 rounded-full h-1">
-                        <div
-                          className="bg-green-600 h-1 rounded-full transition-all duration-300"
-                          style={{ width: `${streamingProgress}%` }}
-                        ></div>
-                      </div>
-                    </div>
-                  )}
-
-                  {isDeploying && (
-                    <div className="mt-4 space-y-2">
-                      <div className="text-xs text-slate-500">
-                        Deploying to Vercel...
-                      </div>
-                      <div className="w-full bg-slate-300 rounded-full h-1">
-                        <div className="bg-green-600 h-1 rounded-full animate-pulse w-3/4"></div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>
