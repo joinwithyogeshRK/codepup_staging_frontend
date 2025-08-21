@@ -36,10 +36,12 @@ export const useChatPageState = () => {
   const [canModify, setCanModify] = useState(false);
   const [showModificationPanel, setShowModificationPanel] = useState(false);
 
+  //@ts-ignore
+  const location = useLocation() as Location & { state: LocationState };
+  const scope = location.state?.scope || "frontend";
+
   // NEW: Add project scope state
-  const [projectScope, setProjectScope] = useState<"frontend" | "fullstack">(
-    "frontend"
-  );
+  const [projectScope, setProjectScope] = useState<"frontend" | "fullstack">(scope);
 
   // Workflow states
   const [isWorkflowActive, setIsWorkflowActive] = useState(false);
@@ -48,10 +50,7 @@ export const useChatPageState = () => {
   const [workflowSteps, setWorkflowSteps] = useState<WorkflowStepData[]>([]);
   const [isNavigating, setIsNavigating] = useState(false);
   const [showUploadMenu, setShowUploadMenu] = useState(false);
-  // Streaming states
-  // Streaming states
-  const [streamingData, setStreamingData] = useState<any>(null);
-  const [isStreamingModification, setIsStreamingModification] = useState(false);
+  // Add image upload states
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // NEW: Asset upload states
@@ -61,7 +60,9 @@ export const useChatPageState = () => {
 
   // NEW: Add clipboard image state
   const [clipboardImage, setClipboardImage] = useState<File | null>(null);
-
+  // Streaming states
+  const [streamingData, setStreamingData] = useState<any>(null);
+  const [isStreamingModification, setIsStreamingModification] = useState(false);
   const [isStreamingGeneration, setIsStreamingGeneration] = useState(false);
   const [streamingProgress, setStreamingProgress] = useState(0);
   const [streamingPhase, setStreamingPhase] = useState<string>("");
@@ -261,6 +262,7 @@ export const useChatPageLogic = (
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const projectLoaded = useRef(false);
   const healthCheckDone = useRef(false);
+  const eventSourceRef = useRef<EventSource | null>(null);
 
   // PERFORMANCE: Add throttling refs
   const lastChunkProcessTime = useRef(0);
@@ -276,7 +278,7 @@ export const useChatPageLogic = (
     clerkId,
     userId: passedUserId,
     fromWorkflow,
-    scope = "frontend",
+    scope,
   } = (location.state as LocationState) || {};
 
   const baseUrl = import.meta.env.VITE_BASE_URL;
@@ -299,7 +301,7 @@ export const useChatPageLogic = (
           description: "Creating user interface",
         },
       ];
-    } else {
+    } else if (scope === "fullstack") {
       return [
         {
           name: "Design Generation",
@@ -1255,7 +1257,7 @@ Your application is now live and ready to use!`,
           `🎨 Starting streaming generation for project ${projId} with scope: ${projectScope}`
         );
 
-        if (!supabaseConfig) {
+        if (projectScope === 'fullstack' && !supabaseConfig) {
           throw new Error("Supabase configuration is missing");
         }
 
@@ -1269,20 +1271,45 @@ Your application is now live and ready to use!`,
           `🎯 Using API route: ${apiRoute} for scope: ${projectScope}`
         );
 
+        // Only require supabaseConfig for fullstack projects
+      if (projectScope === 'fullstack' && !supabaseConfig) {
+        throw new Error("Supabase configuration is missing for fullstack project");
+      }
+
+      // Prepare request body based on project scope
+      const requestBody = {
+        projectId: projId,
+        userId: getCurrentUserId(),
+        clerkId: clerkId,
+      };
+
+      // Only include supabaseConfig for fullstack projects
+      if (projectScope === 'fullstack' && supabaseConfig) {
+        Object.assign(requestBody, {
+          supabaseUrl: supabaseConfig.supabaseUrl,
+          supabaseAnonKey: supabaseConfig.supabaseAnonKey,
+          supabaseToken: supabaseConfig.supabaseToken,
+          databaseUrl: supabaseConfig.databaseUrl,
+        });
+      }
+
+      console.log("Request body prepared:", Object.keys(requestBody));
+
         const response = await fetch(`${baseUrl}${apiRoute}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            projectId: projId,
-            supabaseUrl: supabaseConfig.supabaseUrl,
-            supabaseAnonKey: supabaseConfig.supabaseAnonKey,
-            supabaseToken: supabaseConfig.supabaseToken,
-            databaseUrl: supabaseConfig.databaseUrl,
-            userId: getCurrentUserId(),
-            clerkId: clerkId,
-          }),
+          body: JSON.stringify(requestBody),
+          // body: JSON.stringify({
+          //   projectId: projId,
+          //   supabaseUrl: supabaseConfig.supabaseUrl,
+          //   supabaseAnonKey: supabaseConfig.supabaseAnonKey,
+          //   supabaseToken: supabaseConfig.supabaseToken,
+          //   databaseUrl: supabaseConfig.databaseUrl,
+          //   userId: getCurrentUserId(),
+          //   clerkId: clerkId,
+          // }),
         });
 
         if (!response.ok) {
@@ -1433,11 +1460,8 @@ Your application is now live and ready to use!`,
         return;
       }
 
-      if (
-        !supabaseConfig ||
-        !supabaseConfig.supabaseUrl ||
-        !supabaseConfig.supabaseAnonKey
-      ) {
+      // Only require supabaseConfig for fullstack projects
+      if (projectScope === 'fullstack' && (!supabaseConfig || !supabaseConfig.supabaseUrl || !supabaseConfig.supabaseAnonKey)) {
         setError(
           "Supabase configuration is missing. Please ensure backend is properly configured."
         );
@@ -1463,12 +1487,13 @@ Your application is now live and ready to use!`,
       try {
         // Get workflow steps based on scope
         const workflowStepsForScope = getWorkflowSteps(projectScope);
-        const totalSteps = workflowStepsForScope.length;
+        // const totalSteps = workflowStepsForScope.length;
+        // console.log("total step:", totalSteps);
 
-        console.log(
-          `📋 ${projectScope} workflow has ${totalSteps} steps:`,
-          workflowStepsForScope.map((s) => s.name)
-        );
+        // console.log(
+        //   `📋 ${projectScope} workflow has ${totalSteps} steps:`,
+        //   workflowStepsForScope.map((s) => s.name)
+        // );
 
         // Initialize workflow state if not exists
         if (!existingState) {
