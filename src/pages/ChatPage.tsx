@@ -369,16 +369,17 @@ selectUploadMode,
     isServerHealthy !== false;
 
   return (
-    <div className="w-full bg-app h-screen flex">
+    <div className="w-full bg-app chat-layout">
       {/* Chat Section - 25% width */}
       <div className="sidebar">
         {/* Header */}
         <div className="header-bar">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between w-full">
             <div>
-              <a href="/" className="text-xl font-semibold text-strong">
+              <a href="/" className="text-xl font-semibold text-strong flex items-center gap-2">
+              <img src="/favicon.ico" alt="CodePup Logo" className="w-8 h-8 object-contain" />
                 CodePup
-              </a>
+              </a> 
             </div>
             <div className="flex items-center gap-2">
               {/* Deploy Button */}
@@ -1078,11 +1079,11 @@ selectUploadMode,
 </div>
 </div>
 
-      {/* Preview Section - 75% width */}
-      <div className="w-3/4 flex flex-col bg-subtle-50">
+            {/* Preview Section - 75% width */}
+      <div className="w-3/4 flex flex-col bg-subtle-50 h-screen">
         {/* Preview Header */}
         <div className="header-bar shadow-sm">
-          <div className="flex items-center justify-between">
+          <div className="flex justify-between w-full">
             {/* Segmented Control Tabs */}
             <div className="flex items-center">
               <div className="flex bg-subtle rounded-lg p-1 border border-default">
@@ -1109,108 +1110,6 @@ selectUploadMode,
               </div>
             </div>
             <div className="flex items-center gap-4">
-              {/* Enhanced refresh buttons */}
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => forceIframeRefresh("key")}
-                  className="icon-btn"
-                  title="Refresh with key change"
-                  disabled={isIframeLoading}
-                >
-                  <RefreshCw
-                    className={`w-3 h-3 ${
-                      isIframeLoading ? "animate-spin" : ""
-                    }`}
-                  />
-                </button>
-                <button
-                  onClick={() => forceIframeRefresh("all")}
-                  className="icon-btn-primary"
-                  title="Force complete refresh (cache bust)"
-                  disabled={isIframeLoading}
-                >
-                  <RefreshCw
-                    className={`w-4 h-4 ${
-                      isIframeLoading ? "animate-spin" : ""
-                    }`}
-                  />
-                </button>
-              </div>
-
-              {/* Deployment Status in Preview Header */}
-              {isDeploying && (
-                <div className="flex items-center gap-2 text-xs">
-                  <Rocket className="w-3 h-3 text-success-weak animate-pulse" />
-                  <span className="text-success-weak">Deploying...</span>
-                </div>
-              )}
-
-              {deploymentUrl && !isDeploying && (
-                <div className="flex items-center gap-2 text-xs">
-                  <CheckCircle className="w-3 h-3 text-success-weak" />
-                  <span className="text-success-weak">Production Live</span>
-                  <a
-                    href={deploymentUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="link-success"
-                  >
-                    View Live
-                  </a>
-                </div>
-              )}
-
-              {/* Workflow Status Indicator */}
-              {isWorkflowActive && (
-                <div className="flex items-center gap-2 text-xs">
-                  <div className="flex space-x-1">
-                    <div className="w-1 h-1 bg-primary-weak rounded-full animate-bounce"></div>
-                    <div
-                      className="w-1 h-1 bg-primary-weak rounded-full animate-bounce"
-                      style={{ animationDelay: "0.1s" }}
-                    ></div>
-                    <div
-                      className="w-1 h-1 bg-primary-weak rounded-full animate-bounce"
-                      style={{ animationDelay: "0.2s" }}
-                    ></div>
-                  </div>
-                  <span className="text-primary-weak">
-                    {isStreamingGeneration
-                      ? `Streaming ${streamingPhase}`
-                      : `Workflow ${currentWorkflowStep}`}
-                  </span>
-                  <span className="text-muted">
-                    {isStreamingGeneration
-                      ? `${streamingProgress.toFixed(0)}%`
-                      : `${workflowProgress}%`}
-                  </span>
-                </div>
-              )}
-
-              {/* Code Stream Status */}
-              {shouldShowCodeStream && (
-                <div className="flex items-center gap-2 text-xs">
-                  <Code className="w-3 h-3 text-success-weak" />
-                  <span className="text-success-weak">Code Generation</span>
-                  <span className="text-muted">
-                    {generatedFiles.filter((f) => f.isComplete).length}/
-                    {generatedFiles.length} files
-                  </span>
-                </div>
-              )}
-
-              {/* Cache bust indicator */}
-              {lastRefreshTime && (
-                <div className="text-xs text-muted">
-                  Last refresh: {new Date(lastRefreshTime).toLocaleTimeString()}
-                </div>
-              )}
-
-              {(projectId || currentProjectInfo.id) && (
-                <span className="text-xs text-muted">
-                  Project: {projectId || currentProjectInfo.id}
-                </span>
-              )}
               {previewUrl && (
                 <a
                   href={previewUrl}
@@ -1222,37 +1121,6 @@ selectUploadMode,
                   Open in new tab
                 </a>
               )}
-              <div className="flex items-center gap-2">
-                <div
-                  className={`w-3 h-3 rounded-full ${
-                    isServerHealthy === false
-                      ? "bg-status-offline"
-                      : isWorkflowActive || isStreamingGeneration
-                      ? "bg-status-busy"
-                      : isDeploying
-                      ? "bg-status-deploying"
-                      : projectStatus === "ready"
-                      ? "bg-status-ready"
-                      : projectStatus === "loading" ||
-                        projectStatus === "fetching"
-                      ? "bg-status-loading"
-                      : projectStatus === "error"
-                      ? "bg-status-error"
-                      : "bg-status-idle"
-                  }`}
-                ></div>
-                <span className="text-xs text-muted capitalize">
-                  {isServerHealthy === false
-                    ? "offline"
-                    : isWorkflowActive
-                    ? "workflow"
-                    : isStreamingGeneration
-                    ? "streaming"
-                    : isDeploying
-                    ? "deploying"
-                    : projectStatus}
-                </span>
-              </div>
             </div>
           </div>
         </div>
@@ -1325,8 +1193,8 @@ selectUploadMode,
                   /* Preview not available message */
                   <div className="w-full h-full flex flex-col items-center justify-center bg-placeholder">
                     <div className="text-center max-w-md px-4">
-                      <div className="w-16 h-16 bg-neutral-tile rounded-lg mx-auto mb-4 flex items-center justify-center">
-                        <Monitor className="w-8 h-8 text-muted" />
+                      <div className="w-16 h-16 bg-neutral-tile rounded-lg mx-auto mb-4 flex items-center justify-center puppy-bounce">
+                        <img src="/main.png" alt="CodePup Logo" className="object-contain" style={{ width: '100%', height: '100%' }} />
                       </div>
                       <h3 className="text-lg font-semibold text-strong mb-2">
                         Preview Not Available Yet
