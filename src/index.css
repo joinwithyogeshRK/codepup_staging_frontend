@@ -54,5 +54,308 @@
 }
 
 
+/* ==========================================
+   Semantic Design Tokens (utilities via @apply)
+   ========================================== */
+
+/* Background tokens */
+.bg-app {
+  @apply bg-gradient-to-br from-slate-50 to-slate-100;
+}
+.bg-surface {
+  @apply bg-white;
+}
+.bg-surface-weak {
+  @apply bg-white/80;
+}
+.bg-surface-overlay {
+  @apply bg-white/95;
+}
+.bg-subtle {
+  @apply bg-slate-50;
+}
+.bg-subtle-50 {
+  @apply bg-slate-50/50;
+}
+.bg-neutral-tile {
+  @apply bg-slate-200;
+}
+.bg-neutral-300 {
+  @apply bg-gray-300;
+}
+.bg-track {
+  @apply bg-slate-300;
+}
+.bg-primary {
+  @apply bg-blue-500;
+}
+.bg-primary-ghost {
+  @apply bg-blue-500/20;
+}
+.bg-primary-weak {
+  @apply bg-blue-400;
+}
+.bg-primary-subtle {
+  @apply bg-blue-100;
+}
+
+/* Brand and status helpers */
+.bg-success {
+  @apply bg-green-600;
+}
+.border-primary-strong {
+  @apply border-blue-500;
+}
+
+/* Text tokens */
+.text-primary {
+  @apply text-blue-600;
+}
+.text-primary-weak {
+  @apply text-blue-400;
+}
+.text-success {
+  @apply text-green-600;
+}
+.text-success-weak {
+  @apply text-green-400;
+}
+.text-danger {
+  @apply text-red-600;
+}
+.text-danger-weak {
+  @apply text-red-400;
+}
+.text-strong {
+  @apply text-slate-900;
+}
+.text-body {
+  @apply text-slate-700;
+}
+.text-muted {
+  @apply text-slate-600;
+}
+
+/* Border tokens */
+.border-default {
+  @apply border-slate-200;
+}
+.border-default-weak {
+  @apply border-slate-200/50;
+}
+.border-strong {
+  @apply border-slate-600/50;
+}
+.border-success {
+  @apply border-green-200;
+}
+.border-danger {
+  @apply border-red-200;
+}
+
+/* Status dot tokens */
+.bg-status-offline {
+  @apply bg-red-500;
+}
+.bg-status-busy {
+  @apply bg-blue-500 animate-pulse;
+}
+.bg-status-deploying {
+  @apply bg-green-500 animate-pulse;
+}
+.bg-status-ready {
+  @apply bg-green-500;
+}
+.bg-status-loading {
+  @apply bg-yellow-500;
+}
+.bg-status-error {
+  @apply bg-red-500;
+}
+.bg-status-idle {
+  @apply bg-gray-500;
+}
+
+/* Elevation/containers */
+.header-bar {
+  @apply bg-white/80 backdrop-blur-sm border-b border-slate-200/50 p-4 shadow-sm h-20 flex ;
+}
+.sidebar {
+  @apply w-1/4 flex flex-col border-r border-slate-200/50 h-screen;
+}
+
+.chat-layout {
+  @apply h-screen flex overflow-hidden;
+}
+.panel {
+  @apply bg-white rounded-lg shadow;
+}
+.panel-elevated {
+  @apply bg-white rounded-lg shadow-2xl;
+}
+.card {
+  @apply bg-white border border-slate-200 rounded-lg;
+}
+.stream-panel {
+  @apply p-3 rounded-lg border border-slate-600/50;
+}
+.stream-panel-gradient {
+  @apply bg-gradient-to-r from-slate-800/80 to-slate-700/80;
+}
+
+/* Alerts */
+.alert {
+  @apply rounded-lg border p-3;
+}
+.alert-success {
+  @apply bg-green-50 border-green-200;
+}
+.alert-error {
+  @apply bg-red-50 border-red-200;
+}
+
+/* Buttons */
+.btn {
+  @apply inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium transition-colors;
+}
+.btn-primary {
+  @apply bg-blue-600 hover:bg-blue-700 text-white;
+}
+.btn-success {
+  @apply bg-green-600 hover:bg-green-700 text-white;
+}
+.btn-soft-success {
+  @apply bg-green-500/20 text-green-400 cursor-default;
+}
+.btn-disabled {
+  @apply bg-slate-300 text-slate-600 cursor-not-allowed;
+}
+.btn-neutral {
+  @apply p-1.5 bg-slate-100 hover:bg-slate-200 disabled:bg-slate-50 disabled:cursor-not-allowed rounded-lg transition-colors duration-200 border border-slate-600/50;
+}
+.icon-btn {
+  @apply p-1.5 text-slate-600 hover:text-slate-800 transition-colors;
+}
+.icon-btn-primary {
+  @apply p-1.5 text-blue-400 hover:text-blue-300 transition-colors;
+}
+.icon-btn-danger {
+  @apply p-1.5 text-red-600 hover:text-red-400 transition-colors;
+}
+
+/* Inputs */
+.input {
+  @apply w-full bg-white border border-slate-200 rounded-xl text-slate-900 p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none transition-all duration-200 placeholder:text-slate-600 text-sm shadow-sm;
+}
+
+/* Dropdown/Menu */
+.dropdown {
+  @apply bg-white backdrop-blur-sm border border-slate-200 shadow-lg rounded-lg;
+}
+.menu-item {
+  @apply w-full px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors flex items-center gap-2;
+}
+
+/* Message bubbles */
+.message-user {
+  @apply p-3 rounded-lg bg-blue-50 ml-4 border border-blue-200;
+}
+.message-assistant {
+  @apply p-3 rounded-lg bg-white mr-4 border border-slate-200 shadow-sm;
+}
+
+/* Markdown content helpers */
+.md-link {
+  @apply text-blue-400 hover:text-blue-300 underline;
+}
+.md-strong {
+  @apply font-semibold text-slate-900;
+}
+.md-h1 {
+  @apply text-lg font-bold text-slate-900 mb-2;
+}
+.md-h2 {
+  @apply text-base font-semibold text-slate-900 mb-1;
+}
+.code-inline {
+  @apply bg-slate-100 px-1 py-0.5 rounded text-sm font-mono;
+}
+.code-block {
+  @apply block bg-slate-100 p-2 rounded text-sm font-mono overflow-x-auto;
+}
+.blockquote {
+  @apply border-l-4 border-slate-300 pl-4 italic text-slate-600;
+}
+
+/* Banners */
+.banner-error {
+  @apply bg-red-50 border-b border-red-200 p-3;
+}
+
+/* Soft buttons */
+.btn-danger-soft {
+  @apply bg-red-500/20 hover:bg-red-500/30 text-red-700 text-xs rounded transition-colors disabled:opacity-50 px-3 py-1;
+}
+
+/* Overlays */
+.overlay-muted {
+  @apply bg-white/5 backdrop-blur-[1px];
+}
+.overlay-surface-80 {
+  @apply bg-white/80 backdrop-blur-sm;
+}
+.overlay-surface-50 {
+  @apply bg-white/50 backdrop-blur-sm;
+}
+.bg-surface-60 {
+  @apply bg-white/60;
+}
+.bg-surface-ghost {
+  @apply bg-white/30;
+}
+
+/* Placeholder backgrounds */
+.bg-placeholder {
+  @apply bg-gray-50;
+}
+
+/* Icon/Chip helpers */
+.btn-circle-danger {
+  @apply w-4 h-4 bg-red-500 text-white rounded-full text-xs flex items-center justify-center;
+}
+
+/* Tiles */
+.bg-tile {
+  @apply bg-slate-700;
+}
+
+/* Links */
+.link-primary {
+  @apply text-blue-400 hover:text-blue-300 underline;
+}
+.link-success {
+  @apply text-green-300 hover:text-green-200 underline;
+}
+
+/* Foreground tokens */
+.text-on-solid {
+  @apply text-white;
+}
+
+/* Step/status helpers */
+.bg-step-active {
+  @apply bg-blue-50 border border-blue-200;
+}
+.bg-step-success {
+  @apply bg-green-50 border border-green-200;
+}
+.bg-step-error {
+  @apply bg-red-50 border border-red-200;
+}
+.bg-step-default {
+  @apply bg-gray-50 border border-gray-200;
+}
+
+
 
 
