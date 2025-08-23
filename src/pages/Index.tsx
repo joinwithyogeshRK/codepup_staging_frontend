@@ -12,6 +12,7 @@ import {
   SignInButton,
   useUser,
   UserButton,
+  useAuth,
 } from "@clerk/clerk-react";
 import ProjectTypeSelector from "../components/options";
 import ExpandableDesignPreview from "./design-preview";
@@ -770,7 +771,7 @@ const Index = () => {
   const navigate = useNavigate();
   const { user: clerkUser, isLoaded } = useUser();
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
+  const { getToken } = useAuth();
   // Load Supabase config from localStorage on mount
   useEffect(() => {
     const stored = localStorage.getItem("supabaseConfig");
@@ -866,14 +867,16 @@ const Index = () => {
         formData.append("userId", dbUser!.id.toString());
         formData.append("projectId", projectId.toString());
         formData.append(
-        "scope",
-        projects.find(p => p.id === projectId)?.scope || selectedProjectType || "frontend"
+          "scope",
+          projects.find((p) => p.id === projectId)?.scope ||
+            selectedProjectType ||
+            "frontend"
         );
 
         selectedImages.forEach((image) => {
           formData.append("images", image);
         });
-
+        const token = await getToken();
         console.log("🚀 Starting analyze workflow...");
         const analyzeResponse = await axios.post(
           `${BASE_URL}/api/design/analyze`,
@@ -881,6 +884,7 @@ const Index = () => {
           {
             headers: {
               "Content-Type": "multipart/form-data",
+              Authorization: `Bearer ${token}`,
             },
           }
         );
@@ -1001,7 +1005,12 @@ const Index = () => {
 
       try {
         // Delete project and associated data
-        await axios.delete(`${BASE_URL}/api/projects/${projectId}`);
+        const token = getToken();
+        await axios.delete(`${BASE_URL}/api/projects/${projectId}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
 
         // Remove from local state
         setProjects((prev) => prev.filter((p) => p.id !== projectId));
@@ -1028,7 +1037,10 @@ const Index = () => {
     }
 
     // Check if Supabase config is required and valid
-    if (selectedProjectType === "fullstack" && (!supabaseConfig || !isConfigValid)) {
+    if (
+      selectedProjectType === "fullstack" &&
+      (!supabaseConfig || !isConfigValid)
+    ) {
       setShowSupabaseConfig(true);
       return;
     }
@@ -1098,10 +1110,15 @@ const Index = () => {
           supabaseurl: supabaseConfig?.supabaseUrl || "",
           aneonkey: supabaseConfig?.supabaseAnonKey || "",
         };
-
+        const token = await getToken();
         const projectResponse = await axios.post<Project>(
           `${BASE_URL}/api/projects`,
-          projectData
+          projectData,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
         const newProject = projectResponse.data;
 
@@ -1143,12 +1160,18 @@ const Index = () => {
 
       try {
         console.log("💬 Submitting feedback:", feedback);
+        const token = await getToken();
         const feedbackResponse = await axios.post(
           `${BASE_URL}/api/design/feedback`,
           {
             feedback,
             userId: dbUser.id.toString(),
             projectId: currentProjectId,
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
           }
         );
 
@@ -1236,8 +1259,14 @@ const Index = () => {
         const sessionPromises = projectIds.map(async (projectId) => {
           try {
             // Check if there's an active session for this project
+            const token = await getToken();
             const response = await axios.get(
-              `${BASE_URL}/api/conversation/project-status?projectId=${projectId}`
+              `${BASE_URL}/api/conversation/project-status?projectId=${projectId}`,
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              }
             );
             return {
               projectId,
@@ -1291,9 +1320,15 @@ const Index = () => {
         let userResponse;
         try {
           // Try to create/update user
+          const token = await getToken();
           userResponse = await axios.post<DbUser>(
             `${BASE_URL}/api/users`,
-            userData
+            userData,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            }
           );
           console.log(
             "✅ User created/updated successfully:",
@@ -1325,8 +1360,14 @@ const Index = () => {
             // For other errors, try to fetch existing user
             try {
               console.log("🔍 Trying to fetch existing user...");
+              const token = await getToken();
               userResponse = await axios.get<DbUser>(
-                `${BASE_URL}/api/users/${clerkUser.id}`
+                `${BASE_URL}/api/users/${clerkUser.id},`,
+                {
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                  },
+                }
               );
               console.log("✅ Found existing user:", userResponse.data);
             } catch (fetchError) {
@@ -1350,16 +1391,29 @@ const Index = () => {
             "📋 Fetching projects for user ID:",
             userResponse.data.id
           );
+          const token = await getToken();
           const projectsResponse = await axios.get<Project[]>(
-            `${BASE_URL}/api/projects/user/${userResponse.data.id}`
+            `${BASE_URL}/api/projects/user/${userResponse.data.id}`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            }
           );
 
           const fetchedProjects = projectsResponse.data;
           // console.log("✅ Projects fetched:", fetchedProjects.length);
           // setProjects(fetchedProjects);
           // Filter out deleted projects on the client side
-          const activeProjects = fetchedProjects.filter(project => project.status !== 'deleted');
-          console.log("✅ Projects fetched:", fetchedProjects.length, "Active projects:", activeProjects.length);
+          const activeProjects = fetchedProjects.filter(
+            (project) => project.status !== "deleted"
+          );
+          console.log(
+            "✅ Projects fetched:",
+            fetchedProjects.length,
+            "Active projects:",
+            activeProjects.length
+          );
           setProjects(activeProjects);
 
           // Fetch session information for all projects (if session support is available)
@@ -1992,7 +2046,10 @@ const Index = () => {
                               onChange={handleImageSelect}
                               className="hidden"
                               id="image-upload"
-                              disabled={selectedProjectType === "fullstack" && !isConfigValid}
+                              disabled={
+                                selectedProjectType === "fullstack" &&
+                                !isConfigValid
+                              }
                             />
                             <label
                               htmlFor="image-upload"
@@ -2055,12 +2112,16 @@ const Index = () => {
                           value={prompt}
                           onChange={handlePromptChange}
                           placeholder={
-                            selectedProjectType === "fullstack" && !isConfigValid
+                            selectedProjectType === "fullstack" &&
+                            !isConfigValid
                               ? "Configure backend settings first to create projects..."
                               : "Describe your app idea in detail... (Ctrl/Cmd + Enter to choose project type)"
                           }
                           className="mb-4 border-2 focus:outline-0 border-neutral-400 rounded-lg text-white p-4 w-full h-36 bg-black/50 backdrop-blur-sm transition-all duration-300 placeholder-neutral-500 resize-none"
-                          disabled={selectedProjectType === "fullstack" && !isConfigValid}
+                          disabled={
+                            selectedProjectType === "fullstack" &&
+                            !isConfigValid
+                          }
                         />
 
                         <motion.button
@@ -2084,7 +2145,10 @@ const Index = () => {
                           className="w-full px-7 rounded-lg py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium flex items-center justify-center gap-2"
                           onClick={handleSubmit}
                           disabled={
-                            isLoading || !prompt.trim() || (selectedProjectType === "fullstack" && !isConfigValid)
+                            isLoading ||
+                            !prompt.trim() ||
+                            (selectedProjectType === "fullstack" &&
+                              !isConfigValid)
                           }
                         >
                           <motion.span
@@ -2121,7 +2185,8 @@ const Index = () => {
                                   ? "Analyzing..."
                                   : "Creating Project..."}
                               </>
-                            ) : (selectedProjectType === "fullstack" && !isConfigValid) ? (
+                            ) : selectedProjectType === "fullstack" &&
+                              !isConfigValid ? (
                               "Configure Backend First"
                             ) : workflowActive ? (
                               <>

@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import axios from "axios";
+import { useAuth } from "@clerk/clerk-react";
 import { StreamingCodeParser } from "../pages/streaming";
 import { WorkflowStateManager } from "../utils/workflowStateManager";
 
@@ -193,6 +194,7 @@ export const useChatPageState = () => {
 export const useChatPageLogic = (
   state: ReturnType<typeof useChatPageState>
 ) => {
+  const { getToken } = useAuth();
   const {
     setMessages,
     setWorkflowSteps,
@@ -406,8 +408,12 @@ export const useChatPageLogic = (
           });
         }
 
+        const token = await getToken();
         const response = await fetch(apiEndpoint, {
           method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
           body: formData,
         });
 
@@ -1073,8 +1079,12 @@ Your application is now live and ready to use!`,
     }
 
     try {
+      const token = await getToken();
       const healthResponse = await axios.get(`${baseUrl}/health`, {
         timeout: 10000,
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
       setIsServerHealthy(true);
       setError("");
@@ -1112,8 +1122,14 @@ Your application is now live and ready to use!`,
       currentProjectId.current = projId;
 
       try {
+        const token = await getToken();
         const res = await axios.get(
-          `${baseUrl}/api/projects/container/${projId}`
+          `${baseUrl}/api/projects/container/${projId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
         const responseData = res.data;
 
@@ -1201,8 +1217,14 @@ Your application is now live and ready to use!`,
 
       console.log(`📨 Loading messages for project ${projectId}...`);
       try {
+        const token = await getToken();
         const response = await axios.get(
-          `${baseUrl}/api/messages/project/${projectId}`
+          `${baseUrl}/api/messages/project/${projectId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
 
         if (response.data.success && response.data.data) {
@@ -1300,10 +1322,12 @@ Your application is now live and ready to use!`,
 
       console.log("Request body prepared:", Object.keys(requestBody));
 
+        const token = await getToken();
         const response = await fetch(`${baseUrl}${apiRoute}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify(requestBody),
           // body: JSON.stringify({
@@ -1546,12 +1570,18 @@ Your application is now live and ready to use!`,
             });
             setWorkflowProgress(25);
 
+            const token = await getToken();
             const generateResponse = await axios.post(
               `${baseUrl}/api/design/generate`,
               {
                 projectId: projId,
                 prompt: userPrompt,
                 scope: projectScope,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
               }
             );
 
@@ -1632,12 +1662,18 @@ Your application is now live and ready to use!`,
             });
             setWorkflowProgress(20);
 
+            const token = await getToken();
             const generateResponse = await axios.post(
               `${baseUrl}/api/design/generate`,
               {
                 projectId: projId,
                 prompt: userPrompt,
                 scope: projectScope,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
               }
             );
 
@@ -1687,11 +1723,17 @@ Your application is now live and ready to use!`,
               isComplete: false,
             });
 
+            const token = await getToken();
             const planResponse = await axios.post(
               `${baseUrl}/api/design/plan-structure`,
               {
                 projectId: projId,
                 scope: projectScope,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
               }
             );
 
@@ -1740,11 +1782,17 @@ Your application is now live and ready to use!`,
               isComplete: false,
             });
 
+            const token = await getToken();
             const backendResponse = await axios.post(
               `${baseUrl}/api/design/generate-backend`,
               {
                 projectId: projId,
                 scope: projectScope,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
               }
             );
 
@@ -1861,7 +1909,12 @@ Your application is now live and ready to use!`,
     setHasUserStopped(false);
     if (projectId) {
       try {
-        await axios.delete(`${baseUrl}/api/messages/project/${projectId}`);
+        const token = await getToken();
+        await axios.delete(`${baseUrl}/api/messages/project/${projectId}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
         setMessages([]);
         setWorkflowSteps([]);
         setIsWorkflowActive(false);
@@ -1925,9 +1978,13 @@ Your application is now live and ready to use!`,
       if (projectId) {
       try {
         
+        const token = await getToken();
         const stopResponse = await fetch(`${baseUrl}/api/generate/stop/${projectId}`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { 
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
           body: JSON.stringify({ projectId })
         });
         
@@ -2128,11 +2185,21 @@ Your application is now live and ready to use!`,
         (isWorkflowActive || isStreamingGeneration) &&
         projectId
       ) {
-        fetch(`${baseUrl}/api/generate/stop/${projectId}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ projectId }),
-        }).catch((err) => console.warn("Failed to stop on unmount:", err));
+        (async () => {
+          try {
+            const token = await getToken();
+            fetch(`${baseUrl}/api/generate/stop/${projectId}`, {
+              method: "POST",
+              headers: { 
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ projectId }),
+            });
+          } catch (err) {
+            console.warn("Failed to stop on unmount:", err);
+          }
+        })();
       }
 
       // Clear processing queues
