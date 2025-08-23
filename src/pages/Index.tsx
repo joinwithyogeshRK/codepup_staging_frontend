@@ -1992,7 +1992,7 @@ const Index = () => {
                               onChange={handleImageSelect}
                               className="hidden"
                               id="image-upload"
-                              disabled={!isConfigValid}
+                              disabled={selectedProjectType === "fullstack" && !isConfigValid}
                             />
                             <label
                               htmlFor="image-upload"

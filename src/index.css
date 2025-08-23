@@ -240,7 +240,7 @@
   @apply p-1.5 text-blue-400 hover:text-blue-300 transition-colors;
 }
 .icon-btn-danger {
-  @apply p-1.5 text-red-600 hover:text-red-400 transition-colors;
+  @apply p-1.5 text-gray-600 hover:text-gray-400 transition-colors;
 }
 
 /* Inputs */

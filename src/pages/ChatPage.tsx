@@ -38,6 +38,7 @@ const ChatPage: React.FC = () => {
   
   // Use custom hooks for state and logic
   const state = useChatPageState();
+  const { hasUserStopped } = state;
   const logic = useChatPageLogic(state);
 
   // Enhanced iframe refresh state
@@ -430,12 +431,14 @@ selectUploadMode,
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
-              {(isStreamingGeneration || isWorkflowActive) && (
+              {(isStreamingGeneration || isStreamingModification) && (
                 <button
                   onClick={stopWorkflow}
                   className="icon-btn-danger"
+                  disabled={hasUserStopped}
                   title="Stop process"
                 >
+                  {/* {hasUserStopped ? "Stopping..." : "Stop Process"} */}
                   <Activity className="w-4 h-4" />
                 </button>
               )}

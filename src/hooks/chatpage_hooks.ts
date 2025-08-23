@@ -39,9 +39,10 @@ export const useChatPageState = () => {
   //@ts-ignore
   const location = useLocation() as Location & { state: LocationState };
   const scope = location.state?.scope || "frontend";
-
   // NEW: Add project scope state
   const [projectScope, setProjectScope] = useState<"frontend" | "fullstack">(scope);
+    // ADD THIS NEW STATE to track manual stops
+  const [hasUserStopped, setHasUserStopped] = useState(false);
 
   // Workflow states
   const [isWorkflowActive, setIsWorkflowActive] = useState(false);
@@ -182,6 +183,8 @@ export const useChatPageState = () => {
     setClipboardImage,
     showUploadMenu,
     setShowUploadMenu,
+    hasUserStopped, 
+    setHasUserStopped,
   };
 };
 
@@ -253,6 +256,8 @@ export const useChatPageLogic = (
     setClipboardImage,
     showUploadMenu,
     setShowUploadMenu,
+    hasUserStopped,
+    setHasUserStopped,
   } = state;
 
   // Refs
@@ -1852,6 +1857,8 @@ Your application is now live and ready to use!`,
 
   // Utility functions
   const clearConversation = useCallback(async () => {
+    // RESET the stop flag when clearing conversation
+    setHasUserStopped(false);
     if (projectId) {
       try {
         await axios.delete(`${baseUrl}/api/messages/project/${projectId}`);
@@ -1879,15 +1886,34 @@ Your application is now live and ready to use!`,
     setIsWorkflowActive,
     setWorkflowProgress,
     setError,
+    setHasUserStopped,
   ]);
 
-  const stopWorkflow = useCallback(() => {
-    setIsWorkflowActive(false);
-    setIsStreamingGeneration(false);
-    isGenerating.current = false;
-    setStreamingPhase("stopped");
-    setStreamingMessage("Process stopped by user");
-    setShowCodeStream(false);
+  // Add this ref near other refs
+  const isStoppingRef = useRef(false);
+
+  const stopWorkflow = useCallback(async () => {
+    if (isStoppingRef.current) {
+      console.log("🛑 Already stopping, ignoring duplicate request");
+      return;
+    }
+    isStoppingRef.current = true;
+    console.log("USER MANUALLY STOPPED WORKFLOW");
+
+    try {
+      // Set stop flag immediately
+      setHasUserStopped(true);
+      // Stop all local state immediately
+      setIsWorkflowActive(false);
+      setIsStreamingGeneration(false);
+      setIsStreamingModification(false);
+      isGenerating.current = false;
+      setIsLoading(false);
+      // Update UI immediately
+      setStreamingProgress(0);
+      setStreamingPhase("stopped");
+      setStreamingMessage("Process stopped by user");
+      setShowCodeStream(false);
 
     if (currentWorkflowStep) {
       updateWorkflowStep(currentWorkflowStep, {
@@ -1895,14 +1921,71 @@ Your application is now live and ready to use!`,
         isComplete: true,
       });
     }
+    // Stop backend generation (only call once)
+      if (projectId) {
+      try {
+        
+        const stopResponse = await fetch(`${baseUrl}/api/generate/stop/${projectId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId })
+        });
+        
+        if (!stopResponse.ok) {
+          throw new Error(`HTTP ${stopResponse.status}`);
+        }
+        
+        const data = await stopResponse.json();
+        console.log("🛑 Backend stop response:", data);
+        
+        if (data.success) {
+          console.log("✅ Backend generation stopped successfully");
+        } else {
+          console.warn("⚠️ Backend reported no active generation to stop");
+        }
+        
+      } catch (err) {
+        console.error("❌ Failed to stop generation on backend:", err);
+      }
+    }
+    
+    // Add a user-visible message about stopping
+    const stopMessage: Message = {
+      id: `stop-${Date.now()}`,
+      content: "⏹️ **Process Stopped**\n\nGeneration has been stopped by user. You can start a new conversation by sending another message.",
+      type: "assistant",
+      timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, stopMessage]);
+    
+    // Reset streaming state
+    resetStreamingState();
+
+    //RESET PROJECT STATUS TO ALLOW NEW GENERATION
+    setProjectStatus("idle");
+    
+  } finally {
+    // Reset after a delay
+    setTimeout(() => {
+      isStoppingRef.current = false;
+    }, 2000);
+  }
   }, [
+    projectId,
+    baseUrl,
     currentWorkflowStep,
     updateWorkflowStep,
+    setHasUserStopped,
     setIsWorkflowActive,
     setIsStreamingGeneration,
+    setIsStreamingModification,
+    setIsLoading,
     setStreamingPhase,
     setStreamingMessage,
     setShowCodeStream,
+    setMessages,
+    resetStreamingState,
+    setProjectStatus
   ]);
 
   const handlePromptChange = useCallback(
@@ -2118,11 +2201,16 @@ Your application is now live and ready to use!`,
     )
       return;
 
+    // RESET stop flag when user submits new prompt
+    setHasUserStopped(false);
+
     console.log("🔍 DEBUG handleSubmit - canModify:", canModify);
     console.log(
       "🖼️ DEBUG handleSubmit - selectedImages:",
       selectedImages.length
     );
+    // Reset any error states
+    setError("");
 
     if (canModify && !isWorkflowActive && !isStreamingGeneration) {
       console.log("✅ Using MODIFICATION path");
@@ -2220,6 +2308,7 @@ Your application is now live and ready to use!`,
     startCompleteWorkflow,
     sendModificationRequest,
     setIsLoading,
+    setHasUserStopped,
     setError,
     setMessages,
     setPrompt,
@@ -2502,6 +2591,12 @@ Your application is now live and ready to use!`,
     // This effect handles cases where fromWorkflow state might change after initial mount
     if (!hasInitialized.current) return;
 
+    // PREVENT AUTO-RESTART if user manually stopped
+    if (hasUserStopped) {
+      console.log("🚫 Workflow auto-restart prevented - user manually stopped");
+      return;
+    }
+
     if (
       fromWorkflow &&
       projectId &&
@@ -2539,6 +2634,7 @@ Your application is now live and ready to use!`,
     isStreamingGeneration,
     workflowSteps.length,
     isLoading,
+    hasUserStopped,
   ]);
   // Close upload menu when clicking outside
   useEffect(() => {
