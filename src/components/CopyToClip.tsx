@@ -2,33 +2,32 @@ import { Copy } from "lucide-react";
 import { useState } from "react";
 
 const CopyLinkButton = ({ link }: { link: string }) => {
-  console.log(link);
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000); // Reset after 2s
+      setTimeout(() => setCopied(false), 500); // Reset after 500ms
     } catch (err) {
       console.error("Failed to copy: ", err);
     }
   };
 
   return (
-    <div className="flex flex-col items-center gap-3">
-  <button
-    onClick={handleCopy}
-    className="px-1 py-1 text-gray-800 rounded-lg hover:bg-gray-300 active:scale-95 transition text-xs"
-  >
-    <Copy className="" />
-  </button>
-  {copied && (
-    <span className="text-green-600 text-sm font-medium">
-      ✅ Link copied!
-    </span>
-  )}
-</div>
+    <div className="relative">
+      <button
+        onClick={handleCopy}
+        className="px-1 py-1 text-gray-800 rounded-lg hover:bg-gray-300 active:scale-95 transition text-xs"
+      >
+        <Copy className="" />
+      </button>
+      {copied && (
+        <span className="absolute top-full left-1/2 transform -translate-x-1/2 mt-1 text-success text-sm font-medium whitespace-nowrap z-10 animate-in fade-in-0 zoom-in-95 duration-300">
+          Link copied!
+        </span>
+      )}
+    </div>
 
   );
 };

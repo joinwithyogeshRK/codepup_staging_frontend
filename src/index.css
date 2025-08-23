@@ -321,7 +321,7 @@
 
 /* Icon/Chip helpers */
 .btn-circle-danger {
-  @apply w-4 h-4 bg-red-500 text-white rounded-full text-xs flex items-center justify-center;
+  @apply w-4 h-4 bg-red-500 text-white rounded-full text-[13px] flex items-center justify-center;
 }
 
 /* Tiles */

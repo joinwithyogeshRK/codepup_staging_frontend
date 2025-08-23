@@ -56,6 +56,9 @@ const ChatPage: React.FC = () => {
 
   // Tab state for Preview/Code switching
   const [activeTab, setActiveTab] = useState<'preview' | 'code'>('preview');
+  
+  // Countdown timer state
+  const [countdownTime, setCountdownTime] = useState(7 * 60); // 7 minutes in seconds
 
 const {
   // State
@@ -103,12 +106,25 @@ const {
   setShowUploadMenu,
 } = state;
 
-  // Auto-switch to Preview tab when generation is complete and preview is available (only once)
+  // Auto-switch to Preview tab when generation is complete and preview is available
   useEffect(() => {
+    console.log("🔄 Auto-switch effect triggered:", {
+      previewUrl,
+      isStreamingGeneration,
+      activeTab,
+      shouldSwitch: previewUrl && !isStreamingGeneration && activeTab === 'code'
+    });
+    
+    // Auto-switch to preview when:
+    // 1. Preview URL is available
+    // 2. Generation is not streaming
+    // 3. User is currently on code tab
     if (previewUrl && !isStreamingGeneration && activeTab === 'code') {
+      console.log("✅ Auto-switching to preview tab");
       setActiveTab('preview');
     }
-  }, [previewUrl, isStreamingGeneration]); // Remove activeTab dependency
+    
+  }, [previewUrl, isStreamingGeneration]);
 
  const {
   // Functions
@@ -165,6 +181,16 @@ selectUploadMode,
   useEffect(() => {
     console.log('📁 selectedAssets state changed:', selectedAssets);
   }, [selectedAssets]);
+
+  // Debug effect for previewUrl changes
+  useEffect(() => {
+    console.log('🔗 previewUrl changed:', previewUrl);
+  }, [previewUrl]);
+
+  // Debug effect for streaming generation state
+  useEffect(() => {
+    console.log('🔄 isStreamingGeneration changed:', isStreamingGeneration);
+  }, [isStreamingGeneration]);
 
   // Ensure iframe refreshes when previewUrl changes (new preview or deploy)
   useEffect(() => {
@@ -224,9 +250,14 @@ selectUploadMode,
 
       const deployedUrl = await response.json();
 
-      setShareAbleUrl(deployedUrl);
-      setDeploymentUrl(deployedUrl);
-      setLastDeployTime(new Date());
+       setShareAbleUrl(deployedUrl);
+       setDeploymentUrl(deployedUrl);
+       setLastDeployTime(new Date());
+       
+       // Hide success message after 1 second
+       setTimeout(() => {
+         setDeploymentUrl(null);
+       }, 1000);
 
       // Add success message to chat
       const successMessage = {
@@ -349,10 +380,42 @@ selectUploadMode,
     return generateCacheBustingUrl(previewUrl);
   }, [previewUrl, lastRefreshTime, generateCacheBustingUrl]);
 
+  // Format countdown time as MM:SS
+  const formatCountdown = (seconds: number): string => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
   // Auto-scroll effect
   useEffect(() => {
     scrollToBottom();
   }, [messages.length]);
+
+  // Countdown timer effect
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    
+    if (!previewUrl) {
+      // Start timer when no preview URL
+      setCountdownTime(7 * 60); // Reset to 7 minutes
+      
+      interval = setInterval(() => {
+        setCountdownTime((prev) => {
+          if (prev <= 1) {
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    
+    return () => {
+      if (interval) {
+        clearInterval(interval);
+      }
+    };
+  }, [previewUrl]);
 
   // Determine if we should show code stream prominently
   const shouldShowCodeStream =
@@ -382,47 +445,62 @@ selectUploadMode,
               </a> 
             </div>
             <div className="flex items-center gap-2">
-              {/* Deploy Button */}
-              <button
-                onClick={handleDeploy}
-                disabled={!canDeploy || isDeploying}
-                className={`btn p-1.5 ${
-                  canDeploy && !isDeploying
-                    ? "btn-success"
-                    : deploymentUrl
-                    ? "btn-soft-success"
-                    : "btn-disabled"
-                }`}
-                title={
-                  !projectId
-                    ? "No project available"
-                    : !canDeploy
-                    ? "Project not ready for deployment"
-                    : isDeploying
-                    ? "Deployment in progress..."
-                    : deploymentUrl
-                    ? "Already deployed"
-                    : "Deploy to production"
-                }
-              >
-                {isDeploying ? (
-                  <>
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    Publish...
-                  </>
-                ) : deploymentUrl ? (
-                  <>
-                    <CheckCircle className="w-3 h-3" />
-                    Live
-                  </>
-                ) : (
-                  <>
-                    <Rocket className="w-3 h-3" />
-                    Publish
-                  </>
-                )}
-              </button>
-              <CopyLinkButton link={shareAbleUrl} />
+               {/* Deploy Button */}
+               <div className="relative">
+                 <button
+                   onClick={handleDeploy}
+                   disabled={!canDeploy || isDeploying}
+                   className={`btn p-1.5 ${
+                     canDeploy && !isDeploying
+                       ? "btn-success"
+                       : deploymentUrl
+                       ? "btn-soft-success"
+                       : "btn-disabled"
+                   }`}
+                   title={
+                     !projectId
+                       ? "No project available"
+                       : !canDeploy
+                       ? "Project not ready for deployment"
+                       : isDeploying
+                       ? "Deployment in progress..."
+                       : deploymentUrl
+                       ? "Already deployed"
+                       : "Deploy to production"
+                   }
+                 >
+                   {isDeploying ? (
+                     <>
+                       <Loader2 className="w-3 h-3 animate-spin" />
+                       Publish...
+                     </>
+                   ) : deploymentUrl ? (
+                     <>
+                       <CheckCircle className="w-3 h-3" />
+                       Live
+                     </>
+                   ) : (
+                     <>
+                       <Rocket className="w-3 h-3" />
+                       Publish
+                     </>
+                   )}
+                 </button>
+                 {/* Temporary Success Notification */}
+                 {deploymentUrl && (
+                   <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 z-20">
+                     <div className="bg-green-100 border border-green-300 rounded-lg px-3 py-2 shadow-lg animate-in fade-in-0 zoom-in-95 duration-300">
+                       <div className="flex items-center gap-2">
+                         <CheckCircle className="w-4 h-4 text-green-600" />
+                         <span className="text-sm font-medium text-green-800">
+                           Production Deployed
+                         </span>
+                       </div>
+                     </div>
+                   </div>
+                 )}
+               </div>
+               <CopyLinkButton link={shareAbleUrl} />
               <button
                 onClick={clearConversation}
                 className="icon-btn"
@@ -456,54 +534,28 @@ selectUploadMode,
             </div>
           </div>
 
-          {/* Deployment Status Bar */}
-          {(deploymentUrl || deployError || lastDeployTime) && (
-            <div className="mt-3 alert p-2">
-              {deploymentUrl && (
-                <div className="alert alert-success p-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <CheckCircle className="w-3 h-3 text-success-weak" />
-                    <span className="text-xs font-medium text-success-weak">
-                      Production Deployed
-                    </span>
-                  </div>
-                  <a
-                    href={deploymentUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs link-success break-all"
-                  >
-                    {deploymentUrl}
-                  </a>
-                  {lastDeployTime && (
-                    <div className="text-xs text-success mt-1">
-                      Deployed: {lastDeployTime.toLocaleTimeString()}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {deployError && (
-                <div className="alert alert-error p-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <AlertCircle className="w-3 h-3 text-danger-weak" />
-                    <span className="text-xs font-medium text-danger-weak">
-                      Deployment Error
-                    </span>
-                  </div>
-                  <p className="text-xs text-danger-weak break-words">
-                    {deployError}
-                  </p>
-                  <button
-                    onClick={() => setDeployError(null)}
-                    className="text-xs text-danger-weak hover:text-danger mt-1 underline"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+           {/* Deployment Status Bar */}
+           {deployError && (
+             <div className="mt-3 alert p-2">
+               <div className="alert alert-error p-2">
+                 <div className="flex items-center gap-2 mb-1">
+                   <AlertCircle className="w-3 h-3 text-danger-weak" />
+                   <span className="text-xs font-medium text-danger-weak">
+                     Deployment Error
+                   </span>
+                 </div>
+                 <p className="text-xs text-danger-weak break-words">
+                   {deployError}
+                 </p>
+                 <button
+                   onClick={() => setDeployError(null)}
+                   className="text-xs text-danger-weak hover:text-danger mt-1 underline"
+                 >
+                   Dismiss
+                 </button>
+               </div>
+             </div>
+           )}
         </div>
 
         {/* Server Status */}
@@ -521,30 +573,8 @@ selectUploadMode,
           </div>
         )}
 
-        {/* Messages Area */}
-        <div className="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-4 flex flex-col">
-          {/* Error Display */}
-          {error && (
-            <div className="alert alert-error">
-              <p className="text-danger text-sm break-words">{error}</p>
-              {error.includes("Cannot connect") && (
-                <button
-                  onClick={retryConnection}
-                  disabled={isRetrying}
-                  className="mt-2 btn-danger-soft"
-                >
-                  {isRetrying ? (
-                    <>
-                      <Loader2 className="w-3 h-3 animate-spin inline mr-1" />
-                      Retrying...
-                    </>
-                  ) : (
-                    "Retry Connection"
-                  )}
-                </button>
-              )}
-            </div>
-          )}
+                 {/* Messages Area */}
+         <div className="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-4 flex flex-col">
 
           {/* Messages */}
           {messages.length === 0 &&
@@ -615,58 +645,7 @@ selectUploadMode,
               )}
             </div>
           ) : (
-            <>
-              {/* Live Streaming Display */}
-              {isStreamingModification && streamingData && (
-                <div className="stream-panel stream-panel-gradient mr-4 mb-4">
-                  {/* Header with live indicator */}
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-6 h-6 bg-primary-ghost rounded-full flex items-center justify-center">
-                      <div className="w-2 h-2 bg-primary-weak rounded-full animate-pulse"></div>
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-medium text-strong">🔴 Live Stream</h3>
-                      <p className="text-xs text-body">
-                        Real-time modification progress
-                      </p>
-                    </div>
-                    <div className="text-xs text-muted">
-                      {new Date(streamingData.timestamp).toLocaleTimeString()}
-                    </div>
-                  </div>
-
-                  {/* Live Stream Output */}
-                  <div className="bg-surface-60 rounded-lg p-3 font-mono text-xs">
-                    <div className="text-success-weak mb-2">
-                      📡 Latest Event: {streamingData.type}
-                    </div>
-
-                    {/* Show raw streaming data */}
-                    <div className="text-body whitespace-pre-wrap break-all max-h-32 overflow-y-auto">
-                      {JSON.stringify(streamingData, null, 2)}
-                    </div>
-
-                    {/* Quick status line */}
-                    <div className="mt-2 pt-2 border-t border-strong text-primary-weak">
-                      <div>
-                        Phase:{" "}
-                        {streamingData.phase || streamingData.type || "Unknown"}
-                      </div>
-                      <div>
-                        Message: {streamingData.message || "Processing..."}
-                      </div>
-                      {streamingData.percentage !== undefined && (
-                        <div>
-                          Progress: {Math.round(streamingData.percentage)}%
-                        </div>
-                      )}
-                      {streamingData.currentFile && (
-                        <div>File: {streamingData.currentFile}</div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
+                         <>
               {messages
                 .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
                 .map((message) => (
@@ -810,28 +789,28 @@ selectUploadMode,
           Clear all
         </button>
       </div>
-      <div className="flex gap-2 overflow-x-auto">
+      <div className="flex gap-2 overflow-visible">
         {uploadMode === 'images' ? (
           // Image previews
           selectedImages.map((image, index) => (
-            <div key={index} className="relative flex-shrink-0">
+            <div key={index} className="relative flex-shrink-0 overflow-visible">
               <img
                 src={URL.createObjectURL(image)}
                 alt={`Preview ${index + 1}`}
                 className="w-12 h-12 object-cover rounded border border-strong"
               />
-              <button
-                onClick={() => removeImage(index)}
-                className="absolute -top-1 -right-1 btn-circle-danger"
-              >
-                ×
-              </button>
+                <button
+                 onClick={() => removeImage(index)}
+                 className="absolute -top-1 -right-1 btn-circle-danger z-10"
+               >
+                 ×
+               </button>
             </div>
           ))
         ) : (
           // Asset previews
           selectedAssets.map((asset, index) => (
-            <div key={index} className="relative flex-shrink-0">
+            <div key={index} className="relative flex-shrink-0 overflow-visible">
               <div className="w-12 h-12 bg-tile rounded border border-strong flex items-center justify-center">
                 {asset.type.startsWith('image/') ? (
                   <img
@@ -845,12 +824,12 @@ selectUploadMode,
                   </span>
                 )}
               </div>
-              <button
-                onClick={() => removeAsset(index)}
-                className="absolute -top-1 -right-1 btn-circle-danger"
-              >
-                ×
-              </button>
+               <button
+                 onClick={() => removeAsset(index)}
+                 className="absolute -top-1 -right-1 btn-circle-danger z-10"
+               >
+                 ×
+               </button>
             </div>
           ))
         )}
@@ -942,12 +921,12 @@ selectUploadMode,
       <Plus className="w-4 h-4 text-muted" />
     </button>
 
-    {/* Dropdown Menu */}
-    {showUploadMenu && (
-      <div className="absolute bottom-full right-0 mb-2 dropdown py-1 min-w-[140px]">
-        {/* Clipboard Image Header */}
-        {clipboardImage && (
-          <div className="px-3 py-2 border-b border-strong">
+         {/* Dropdown Menu */}
+     {showUploadMenu && (
+       <div className="absolute bottom-full right-0 mb-2 dropdown py-1 min-w-[140px] animate-in fade-in-0 zoom-in-95 duration-200 origin-bottom-right">
+                 {/* Clipboard Image Header */}
+         {clipboardImage && (
+           <div className="px-3 py-2 border-b border-strong animate-in fade-in-0 slide-in-from-top-2 duration-200">
             <div className="text-xs text-muted mb-2">📋 Clipboard Image Detected</div>
             <div className="flex items-center gap-2 mb-2">
               <img
@@ -1088,7 +1067,10 @@ selectUploadMode,
             <div className="flex items-center">
               <div className="flex bg-subtle rounded-lg p-1 border border-default">
                 <button
-                  onClick={() => setActiveTab('preview')}
+                  onClick={() => {
+                    console.log("🖱️ Preview tab clicked, current activeTab:", activeTab);
+                    setActiveTab('preview');
+                  }}
                   className={`px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
                     activeTab === 'preview'
                       ? 'bg-white text-strong shadow-sm border border-default'
@@ -1098,7 +1080,10 @@ selectUploadMode,
                   Preview
                 </button>
                 <button
-                  onClick={() => setActiveTab('code')}
+                  onClick={() => {
+                    console.log("🖱️ Code tab clicked, current activeTab:", activeTab);
+                    setActiveTab('code');
+                  }}
                   className={`px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
                     activeTab === 'code'
                       ? 'bg-white text-strong shadow-sm border border-default'
@@ -1110,6 +1095,7 @@ selectUploadMode,
               </div>
             </div>
             <div className="flex items-center gap-4">
+              
               {previewUrl && (
                 <a
                   href={previewUrl}
@@ -1199,9 +1185,21 @@ selectUploadMode,
                       <h3 className="text-lg font-semibold text-strong mb-2">
                         Preview Not Available Yet
                       </h3>
-                      <p className="text-muted mb-4 text-sm leading-relaxed">
-                        Preview will be shown after generation. Please wait 5-7 mins. We'll email you when generation is completed.
-                      </p>
+                                             <p className="text-muted mb-4 text-sm leading-relaxed">
+                         Preview will be shown after generation. Please wait 5-7 mins. We'll email you when generation is completed.
+                       </p>
+                       
+                        {/* Countdown Timer */}
+                        {!previewUrl && countdownTime > 0 && (
+                          <div className="text-center">
+                            <div className="text-6xl font-bold text-primary mb-2 font-mono">
+                              {formatCountdown(countdownTime)}
+                            </div>
+                            <p className="text-sm text-muted">
+                              Time remaining until preview is ready
+                            </p>
+                          </div>
+                          )}
                     </div>
                   </div>
                 )}

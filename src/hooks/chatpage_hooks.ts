@@ -981,9 +981,7 @@ export const useChatPageLogic = (
 
             const completionMessage: Message = {
               id: `completion-${Date.now()}`,
-              content: `🎉 **Application Created Successfully!**
-**Live URL**: [View Application](${data.result.previewUrl})
-Your application is now live and ready to use!`,
+              content: `🎉 **Application Created Successfully!**`,
               type: "assistant",
               timestamp: new Date(),
             };
