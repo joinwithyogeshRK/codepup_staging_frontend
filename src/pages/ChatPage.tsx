@@ -525,17 +525,18 @@ selectUploadMode,
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
+              {/* Commented out Stop process button
               {(isStreamingGeneration || isStreamingModification) && (
                 <button
                   onClick={stopWorkflow}
-                  className="icon-btn-danger"
+                  className="icon-btn-danger
                   disabled={hasUserStopped}
                   title="Stop process"
                 >
-                  {/* {hasUserStopped ? "Stopping..." : "Stop Process"} */}
                   <Activity className="w-4 h-4" />
                 </button>
               )}
+              */}
               {isServerHealthy === false && (
                 <button
                   onClick={retryConnection}
@@ -1021,8 +1022,121 @@ selectUploadMode,
     )}
   </div>
 </div>
+<div className="relative flex items-center">
+  <button
+    onClick={() => {
+      // Only handleSubmit if idle + ready
+      if (
+        prompt.trim() &&
+        !isLoading &&
+        !isWorkflowActive &&
+        !isModifying &&
+        !isStreamingResponse &&
+        !isStreamingGeneration &&
+        !isStreamingModification
+      ) {
+        handleSubmit();
+      }
+      // Only stopWorkflow if streaming
+      else if (
+        isStreamingResponse ||
+        isStreamingGeneration ||
+        isStreamingModification
+      ) {
+        stopWorkflow();
+      }
+      // Else: Do nothing (button is disabled)
+    }}
+    disabled={
+      // Disable if:
+      // - No prompt when idle
+      // - Running but NOT streaming (user can't click)
+      // - Stopping (after user clicked, but process not yet stopped)
+      !(
+        prompt.trim() &&
+        !isLoading &&
+        !isWorkflowActive &&
+        !isModifying &&
+        !isStreamingResponse &&
+        !isStreamingGeneration &&
+        !isStreamingModification
+      ) &&
+      !(
+        isStreamingResponse ||
+        isStreamingGeneration ||
+        isStreamingModification
+      ) &&
+      hasUserStopped
+    }
+    className={`
+      absolute bottom-2 right-2 rounded-md w-7.5 h-7.5 transition-colors duration-200
+      flex items-center justify-center
+      ${
+        // Always show border, but color changes with state
+        isStreamingResponse || isStreamingGeneration || isStreamingModification
+          ? "border-gray-400 bg-gray-400/10"
+          : prompt.trim() && !isLoading && !isWorkflowActive && !isModifying
+            ? "border-gray-500 bg-gray-500/10 hover:bg-gray-500/20"
+            : "border-gray-300 bg-gray-300/10"
+      }
+      group
+      overflow-hidden
+      shadow-md
+      z-10
+      btn-neutral
+    `}
+    title={
+      isStreamingResponse || isStreamingGeneration || isStreamingModification
+        ? "Stop process"
+        : "Send message"
+    }
+  >
+    {/* Spinner visible ONLY if process is running but NOT streaming */}
+    <span
+      className={`z-20 absolute inset-0 flex items-center justify-center ${
+        (isLoading || isWorkflowActive || isModifying) &&
+        !(
+          isStreamingResponse ||
+          isStreamingGeneration ||
+          isStreamingModification
+        )
+          ? "opacity-100"
+          : "opacity-0 pointer-events-none"
+      }`}
+    >
+      <Loader2 className="w-3 h-3 animate-spin" />
+    </span>
 
-            {/* SEND BUTTON - THIS WAS MISSING! */}
+    {/* Dark stable circle visible ONLY if streaming (user can stop) */}
+    <span
+      className={`z-20 absolute inset-0 flex items-center justify-center ${
+        isStreamingResponse || isStreamingGeneration || isStreamingModification
+          ? "opacity-100 flex items-center justify-center"
+          : "opacity-0 pointer-events-none"
+      }`}
+    >
+      <span className="w-3 h-3 bg-gray-500 rounded-sm" />
+    </span>
+
+    {/* Send icon visible ONLY if idle & ready */}
+    <span
+      className={`z-20 absolute inset-0 flex items-center justify-center ${
+        !isLoading &&
+        !isWorkflowActive &&
+        !isModifying &&
+        !isStreamingResponse &&
+        !isStreamingGeneration &&
+        !isStreamingModification
+          ? "opacity-100"
+          : "opacity-0 pointer-events-none"
+      }`}
+    >
+      <Send className="w-4 h-4" />
+    </span>
+  </button>
+</div>
+
+            {/* SEND BUTTON - THIS WAS MISSING! 
             <button
               onClick={handleSubmit}
               disabled={
@@ -1067,7 +1181,7 @@ selectUploadMode,
               ) : (
                 <Send className="w-4 h-4" />
               )}
-            </button>
+            </button> */}
           </div>
 
           <div className="flex items-center justify-between mt-2 text-xs text-muted">
