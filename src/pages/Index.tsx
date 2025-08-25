@@ -863,8 +863,10 @@ const Index = () => {
         formData.append("userId", dbUser!.id.toString());
         formData.append("projectId", projectId.toString());
         formData.append(
-        "scope",
-        projects.find(p => p.id === projectId)?.scope || selectedProjectType || "frontend"
+          "scope",
+          projects.find((p) => p.id === projectId)?.scope ||
+            selectedProjectType ||
+            "frontend"
         );
 
         selectedImages.forEach((image) => {
@@ -1032,7 +1034,10 @@ const Index = () => {
     }
 
     // Check if Supabase config is required and valid
-    if (selectedProjectType === "fullstack" && (!supabaseConfig || !isConfigValid)) {
+    if (
+      selectedProjectType === "fullstack" &&
+      (!supabaseConfig || !isConfigValid)
+    ) {
       setShowSupabaseConfig(true);
       return;
     }
@@ -2136,7 +2141,8 @@ const Index = () => {
                           value={prompt}
                           onChange={handlePromptChange}
                           placeholder={
-                            selectedProjectType === "fullstack" && !isConfigValid
+                            selectedProjectType === "fullstack" &&
+                            !isConfigValid
                               ? "Configure backend settings first to create projects..."
                               : "Describe your app idea in detail... (Ctrl/Cmd + Enter to choose project type)"
                           }
@@ -2165,7 +2171,10 @@ const Index = () => {
                           className="btn-main-action"
                           onClick={handleSubmit}
                           disabled={
-                            isLoading || !prompt.trim() || (selectedProjectType === "fullstack" && !isConfigValid)
+                            isLoading ||
+                            !prompt.trim() ||
+                            (selectedProjectType === "fullstack" &&
+                              !isConfigValid)
                           }
                         >
                           <motion.span
@@ -2202,7 +2211,8 @@ const Index = () => {
                                   ? "Analyzing..."
                                   : "Creating Project..."}
                               </>
-                            ) : (selectedProjectType === "fullstack" && !isConfigValid) ? (
+                            ) : selectedProjectType === "fullstack" &&
+                              !isConfigValid ? (
                               "Configure Backend First"
                             ) : workflowActive ? (
                               <>

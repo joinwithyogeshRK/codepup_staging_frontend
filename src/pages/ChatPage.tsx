@@ -1,9 +1,15 @@
 // components/ChatPage.tsx - COMBINED WITH ALL FUNCTIONALITIES
 
-import React, { useContext, useEffect, useState, useCallback, useRef } from "react";
+import React, {
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
 import { MyContext } from "../context/FrontendStructureContext";
-import ReactMarkdown from 'react-markdown'; // For rendering markdown in chat messages
-import remarkGfm from 'remark-gfm'; // GitHub Flavored Markdown support
+import ReactMarkdown from "react-markdown"; // For rendering markdown in chat messages
+import remarkGfm from "remark-gfm"; // GitHub Flavored Markdown support
 import {
   Send,
   Code,
@@ -59,51 +65,54 @@ const ChatPage: React.FC = () => {
   // Countdown timer state
   const [countdownTime, setCountdownTime] = useState(7 * 60); // 7 minutes in seconds
 
-const {
-  // State
-  messages,
-  prompt,
-  isLoading,
-  previewUrl,
-  error,
-  projectStatus,
-  isStreamingResponse,
-  isServerHealthy,
-  isRetrying,
-  currentProject,
-  isWorkflowActive,
-  currentWorkflowStep,
-  workflowProgress,
-  workflowSteps,
-  isNavigating,
-  isStreamingGeneration,
-  streamingProgress,
-  streamingPhase,
-  streamingMessage,
-  streamingStats,
-  showStreamingDetails,
-  streamingCodeContent,
-  generatedFiles,
-  currentGeneratingFile,
-  showCodeStream,
-  currentProjectInfo,
-  streamingData,
-  isStreamingModification,
-  isModifying,
-  projectScope,
-  selectedImages, setSelectedImages,
-  fileInputRef,
-  // NEW: Add asset state
-  selectedAssets, setSelectedAssets,
-  assetInputRef,
-  uploadMode,
-  clipboardImage, setClipboardImage,
-  setPreviewUrl,
-  setMessages,
-  setError,
-  showUploadMenu,
-  setShowUploadMenu,
-} = state;
+  const {
+    // State
+    messages,
+    prompt,
+    isLoading,
+    previewUrl,
+    error,
+    projectStatus,
+    isStreamingResponse,
+    isServerHealthy,
+    isRetrying,
+    currentProject,
+    isWorkflowActive,
+    currentWorkflowStep,
+    workflowProgress,
+    workflowSteps,
+    isNavigating,
+    isStreamingGeneration,
+    streamingProgress,
+    streamingPhase,
+    streamingMessage,
+    streamingStats,
+    showStreamingDetails,
+    streamingCodeContent,
+    generatedFiles,
+    currentGeneratingFile,
+    showCodeStream,
+    currentProjectInfo,
+    streamingData,
+    isStreamingModification,
+    isModifying,
+    projectScope,
+    selectedImages,
+    setSelectedImages,
+    fileInputRef,
+    // NEW: Add asset state
+    selectedAssets,
+    setSelectedAssets,
+    assetInputRef,
+    uploadMode,
+    clipboardImage,
+    setClipboardImage,
+    setPreviewUrl,
+    setMessages,
+    setError,
+    showUploadMenu,
+    setShowUploadMenu,
+  } = state;
 
   // Auto-switch to Preview tab when generation is complete and preview is available
   useEffect(() => {
@@ -159,7 +168,7 @@ selectUploadMode,
     const handleClickOutside = (event: MouseEvent) => {
       if (showUploadMenu) {
         const target = event.target as Element;
-        const uploadButton = target.closest('[data-upload-menu]');
+        const uploadButton = target.closest("[data-upload-menu]");
         if (!uploadButton) {
           setShowUploadMenu(false);
           // Clear clipboard image when menu is closed
@@ -170,15 +179,15 @@ selectUploadMode,
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [showUploadMenu, setShowUploadMenu, clipboardImage, setClipboardImage]);
 
   // Debug effect for selectedAssets
   useEffect(() => {
-    console.log('📁 selectedAssets state changed:', selectedAssets);
+    console.log("📁 selectedAssets state changed:", selectedAssets);
   }, [selectedAssets]);
 
   // Debug effect for previewUrl changes
@@ -201,11 +210,11 @@ selectUploadMode,
 
   // Ensure iframe refreshes after a modification completes even if the URL stays identical
   useEffect(() => {
-    if (!isStreamingModification && streamingData?.type === 'complete') {
+    if (!isStreamingModification && streamingData?.type === "complete") {
       setLastRefreshTime(Date.now());
     }
   }, [isStreamingModification, streamingData?.type]);
-  
+
   // Deploy function
   const handleDeploy = useCallback(async () => {
     if (!projectId) {
@@ -440,10 +449,17 @@ selectUploadMode,
         <div className="header-bar">
           <div className="flex items-center justify-between w-full">
             <div>
-              <a href="/" className="text-xl font-semibold text-strong flex items-center gap-2">
-              <img src="/favicon.ico" alt="CodePup Logo" className="w-8 h-8 object-contain" />
+              <a
+                href="/"
+                className="text-xl font-semibold text-strong flex items-center gap-2"
+              >
+                <img
+                  src="/favicon.ico"
+                  alt="CodePup Logo"
+                  className="w-8 h-8 object-contain"
+                />
                 CodePup
-              </a> 
+              </a>
             </div>
             <div className="flex items-center gap-2">
                {/* Deploy Button */}
@@ -655,7 +671,9 @@ selectUploadMode,
                   <div
                     key={message.id}
                     className={`${
-                      message.type === "user" ? "message-user" : "message-assistant"
+                      message.type === "user"
+                        ? "message-user"
+                        : "message-assistant"
                     }`}
                   >
                     <div className="flex items-start gap-2">
@@ -687,13 +705,13 @@ selectUploadMode,
                       <div className="text-strong text-sm flex-1 min-w-0 overflow-hidden">
                         <div className="whitespace-pre-wrap break-words word-wrap-break-word overflow-wrap-anywhere">
                           {/* Render message content as markdown with custom styling */}
-                          <ReactMarkdown 
+                          <ReactMarkdown
                             remarkPlugins={[remarkGfm]}
                             components={{
                               // Links - blue with hover effect
-                              a: ({children, ...props}) => (
-                                <a 
-                                  {...props} 
+                              a: ({ children, ...props }) => (
+                                <a
+                                  {...props}
                                   className="md-link"
                                   target="_blank"
                                   rel="noopener noreferrer"
@@ -702,35 +720,41 @@ selectUploadMode,
                                 </a>
                               ),
                               // Bold text - white and semibold
-                              strong: ({children, ...props}) => (
+                              strong: ({ children, ...props }) => (
                                 <strong {...props} className="md-strong">
                                   {children}
                                 </strong>
                               ),
                               // Headers - white with proper spacing
-                              h1: ({children, ...props}) => (
+                              h1: ({ children, ...props }) => (
                                 <h1 {...props} className="md-h1">
                                   {children}
                                 </h1>
                               ),
-                              h2: ({children, ...props}) => (
+                              h2: ({ children, ...props }) => (
                                 <h2 {...props} className="md-h2">
                                   {children}
                                 </h2>
                               ),
                               // Lists - bullet and numbered with spacing
-                              ul: ({children, ...props}) => (
-                                <ul {...props} className="list-disc list-inside mb-2 space-y-1">
+                              ul: ({ children, ...props }) => (
+                                <ul
+                                  {...props}
+                                  className="list-disc list-inside mb-2 space-y-1"
+                                >
                                   {children}
                                 </ul>
                               ),
-                              ol: ({children, ...props}) => (
-                                <ol {...props} className="list-decimal list-inside mb-2 space-y-1">
+                              ol: ({ children, ...props }) => (
+                                <ol
+                                  {...props}
+                                  className="list-decimal list-inside mb-2 space-y-1"
+                                >
                                   {children}
                                 </ol>
                               ),
                               // Code - inline and block with dark background
-                              code: ({children, className, ...props}) => {
+                              code: ({ children, className, ...props }) => {
                                 const isInline = !className;
                                 return isInline ? (
                                   <code {...props} className="code-inline">
@@ -743,7 +767,7 @@ selectUploadMode,
                                 );
                               },
                               // Blockquotes - left border with italic text
-                              blockquote: ({children, ...props}) => (
+                              blockquote: ({ children, ...props }) => (
                                 <blockquote {...props} className="blockquote">
                                   {children}
                                 </blockquote>
@@ -772,157 +796,159 @@ selectUploadMode,
         </div>
 
         {/* Input Area */}
-     
-<div className="p-4 bg-surface-weak backdrop-blur-sm border-t border-default">
-  {/* File Preview Area - Shows images or assets based on upload mode */}
-  {((uploadMode === 'images' && selectedImages.length > 0) || 
-    (uploadMode === 'assets' && selectedAssets.length > 0)) && (
-    <div className="mb-3 p-2 bg-subtle rounded-lg border border-default">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-xs text-body">
-          {uploadMode === 'images' 
-            ? `${selectedImages.length} image${selectedImages.length > 1 ? "s" : ""} selected`
-            : `${selectedAssets.length} asset${selectedAssets.length > 1 ? "s" : ""} selected`
-          }
-        </span>
-        <button
-          onClick={() => uploadMode === 'images' ? clearSelectedImages() : clearSelectedAssets()}
-          className="text-xs text-danger hover:text-danger-weak"
-        >
-          Clear all
-        </button>
-      </div>
-      <div className="flex gap-2 overflow-visible">
-        {uploadMode === 'images' ? (
-          // Image previews
-          selectedImages.map((image, index) => (
-            <div key={index} className="relative flex-shrink-0 overflow-visible">
-              <img
-                src={URL.createObjectURL(image)}
-                alt={`Preview ${index + 1}`}
-                className="w-12 h-12 object-cover rounded border border-strong"
-              />
+
+        <div className="p-4 bg-surface-weak backdrop-blur-sm border-t border-default">
+          {/* File Preview Area - Shows images or assets based on upload mode */}
+          {((uploadMode === "images" && selectedImages.length > 0) ||
+            (uploadMode === "assets" && selectedAssets.length > 0)) && (
+            <div className="mb-3 p-2 bg-subtle rounded-lg border border-default">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-body">
+                  {uploadMode === "images"
+                    ? `${selectedImages.length} image${
+                        selectedImages.length > 1 ? "s" : ""
+                      } selected`
+                    : `${selectedAssets.length} asset${
+                        selectedAssets.length > 1 ? "s" : ""
+                      } selected`}
+                </span>
                 <button
-                 onClick={() => removeImage(index)}
-                 className="absolute -top-1 -right-1 btn-circle-danger z-10"
-               >
-                 ×
-               </button>
-            </div>
-          ))
-        ) : (
-          // Asset previews
-          selectedAssets.map((asset, index) => (
-            <div key={index} className="relative flex-shrink-0 overflow-visible">
-              <div className="w-12 h-12 bg-tile rounded border border-strong flex items-center justify-center">
-                {asset.type.startsWith('image/') ? (
-                  <img
-                    src={URL.createObjectURL(asset)}
-                    alt={asset.name}
-                    className="w-full h-full object-cover rounded"
-                  />
-                ) : (
-                  <span className="text-xs text-body font-mono">
-                    {asset.name.split('.').pop()?.toUpperCase() || 'FILE'}
-                  </span>
-                )}
+                  onClick={() =>
+                    uploadMode === "images"
+                      ? clearSelectedImages()
+                      : clearSelectedAssets()
+                  }
+                  className="text-xs text-danger hover:text-danger-weak"
+                >
+                  Clear all
+                </button>
               </div>
-               <button
-                 onClick={() => removeAsset(index)}
-                 className="absolute -top-1 -right-1 btn-circle-danger z-10"
-               >
-                 ×
-               </button>
+              <div className="flex gap-2 overflow-visible">
+                {uploadMode === "images"
+                  ? // Image previews
+                    selectedImages.map((image, index) => (
+                      <div key={index} className="relative flex-shrink-0 overflow-visible">
+                        <img
+                          src={URL.createObjectURL(image)}
+                          alt={`Preview ${index + 1}`}
+                          className="w-12 h-12 object-cover rounded border border-strong"
+                        />
+                          <button
+                           onClick={() => removeImage(index)}
+                           className="absolute -top-1 -right-1 btn-circle-danger z-10"
+                         >
+                           ×
+                         </button>
+                      </div>
+                    ))
+                  : // Asset previews
+                    selectedAssets.map((asset, index) => (
+                      <div key={index} className="relative flex-shrink-0 overflow-visible">
+                        <div className="w-12 h-12 bg-tile rounded border border-strong flex items-center justify-center">
+                          {asset.type.startsWith("image/") ? (
+                            <img
+                              src={URL.createObjectURL(asset)}
+                              alt={asset.name}
+                              className="w-full h-full object-cover rounded"
+                            />
+                          ) : (
+                            <span className="text-xs text-body font-mono">
+                              {asset.name.split(".").pop()?.toUpperCase() ||
+                                "FILE"}
+                            </span>
+                          )}
+                        </div>
+                         <button
+                           onClick={() => removeAsset(index)}
+                           className="absolute -top-1 -right-1 btn-circle-danger z-10"
+                         >
+                           ×
+                         </button>
+                      </div>
+                    ))}
+              </div>
             </div>
-          ))
-        )}
-      </div>
-    </div>
-  )}
+          )}
 
-  <div className="relative">
-    
-    
-    <textarea
-      className="input pr-32"
-      value={prompt}
-      onChange={handlePromptChange}
-      onKeyPress={handleKeyPress}
-      onPaste={handlePaste}
-      placeholder={
-        isServerHealthy === false
-          ? "Server offline..."
-          : isWorkflowActive || isStreamingGeneration
-          ? "Workflow in progress..."
-          : isModifying || isStreamingModification
-          ? "Modification in progress..."
-          : isDeploying
-          ? "Deployment in progress..."
-          : uploadMode === 'images'
-          ? "Describe your project or changes... (Images mode)"
-          : "Describe your project or changes... (Assets mode)"
-      }
-      rows={2}
-      disabled={
-        isLoading ||
-        projectStatus === "loading" ||
-        projectStatus === "fetching" ||
-        isStreamingResponse ||
-        isStreamingGeneration ||
-        isWorkflowActive ||
-        isNavigating ||
-        isServerHealthy === false ||
-        isModifying ||
-        isStreamingModification ||
-        isDeploying
-      }
-      maxLength={1000}
-    />
+          <div className="relative">
+            <textarea
+              className="input pr-32"
+              value={prompt}
+              onChange={handlePromptChange}
+              onKeyPress={handleKeyPress}
+              onPaste={handlePaste}
+              placeholder={
+                isServerHealthy === false
+                  ? "Server offline..."
+                  : isWorkflowActive || isStreamingGeneration
+                  ? "Workflow in progress..."
+                  : isModifying || isStreamingModification
+                  ? "Modification in progress..."
+                  : isDeploying
+                  ? "Deployment in progress..."
+                  : uploadMode === "images"
+                  ? "Describe your project or changes... (Images mode)"
+                  : "Describe your project or changes... (Assets mode)"
+              }
+              rows={2}
+              disabled={
+                isLoading ||
+                projectStatus === "loading" ||
+                projectStatus === "fetching" ||
+                isStreamingResponse ||
+                isStreamingGeneration ||
+                isWorkflowActive ||
+                isNavigating ||
+                isServerHealthy === false ||
+                isModifying ||
+                isStreamingModification ||
+                isDeploying
+              }
+              maxLength={1000}
+            />
 
+            {/* File Upload Inputs */}
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleImageSelect}
+              accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml,image/ico,image/x-icon,image/vnd.microsoft.icon,image/bmp,image/tiff"
+              multiple
+              className="hidden"
+            />
+            <input
+              type="file"
+              ref={assetInputRef}
+              onChange={handleAssetSelect}
+              accept="image/*,application/pdf,text/plain,application/json,audio/*,video/*,font/*,text/css,application/javascript,application/zip"
+              multiple
+              className="hidden"
+            />
 
-
-    {/* File Upload Inputs */}
-    <input
-      type="file"
-      ref={fileInputRef}
-      onChange={handleImageSelect}
-      accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml,image/ico,image/x-icon,image/vnd.microsoft.icon,image/bmp,image/tiff"
-      multiple
-      className="hidden"
-    />
-    <input
-      type="file"
-      ref={assetInputRef}
-      onChange={handleAssetSelect}
-      accept="image/*,application/pdf,text/plain,application/json,audio/*,video/*,font/*,text/css,application/javascript,application/zip"
-      multiple
-      className="hidden"
-    />
-
-    {/* Upload Button */}
-<div className="absolute bottom-2 right-12" data-upload-menu>
-  <div className="relative">
-    {/* Upload Menu Button */}
-    <button
-      onClick={toggleUploadMenu}
-      disabled={
-        isLoading ||
-        projectStatus === "loading" ||
-        projectStatus === "fetching" ||
-        isStreamingResponse ||
-        isStreamingGeneration ||
-        isWorkflowActive ||
-        isNavigating ||
-        isServerHealthy === false ||
-        isModifying ||
-        isStreamingModification ||
-        isDeploying
-      }
-      className="btn-neutral"
-      title="Add files"
-    >
-      <Plus className="w-4 h-4 text-muted" />
-    </button>
+            {/* Upload Button */}
+            <div className="absolute bottom-2 right-12" data-upload-menu>
+              <div className="relative">
+                {/* Upload Menu Button */}
+                <button
+                  onClick={toggleUploadMenu}
+                  disabled={
+                    isLoading ||
+                    projectStatus === "loading" ||
+                    projectStatus === "fetching" ||
+                    isStreamingResponse ||
+                    isStreamingGeneration ||
+                    isWorkflowActive ||
+                    isNavigating ||
+                    isServerHealthy === false ||
+                    isModifying ||
+                    isStreamingModification ||
+                    isDeploying
+                  }
+                  className="btn-neutral"
+                  title="Add files"
+                >
+                  <Plus className="w-4 h-4 text-muted" />
+                </button>
 
          {/* Dropdown Menu */}
      {showUploadMenu && (
@@ -996,72 +1022,72 @@ selectUploadMode,
   </div>
 </div>
 
-    {/* SEND BUTTON - THIS WAS MISSING! */}
-    <button
-      onClick={handleSubmit}
-      disabled={
-        !prompt.trim() ||
-        isLoading ||
-        projectStatus === "loading" ||
-        projectStatus === "fetching" ||
-        isStreamingResponse ||
-        isStreamingGeneration ||
-        isWorkflowActive ||
-        isNavigating ||
-        isServerHealthy === false ||
-        isModifying ||
-        isStreamingModification ||
-        isDeploying
-      }
-      className={`absolute bottom-2 right-2 p-1.5 rounded-lg transition-colors duration-200 ${
-        prompt.trim() && 
-        !isLoading && 
-        projectStatus !== "loading" && 
-        projectStatus !== "fetching" && 
-        !isStreamingResponse && 
-        !isStreamingGeneration && 
-        !isWorkflowActive && 
-        !isNavigating && 
-        isServerHealthy !== false && 
-        !isModifying && 
-        !isStreamingModification && 
-        !isDeploying
-          ? 'btn btn-primary'
-          : 'btn btn-inert'
-      }`}
-      title="Send message"
-    >
-      {isLoading || 
-       isStreamingResponse || 
-       isStreamingGeneration || 
-       isWorkflowActive || 
-       isModifying || 
-       isStreamingModification ? (
-        <Loader2 className="w-4 h-4 animate-spin" />
-      ) : (
-        <Send className="w-4 h-4" />
-      )}
-    </button>
-  </div>
-  
-  <div className="flex items-center justify-between mt-2 text-xs text-muted">
-    <span>
-      {isServerHealthy === false
-        ? "Server offline - check connection"
-        : isWorkflowActive || isStreamingGeneration
-        ? "Complete workflow in progress..."
-        : isDeploying
-        ? "Deployment in progress..."
-        : uploadMode === 'images'
-        ? "Images mode • Enter to send, Shift+Enter for new line"
-        : "Assets mode • Enter to send, Shift+Enter for new line"}
-    </span>
-    <span>{prompt.length}/1000</span>
-  </div>
-</div>
-</div>
+            {/* SEND BUTTON - THIS WAS MISSING! */}
+            <button
+              onClick={handleSubmit}
+              disabled={
+                !prompt.trim() ||
+                isLoading ||
+                projectStatus === "loading" ||
+                projectStatus === "fetching" ||
+                isStreamingResponse ||
+                isStreamingGeneration ||
+                isWorkflowActive ||
+                isNavigating ||
+                isServerHealthy === false ||
+                isModifying ||
+                isStreamingModification ||
+                isDeploying
+              }
+              className={`absolute bottom-2 right-2 p-1.5 rounded-lg transition-colors duration-200 ${
+                prompt.trim() &&
+                !isLoading &&
+                projectStatus !== "loading" &&
+                projectStatus !== "fetching" &&
+                !isStreamingResponse &&
+                !isStreamingGeneration &&
+                !isWorkflowActive &&
+                !isNavigating &&
+                isServerHealthy !== false &&
+                !isModifying &&
+                !isStreamingModification &&
+                !isDeploying
+                  ? "btn btn-primary"
+                  : "btn btn-inert"
+              }`}
+              title="Send message"
+            >
+              {isLoading ||
+              isStreamingResponse ||
+              isStreamingGeneration ||
+              isWorkflowActive ||
+              isModifying ||
+              isStreamingModification ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+            </button>
+          </div>
 
-            {/* Preview Section - 75% width */}
+          <div className="flex items-center justify-between mt-2 text-xs text-muted">
+            <span>
+              {isServerHealthy === false
+                ? "Server offline - check connection"
+                : isWorkflowActive || isStreamingGeneration
+                ? "Complete workflow in progress..."
+                : isDeploying
+                ? "Deployment in progress..."
+                : uploadMode === "images"
+                ? "Images mode • Enter to send, Shift+Enter for new line"
+                : "Assets mode • Enter to send, Shift+Enter for new line"}
+            </span>
+            <span>{prompt.length}/1000</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Preview Section - 75% width */}
       <div className="w-3/4 flex flex-col bg-subtle-50 h-screen">
         {/* Preview Header */}
         <div className="header-bar shadow-sm">
@@ -1075,9 +1101,9 @@ selectUploadMode,
                     setActiveTab('preview');
                   }}
                   className={`px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
-                    activeTab === 'preview'
-                      ? 'bg-white text-strong shadow-sm border border-default'
-                      : 'text-muted hover:text-body'
+                    activeTab === "preview"
+                      ? "bg-white text-strong shadow-sm border border-default"
+                      : "text-muted hover:text-body"
                   }`}
                 >
                   Preview
@@ -1088,9 +1114,9 @@ selectUploadMode,
                     setActiveTab('code');
                   }}
                   className={`px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
-                    activeTab === 'code'
-                      ? 'bg-white text-strong shadow-sm border border-default'
-                      : 'text-muted hover:text-body'
+                    activeTab === "code"
+                      ? "bg-white text-strong shadow-sm border border-default"
+                      : "text-muted hover:text-body"
                   }`}
                 >
                   Code
@@ -1144,16 +1170,14 @@ selectUploadMode,
                   </p>
                   <div className="flex items-center justify-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span className="text-sm text-muted">
-                      Please wait...
-                    </span>
+                    <span className="text-sm text-muted">Please wait...</span>
                   </div>
                 </div>
               </div>
             )}
 
             {/* Tab Content */}
-            {activeTab === 'preview' ? (
+            {activeTab === "preview" ? (
               /* Preview Tab Content */
               <>
                 {/* Preview iframe with enhanced refresh capabilities */}
@@ -1184,7 +1208,12 @@ selectUploadMode,
                   <div className="w-full h-full flex flex-col items-center justify-center bg-placeholder">
                     <div className="text-center max-w-md px-4">
                       <div className="w-16 h-16 bg-neutral-tile rounded-lg mx-auto mb-4 flex items-center justify-center puppy-bounce">
-                        <img src="/main.png" alt="CodePup Logo" className="object-contain" style={{ width: '100%', height: '100%' }} />
+                        <img
+                          src="/main.png"
+                          alt="CodePup Logo"
+                          className="object-contain"
+                          style={{ width: "100%", height: "100%" }}
+                        />
                       </div>
                       <h3 className="text-lg font-semibold text-strong mb-2">
                         Preview Not Available Yet
@@ -1233,10 +1262,9 @@ selectUploadMode,
                         Code Generation
                       </h3>
                       <p className="text-muted mb-4 text-sm leading-relaxed">
-                        {previewUrl 
+                        {previewUrl
                           ? "The code generation is completed. See preview in preview tab."
-                          : "The generated code will be shown here"
-                        }
+                          : "The generated code will be shown here"}
                       </p>
                     </div>
                   </div>
@@ -1404,12 +1432,9 @@ selectUploadMode,
                   </div>
 
                   {/* Overall Progress */}
-                  
                 </div>
               </div>
             )}
-
-
           </div>
         </div>
       </div>
