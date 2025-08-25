@@ -1222,14 +1222,26 @@ selectUploadMode,
                          Preview will be shown after generation. Please wait 5-7 mins. We'll email you when generation is completed.
                        </p>
                        
-                        {/* Countdown Timer */}
+                       {/* Countdown Timer */}
                         {!previewUrl && countdownTime > 0 && (
                           <div className="text-center">
-                            <div className="text-6xl font-bold text-primary mb-2 font-mono">
-                              {formatCountdown(countdownTime)}
+                            {/* Timer label */}
+                            <div className="text-muted text-sm mb-3 uppercase tracking-wide">Time Remaining</div>
+                            
+                            {/* Timer container with glassmorphism */}
+                            <div className="bg-surface-overlay backdrop-blur-sm border border-default-weak rounded-xl shadow-lg p-6 mx-auto w-fit mb-4 timer-breathe">
+                              <div className="text-6xl font-mono font-black text-strong tracking-wider">
+                                {formatCountdown(countdownTime)}
+                              </div>
+                            </div>
+                            
+                            {/* Progress indicator */}
+                            <div className="w-32 h-1 bg-subtle rounded-full mx-auto overflow-hidden">
+                              <div className="h-full bg-primary rounded-full transition-all duration-1000" 
+                                   style={{width: `${((600 - countdownTime) / 600) * 100}%`}}></div>
                             </div>
                           </div>
-                          )}
+                        )}
                     </div>
                   </div>
                 )}
