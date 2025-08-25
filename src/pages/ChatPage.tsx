@@ -1228,9 +1228,6 @@ selectUploadMode,
                             <div className="text-6xl font-bold text-primary mb-2 font-mono">
                               {formatCountdown(countdownTime)}
                             </div>
-                            <p className="text-sm text-muted">
-                              Time remaining until preview is ready
-                            </p>
                           </div>
                           )}
                     </div>
