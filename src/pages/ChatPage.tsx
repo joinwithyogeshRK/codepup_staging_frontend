@@ -63,7 +63,7 @@ const ChatPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'preview' | 'code'>('preview');
   
   // Countdown timer state
-  const [countdownTime, setCountdownTime] = useState(7 * 60); // 7 minutes in seconds
+  const [countdownTime, setCountdownTime] = useState(10 * 60); // 10 minutes in seconds
 
   const {
     // State
@@ -408,7 +408,7 @@ selectUploadMode,
     
     if (!previewUrl) {
       // Start timer when no preview URL
-      setCountdownTime(7 * 60); // Reset to 7 minutes
+      setCountdownTime(10 * 60); // Reset to 10 minutes
       
       interval = setInterval(() => {
         setCountdownTime((prev) => {
