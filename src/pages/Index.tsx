@@ -12,6 +12,7 @@ import {
   SignInButton,
   useUser,
   UserButton,
+  useAuth,
 } from "@clerk/clerk-react";
 import ProjectTypeSelector from "../components/options";
 import ExpandableDesignPreview from "./design-preview";
@@ -30,10 +31,10 @@ import {
   Send,
   CheckCircle,
   ArrowRight,
+  ArrowLeft,
   Settings,
   Eye,
   Loader2,
-  Sparkles,
   Palette,
   Upload,
   Image as ImageIcon,
@@ -163,9 +164,9 @@ const ColorPalette = React.memo(
     if (!colors) return null;
 
     return (
-      <div className="flex items-center gap-2 p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50">
-        <Palette className="w-4 h-4 text-neutral-400" />
-        <span className="text-xs text-neutral-400 font-medium">Colors:</span>
+      <div className="flex items-center gap-2 p-3 bg-slate-100 rounded-lg border border-slate-300">
+        <Palette className="size-icon-small text-slate-600" />
+        <span className="text-xs text-slate-600 font-medium">Colors:</span>
         <div className="flex gap-1">
           {colors.primary && (
             <div
@@ -217,11 +218,10 @@ const DesignPreview = React.memo(
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="p-4 bg-gradient-to-br from-neutral-900/50 to-neutral-800/50 rounded-xl border border-neutral-700/50 backdrop-blur-sm"
+        className="p-4 bg-gradient-to-br from-slate-100 to-slate-200 rounded-xl border border-slate-300 backdrop-blur-sm"
       >
         <div className="flex items-center gap-2 mb-3">
-          <Sparkles className="w-4 h-4 text-yellow-400" />
-          <h3 className="text-sm font-medium text-white">Design Preview</h3>
+          <h3 className="text-sm font-medium text-slate-800">Design Preview</h3>
         </div>
 
         {/* Mock UI Preview */}
@@ -270,27 +270,27 @@ const DesignPreview = React.memo(
         {/* Design Details */}
         <div className="mt-3 space-y-2">
           {(designChoices.businessType || designChoices.businessName) && (
-            <div className="text-xs text-neutral-300">
-              <span className="text-neutral-500">Business:</span>{" "}
+            <div className="text-xs text-slate-600">
+              <span className="text-slate-500">Business:</span>{" "}
               {designChoices.businessName || designChoices.businessType}
             </div>
           )}
           {(designChoices.style || designChoices.recommendedLayout) && (
-            <div className="text-xs text-neutral-300">
-              <span className="text-neutral-500">Style:</span>{" "}
+            <div className="text-xs text-slate-600">
+              <span className="text-slate-500">Style:</span>{" "}
               {designChoices.recommendedLayout || designChoices.style}
             </div>
           )}
           {designChoices.vibe && (
-            <div className="text-xs text-neutral-300">
-              <span className="text-neutral-500">Vibe:</span>{" "}
+            <div className="text-xs text-slate-600">
+              <span className="text-slate-500">Vibe:</span>{" "}
               {designChoices.vibe}
             </div>
           )}
           <ColorPalette colors={extractedColors} />
           {(designChoices.features || designChoices.differentSections) && (
-            <div className="text-xs text-neutral-300">
-              <span className="text-neutral-500">Features:</span>{" "}
+            <div className="text-xs text-slate-600">
+              <span className="text-slate-500">Features:</span>{" "}
               {(designChoices.differentSections || designChoices.features || [])
                 .slice(0, 2)
                 .join(", ")}
@@ -337,6 +337,18 @@ const ProjectCard = React.memo(
     hasSessionSupport: boolean;
     onPreviewDesign?: (designChoices: DesignChoices) => void;
   }) => {
+    // Function to remove date from project name
+    const getCleanProjectName = (name: string) => {
+      // Pattern to match date at the end: space + date format (M/D/YYYY or MM/DD/YYYY)
+      try{
+        const datePattern = /\s+\d{1,2}\/\d{1,2}\/\d{4}$/;
+        return name.replace(datePattern, '');
+      } catch(e){
+        // console.error("🔍 ProjectCard - Error parsing project name:", e);
+        return name;
+      }
+    };
+
     // Enhanced design choices parsing with debug logging
     const designChoices = useMemo(() => {
       try {
@@ -407,48 +419,36 @@ const ProjectCard = React.memo(
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         whileHover={{ scale: 1.02, y: -5 }}
-        className="bg-gradient-to-br from-neutral-900/80 to-neutral-800/80 backdrop-blur-sm border border-neutral-700/50 rounded-xl p-4 cursor-pointer group relative overflow-hidden"
+        className="group project-card"
         onClick={() => onProjectClick(project)}
       >
-        {/* Gradient overlay based on design colors */}
-        {cardColors?.primary && (
-          <div
-            className="absolute inset-0 opacity-5 group-hover:opacity-10 transition-opacity duration-300"
-            style={{
-              background: `linear-gradient(135deg, ${cardColors.primary}20, ${
-                cardColors.secondary || cardColors.primary
-              }10)`,
-            }}
-          />
-        )}
-
         {/* Thumbnail */}
-        <div className="w-full h-32 bg-neutral-800 rounded-lg mb-3 overflow-hidden relative">
+        <div className="project-thumbnail">
           {project.deploymentUrl ? (
             <iframe
               src={project.deploymentUrl}
               className="w-full h-full scale-50 origin-top-left transform pointer-events-none"
               title={`${project.name} preview`}
-              style={{ width: "200%", height: "200%" }}
+              style={{ width: "211%", height: "211%" }}
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center">
-              <Code2 className="w-8 h-8 text-neutral-600" />
+            <div className="project-thumbnail-placeholder">
+              <Code2 className="project-thumbnail-icon" />
             </div>
           )}
 
           {/* Status Badge */}
           {project.status && (
-            <div className="absolute top-2 left-2">
+            <div className="absolute-top-left">
               <span
-                className={`px-2 py-1 text-xs rounded-full font-medium backdrop-blur-sm ${
+                className={`status-badge ${
                   project.status === "ready"
-                    ? "bg-green-500/20 text-green-400 border border-green-500/30"
+                    ? "status-ready"
                     : project.status === "building"
-                    ? "bg-yellow-500/20 text-yellow-400 border border-yellow-500/30"
+                    ? "status-building"
                     : project.status === "error"
-                    ? "bg-red-500/20 text-red-400 border border-red-500/30"
-                    : "bg-neutral-500/20 text-neutral-400 border border-neutral-500/30"
+                    ? "status-error"
+                    : "status-default"
                 }`}
               >
                 {project.status}
@@ -458,8 +458,8 @@ const ProjectCard = React.memo(
 
           {/* Activity Indicator */}
           {sessionInfo?.hasActiveConversation && (
-            <div className="absolute top-2 right-2">
-              <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
+            <div className="absolute-top-right">
+              <div className="activity-indicator activity-active"></div>
             </div>
           )}
 
@@ -467,101 +467,101 @@ const ProjectCard = React.memo(
           {!hasSessionSupport &&
             project.messageCount &&
             project.messageCount > 0 && (
-              <div className="absolute top-2 right-2">
-                <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
+              <div className="absolute-top-right">
+                <div className="activity-indicator activity-legacy"></div>
               </div>
             )}
 
           {/* Color indicator */}
           {cardColors && (
-            <div className="absolute top-2 right-2 flex gap-1">
+            <div className="absolute-top-right flex gap-1">
               {cardColors.primary && (
                 <div
-                  className="w-3 h-3 rounded-full border border-white/50"
+                  className="color-indicator"
                   style={{ backgroundColor: cardColors.primary }}
                 />
               )}
               {cardColors.secondary && (
                 <div
-                  className="w-3 h-3 rounded-full border border-white/50"
+                  className="color-indicator"
                   style={{ backgroundColor: cardColors.secondary }}
                 />
               )}
               {cardColors.accent && (
                 <div
-                  className="w-3 h-3 rounded-full border border-white/50"
+                  className="color-indicator"
                   style={{ backgroundColor: cardColors.accent }}
                 />
               )}
             </div>
           )}
 
-          {/* Overlay on hover */}
-          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2">
+          {/* Project Overlay on hover */}
+          <div className="project-overlay group-hover:opacity-100">
             {designChoices && onPreviewDesign && (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   onPreviewDesign(designChoices);
                 }}
-                className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                className="preview-button"
               >
-                <Eye className="w-4 h-4" />
+                <Eye className="size-icon-small" />
                 Preview
               </button>
             )}
-            <span className="text-white text-sm font-medium">Open Project</span>
+            <span className="project-overlay-text">Open Project</span>
           </div>
         </div>
 
         {/* Project Info */}
-        <div className="relative space-y-2">
+        <div className="project-info group-hover:opacity-100">
           <div className="flex items-start justify-between">
-            <h3 className="text-white font-medium text-sm truncate flex-1">
-              {project.name}
+            <h3 className="project-title">
+              {getCleanProjectName(project.name)}
             </h3>
             <button
               onClick={(e) => onDeleteProject(project.id, e)}
-              className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 p-1 hover:bg-red-500/20 rounded"
+              className="project-delete-button cursor-pointer"
             >
-              <Trash2 className="w-4 h-4 text-red-400" />
+              <Trash2 className="project-delete-icon" />
             </button>
           </div>
 
           {/* Design info preview */}
           {designChoices && (
-            <div className="text-xs space-y-1">
+            <div className="design-info">
               {designChoices.businessName && (
-                <div className="text-neutral-300">
-                  <span className="text-neutral-500">Business:</span>{" "}
+                <div className="design-info-item">
+                  <span className="design-info-label">Business:</span>{" "}
                   {designChoices.businessName}
                 </div>
               )}
               {designChoices.recommendedLayout && (
-                <div className="text-neutral-300">
-                  <span className="text-neutral-500">Layout:</span>{" "}
+                <div className="design-info-item">
+                  <span className="design-info-label">Layout:</span>{" "}
                   {designChoices.recommendedLayout}
                 </div>
               )}
               {cardColors && (
-                <div className="flex items-center gap-1">
-                  <span className="text-neutral-500">Colors:</span>
-                  <div className="flex gap-1">
+                <div className="design-colors-container">
+                  <span className="design-colors-label">Colors:</span>
+                  <div className="design-colors-list">
                     {cardColors.primary && (
                       <div
-                        className="w-3 h-3 rounded-full border border-white/20"
+                        className="color-indicator-small"
                         style={{ backgroundColor: cardColors.primary }}
                       />
                     )}
                     {cardColors.secondary && (
                       <div
-                        className="w-3 h-3 rounded-full border border-white/20"
+                        className="color-indicator-small"
                         style={{ backgroundColor: cardColors.secondary }}
                       />
                     )}
                     {cardColors.accent && (
                       <div
-                        className="w-3 h-3 rounded-full border border-white/20"
+                        className="color-indicator-small"
                         style={{ backgroundColor: cardColors.accent }}
                       />
                     )}
@@ -571,22 +571,18 @@ const ProjectCard = React.memo(
             </div>
           )}
 
-          {project.description && !designChoices && (
-            <p className="text-neutral-400 text-xs line-clamp-2">
-              {project.description}
-            </p>
-          )}
+          
 
           {/* Session Info or Message Count */}
           {hasSessionSupport && sessionInfo && sessionInfo.messageCount > 0 ? (
-            <div className="flex items-center gap-2 p-2 bg-blue-500/10 border border-blue-500/20 rounded-lg">
-              <MessageSquare className="w-3 h-3 text-blue-400" />
-              <span className="text-xs text-blue-400">
+            <div className="session-info session-info-active">
+              <MessageSquare className="session-icon session-icon-active" />
+              <span className="session-text session-text-active">
                 {sessionInfo.messageCount} messages
               </span>
               <button
                 onClick={(e) => onContinueChat(project, e)}
-                className="text-xs text-blue-400 hover:text-blue-300 underline ml-auto"
+                className="session-continue-button session-continue-active"
               >
                 Continue Chat
               </button>
@@ -594,30 +590,30 @@ const ProjectCard = React.memo(
           ) : !hasSessionSupport &&
             project.messageCount &&
             project.messageCount > 0 ? (
-            <div className="flex items-center gap-2 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
-              <AlertCircle className="w-3 h-3 text-yellow-400" />
-              <span className="text-xs text-yellow-400">
+            <div className="session-info session-info-legacy">
+              <AlertCircle className="session-icon session-icon-legacy" />
+              <span className="session-text session-text-legacy">
                 {project.messageCount} messages (legacy)
               </span>
               <button
                 onClick={(e) => onContinueChat(project, e)}
-                className="text-xs text-yellow-400 hover:text-yellow-300 underline ml-auto"
+                className="session-continue-button session-continue-legacy"
               >
                 Continue
               </button>
             </div>
           ) : null}
 
-          <div className="flex items-center justify-between text-xs text-neutral-500">
+          <div className="flex items-center justify-between text-xs text-slate-500">
             <div className="flex items-center gap-1">
-              <Calendar className="w-3 h-3" />
+              <Calendar className="size-icon-small" />
               <span>{new Date(project.createdAt).toLocaleDateString()}</span>
             </div>
 
             <div className="flex items-center gap-3">
               {hasSessionSupport && sessionInfo?.lastActivity && (
                 <div className="flex items-center gap-1">
-                  <Activity className="w-3 h-3" />
+                  <Activity className="size-icon-small" />
                   <span>
                     {new Date(sessionInfo.lastActivity).toLocaleDateString() ===
                     new Date().toLocaleDateString()
@@ -638,19 +634,12 @@ const ProjectCard = React.memo(
                 new Date(project.updatedAt).getTime() !==
                   new Date(project.createdAt).getTime() && (
                   <div className="flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
+                    <Clock className="size-icon-small" />
                     <span>
                       {new Date(project.updatedAt).toLocaleDateString()}
                     </span>
                   </div>
                 )}
-
-              {project.deploymentUrl && (
-                <div className="flex items-center gap-1">
-                  <ExternalLink className="w-3 h-3" />
-                  <span>Live</span>
-                </div>
-              )}
             </div>
           </div>
         </div>
@@ -701,18 +690,18 @@ const FeedbackInput = React.memo(
           onChange={(e) => setFeedback(e.target.value)}
           onKeyPress={handleKeyPress}
           placeholder="Share your feedback or ask questions..."
-          className="flex-1 px-3 py-2 bg-neutral-800/50 border border-neutral-600/50 rounded-lg text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
+          className="flex-1 px-3 py-2 bg-slate-100 border border-slate-300 rounded-lg text-slate-800 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
           disabled={isLoading}
         />
         <button
           type="submit"
           disabled={!feedback.trim() || isLoading}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-600 disabled:cursor-not-allowed text-white rounded-lg transition-colors duration-200 flex items-center gap-2"
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white rounded-lg transition-colors duration-200 flex items-center gap-2"
         >
           {isLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="size-icon-small animate-spin" />
           ) : (
-            <Send className="w-4 h-4" />
+            <Send className="size-icon-small" />
           )}
         </button>
       </form>
@@ -770,7 +759,7 @@ const Index = () => {
   const navigate = useNavigate();
   const { user: clerkUser, isLoaded } = useUser();
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
+  const { getToken } = useAuth();
   // Load Supabase config from localStorage on mount
   useEffect(() => {
     const stored = localStorage.getItem("supabaseConfig");
@@ -801,21 +790,29 @@ const Index = () => {
   // Check backend capabilities
   const checkBackendCapabilities = useCallback(async () => {
     try {
+      console.log("🔍 Checking backend health at:", `${BASE_URL}/health`);
       const response = await axios.get(`${BASE_URL}/health`);
+      console.log("🏥 Backend health response:", response.data);
       const features = response.data.features || [];
 
       if (
         features.includes("Redis stateless sessions") ||
         features.includes("Session-based conversations")
       ) {
+        console.log("✅ Session support available");
         setHasSessionSupport(true);
         setBackendStatus("available");
       } else {
+        console.log("⚠️ Session support not available, using limited mode");
         setHasSessionSupport(false);
         setBackendStatus("limited");
       }
     } catch (error) {
-      console.warn("Could not check backend capabilities:", error);
+      console.error("❌ Could not check backend capabilities:", error);
+      if (axios.isAxiosError(error)) {
+        console.error("❌ Health check error status:", error.response?.status);
+        console.error("❌ Health check error data:", error.response?.data);
+      }
       setHasSessionSupport(false);
       setBackendStatus("limited");
     }
@@ -873,6 +870,7 @@ const Index = () => {
         selectedImages.forEach((image) => {
           formData.append("images", image);
         });
+        const token = await getToken();
 
         console.log("🚀 Starting analyze workflow...");
         const analyzeResponse = await axios.post(
@@ -881,6 +879,7 @@ const Index = () => {
           {
             headers: {
               "Content-Type": "multipart/form-data",
+              Authorization: `Bearer ${token}`,
             },
           }
         );
@@ -1001,7 +1000,12 @@ const Index = () => {
 
       try {
         // Delete project and associated data
-        await axios.delete(`${BASE_URL}/api/projects/${projectId}`);
+        const token = await getToken();
+        await axios.delete(`${BASE_URL}/api/projects/${projectId}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
 
         // Remove from local state
         setProjects((prev) => prev.filter((p) => p.id !== projectId));
@@ -1098,10 +1102,15 @@ const Index = () => {
           supabaseurl: supabaseConfig?.supabaseUrl || "",
           aneonkey: supabaseConfig?.supabaseAnonKey || "",
         };
-
+        const token = await getToken();
         const projectResponse = await axios.post<Project>(
           `${BASE_URL}/api/projects`,
-          projectData
+          projectData,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
         const newProject = projectResponse.data;
 
@@ -1143,12 +1152,18 @@ const Index = () => {
 
       try {
         console.log("💬 Submitting feedback:", feedback);
+        const token = await getToken();
         const feedbackResponse = await axios.post(
           `${BASE_URL}/api/design/feedback`,
           {
             feedback,
             userId: dbUser.id.toString(),
             projectId: currentProjectId,
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
           }
         );
 
@@ -1236,8 +1251,14 @@ const Index = () => {
         const sessionPromises = projectIds.map(async (projectId) => {
           try {
             // Check if there's an active session for this project
+            const token = await getToken();
             const response = await axios.get(
-              `${BASE_URL}/api/conversation/project-status?projectId=${projectId}`
+              `${BASE_URL}/api/conversation/project-status?projectId=${projectId}`,
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              }
             );
             return {
               projectId,
@@ -1287,13 +1308,20 @@ const Index = () => {
         };
 
         console.log("🔑 Attempting to create/update user:", userData);
+        console.log("🔗 Using BASE_URL for user API:", BASE_URL);
 
         let userResponse;
         try {
           // Try to create/update user
+          const token = await getToken();
           userResponse = await axios.post<DbUser>(
             `${BASE_URL}/api/users`,
-            userData
+            userData,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            }
           );
           console.log(
             "✅ User created/updated successfully:",
@@ -1301,6 +1329,10 @@ const Index = () => {
           );
         } catch (userError) {
           console.error("❌ User creation failed:", userError);
+          if (axios.isAxiosError(userError)) {
+            console.error("❌ User creation error status:", userError.response?.status);
+            console.error("❌ User creation error data:", userError.response?.data);
+          }
 
           // Check if it's a 404 (endpoint doesn't exist) vs other errors
           if (
@@ -1325,12 +1357,22 @@ const Index = () => {
             // For other errors, try to fetch existing user
             try {
               console.log("🔍 Trying to fetch existing user...");
+              const token = await getToken();
               userResponse = await axios.get<DbUser>(
-                `${BASE_URL}/api/users/${clerkUser.id}`
+                `${BASE_URL}/api/users/${clerkUser.id}`,
+                {
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                  },
+                }
               );
               console.log("✅ Found existing user:", userResponse.data);
             } catch (fetchError) {
               console.error("❌ Could not fetch existing user:", fetchError);
+              if (axios.isAxiosError(fetchError)) {
+                console.error("❌ User fetch error status:", fetchError.response?.status);
+                console.error("❌ User fetch error data:", fetchError.response?.data);
+              }
               throw fetchError; // Re-throw to be caught by outer try-catch
             }
           }
@@ -1350,27 +1392,73 @@ const Index = () => {
             "📋 Fetching projects for user ID:",
             userResponse.data.id
           );
-          const projectsResponse = await axios.get<Project[]>(
-            `${BASE_URL}/api/projects/user/${userResponse.data.id}`
+          const token = await getToken();
+          const projectsResponse = await axios.get(
+            `${BASE_URL}/api/projects/user/${userResponse.data.id}`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            }
           );
 
+          console.log("🔗 Full projects response:", projectsResponse);
+          console.log("🔗 Response status:", projectsResponse.status);
+          console.log("🔗 Response headers:", projectsResponse.headers);
+          
           const fetchedProjects = projectsResponse.data;
-          // console.log("✅ Projects fetched:", fetchedProjects.length);
-          // setProjects(fetchedProjects);
+          console.log("📦 Raw projects response:", fetchedProjects);
+          console.log("📦 Response type:", typeof fetchedProjects);
+          console.log("📦 Is array:", Array.isArray(fetchedProjects));
+          
+          // Ensure we have an array of projects
+          if (!Array.isArray(fetchedProjects)) {
+            console.error("❌ Projects response is not an array:", fetchedProjects);
+            
+            // Check if we got a health response instead
+            if (fetchedProjects && typeof fetchedProjects === 'object' && 'message' in fetchedProjects) {
+              console.warn("❌ Received health response instead of projects data. Projects endpoint may not be available.");
+            }
+            
+            setProjects([]);
+            return;
+          }
+          
           // Filter out deleted projects on the client side
           const activeProjects = fetchedProjects.filter(project => project.status !== 'deleted');
           console.log("✅ Projects fetched:", fetchedProjects.length, "Active projects:", activeProjects.length);
+          console.log("📋 Active projects details:", activeProjects);
+          console.log("🔍 Project statuses:", fetchedProjects.map(p => ({ id: p.id, name: p.name, status: p.status })));
+          
           setProjects(activeProjects);
 
           // Fetch session information for all projects (if session support is available)
-          if (fetchedProjects.length > 0 && hasSessionSupport) {
-            const projectIds = fetchedProjects.map((p) => p.id);
+          if (activeProjects.length > 0 && hasSessionSupport) {
+            const projectIds = activeProjects.map((p) => p.id);
             await fetchProjectSessions(projectIds);
           }
-        } catch (projectError) {
-          console.warn("Could not fetch projects:", projectError);
-          setProjects([]); // Set empty array as fallback
-        }
+                 } catch (projectError) {
+           console.error("❌ Project fetch error details:", projectError);
+           if (axios.isAxiosError(projectError)) {
+             console.error("❌ Response status:", projectError.response?.status);
+             console.error("❌ Response data:", projectError.response?.data);
+             console.error("❌ Request URL:", projectError.config?.url);
+             console.error("❌ Response headers:", projectError.response?.headers);
+           }
+           
+           // Check if it's a 404 (endpoint doesn't exist) or if we got a health response
+           if (
+             axios.isAxiosError(projectError) &&
+             (projectError.response?.status === 404 || 
+              projectError.response?.data?.message?.includes("Backend is running"))
+           ) {
+             console.warn("Projects endpoint not available, using empty projects list");
+             console.info("💡 This is expected if you're running a simplified backend version");
+             setProjects([]); // Set empty array as fallback
+           } else {
+             setProjects([]); // Set empty array as fallback for other errors
+           }
+         }
       } catch (error) {
         console.error("❌ Critical error in user sync:", error);
         // Show user-friendly error message
@@ -1540,14 +1628,14 @@ const Index = () => {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 1 }}
-        className="bg-gradient-to-br from-black via-neutral-950 to-black min-h-screen min-w-full flex flex-col items-center justify-center relative overflow-hidden"
+        className="page-container"
       >
         {/* Animated background particles */}
-        <div className="absolute inset-0 overflow-hidden">
+        <div className="animated-background">
           {Array.from({ length: 50 }).map((_, i) => (
             <motion.div
               key={i}
-              className="absolute w-1 h-1 bg-blue-500/20 rounded-full"
+              className="animated-particle"
               initial={{
                 x:
                   Math.random() *
@@ -1573,47 +1661,78 @@ const Index = () => {
           ))}
         </div>
 
+        {/* Back Button - Only visible when project type is selected */}
+        {selectedProjectType && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.3, delay: 0.5 }}
+            className="absolute-top-left z-header"
+          >
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => {
+                setSelectedProjectType(null);
+                setShowProjectTypeSelector(true);
+              }}
+              className="back-button"
+            >
+              <ArrowLeft className="size-icon-small" />
+              <span className="font-medium">Back</span>
+            </motion.button>
+          </motion.div>
+        )}
+
         {/* Authentication Header */}
         <motion.header
           initial={{ y: -20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.8, delay: 0.2 }}
-          className="absolute top-6 right-6 z-20 flex items-center gap-4"
+          className="header-container"
         >
           {/* Content only visible when signed in */}
           <SignedIn>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setShowSupabaseConfig(true)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all duration-200 ${
-                isConfigValid
-                  ? "bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20"
-                  : "bg-orange-500/10 border-orange-500/20 text-orange-400 hover:bg-orange-500/20"
-              }`}
-              title={
-                isConfigValid ? "Supabase configured" : "Configure Supabase"
-              }
-            >
-              <Database className="w-4 h-4" />
-              <span className="hidden sm:inline">
-                {isConfigValid ? "Backend Ready" : "Setup Backend"}
-              </span>
-              <div
-                className={`w-2 h-2 rounded-full ${
-                  isConfigValid ? "bg-green-500" : "bg-orange-500"
-                }`}
-              ></div>
-            </motion.button>
+            {selectedProjectType === "fullstack" && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.3, delay: 0.5 }}
+              >
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => setShowSupabaseConfig(true)}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all duration-200 ${
+                    isConfigValid
+                      ? "bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20"
+                      : "bg-orange-500/10 border-orange-500/20 text-orange-400 hover:bg-orange-500/20"
+                  }`}
+                  title={
+                    isConfigValid ? "Supabase configured" : "Configure Supabase"
+                  }
+                >
+                  <Database className="w-4 h-4" />
+                  <span className="hidden sm:inline">
+                    {isConfigValid ? "Backend Ready" : "Setup Backend"}
+                  </span>
+                  <div
+                    className={`w-2 h-2 rounded-full ${
+                      isConfigValid ? "bg-green-500" : "bg-orange-500"
+                    }`}
+                  ></div>
+                </motion.button>
+              </motion.div>
+            )}
           </SignedIn>
 
           <SignedOut>
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <SignInButton>
-                <button className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors duration-200">
-                  Sign In
-                </button>
-              </SignInButton>
+                              <SignInButton>
+                  <button className="btn-signin">
+                    Sign In
+                  </button>
+                </SignInButton>
             </motion.div>
           </SignedOut>
           <SignedIn>
@@ -1621,8 +1740,8 @@ const Index = () => {
               appearance={{
                 elements: {
                   avatarBox: "w-10 h-10",
-                  userButtonPopoverCard: "bg-neutral-900 border-neutral-700",
-                  userButtonPopoverText: "text-white",
+                  userButtonPopoverCard: "bg-white border-slate-300",
+                  userButtonPopoverText: "text-slate-800",
                 },
               }}
             />
@@ -1637,29 +1756,12 @@ const Index = () => {
             transition={{ duration: 0.8, delay: 0.4 }}
             className="absolute top-6 left-6 z-20"
           >
-            <div
-              className={`px-3 py-2 rounded-lg border text-xs font-medium ${
-                backendStatus === "available"
-                  ? "bg-green-500/10 border-green-500/20 text-green-400"
-                  : "bg-yellow-500/10 border-yellow-500/20 text-yellow-400"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <div
-                  className={`w-2 h-2 rounded-full ${
-                    backendStatus === "available"
-                      ? "bg-green-500"
-                      : "bg-yellow-500"
-                  }`}
-                ></div>
-                {backendStatus === "available" ? "Full Features" : "Basic Mode"}
-              </div>
-            </div>
+            
           </motion.div>
         )}
 
         {/* Main Content Container */}
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-6">
+        <div className="page-content">
           {/* Title */}
           <motion.div
             initial={{ y: -50, opacity: 0 }}
@@ -1669,7 +1771,7 @@ const Index = () => {
               ease: "easeOut",
               delay: 0.3,
             }}
-            className="flex items-center justify-center mb-8"
+            className="flex-center mb-8"
           >
             {/* Logo */}
             <motion.div
@@ -1695,7 +1797,7 @@ const Index = () => {
 
             {/* Title */}
             <motion.h1
-              className="text-6xl px-2 md:text-8xl bg-gradient-to-b tracking-tighter from-white via-white to-transparent bg-clip-text text-transparent font-bold"
+              className="text-6xl px-2 md:text-8xl bg-gradient-to-b tracking-tighter from-slate-800 via-slate-700 to-transparent bg-clip-text text-transparent font-bold"
               animate={{
                 textShadow: [
                   "0 0 0px rgba(255,255,255,0)",
@@ -1721,8 +1823,8 @@ const Index = () => {
               transition={{ duration: 0.8, delay: 1.0 }}
               className="mb-8 text-center"
             >
-              <div className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-yellow-400 text-sm">
-                <AlertCircle className="w-4 h-4" />
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-yellow-600 text-sm">
+                <AlertCircle className="size-icon-small" />
                 Running in compatibility mode - some advanced features may be
                 unavailable
               </div>
@@ -1736,36 +1838,36 @@ const Index = () => {
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="w-full max-w-5xl mx-auto mb-12"
+                className="workflow-container mb-12"
               >
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="workflow-grid">
                   {/* Chat Messages - Left Side */}
-                  <div className="lg:col-span-2">
-                    <div className="bg-gradient-to-br from-neutral-900/80 to-neutral-800/80 backdrop-blur-sm border border-neutral-700/50 rounded-xl">
+                  <div className="workflow-chat-section">
+                    <div className="bg-gradient-to-br from-slate-100 to-slate-200 backdrop-blur-sm border border-slate-300 rounded-xl shadow-medium">
                       {/* Header */}
-                      <div className="p-4 border-b border-neutral-700/50">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                            <Settings className="w-5 h-5 text-blue-400" />
+                      <div className="p-4 border-b border-slate-300">
+                        <div className="flex-between">
+                          <h3 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
+                            <Settings className="size-icon-medium text-blue-600" />
                             Design Process
                           </h3>
                           <div className="flex items-center gap-2">
-                            <div className="text-sm text-neutral-400">
+                            <div className="text-sm text-slate-600">
                               Step: {currentStep}
                             </div>
                             <button
                               onClick={resetWorkflow}
-                              className="p-1 text-neutral-400 hover:text-white transition-colors"
+                              className="p-1 text-slate-500 hover:text-slate-700 transition-colors"
                               title="Start new design"
                             >
-                              <RefreshCw className="w-4 h-4" />
+                              <RefreshCw className="size-icon-small" />
                             </button>
                           </div>
                         </div>
                       </div>
 
                       {/* Messages */}
-                      <div className="p-4 space-y-4 max-h-96 overflow-y-auto hide-scrollbar">
+                      <div className="workflow-messages">
                         <AnimatePresence>
                           {workflowMessages.map((message) => (
                             <motion.div
@@ -1781,19 +1883,19 @@ const Index = () => {
                               <div
                                 className={`max-w-[80%] p-3 rounded-lg ${
                                   message.type === "user"
-                                    ? "bg-blue-600/20 border border-blue-500/30 text-white"
-                                    : "bg-neutral-800/50 border border-neutral-700/50 text-neutral-200"
+                                    ? "bg-blue-600/20 border border-blue-500/30 text-slate-800"
+                                    : "bg-slate-100 border border-slate-300 text-slate-700"
                                 }`}
                               >
                                 <p className="text-sm whitespace-pre-wrap">
                                   {message.content}
                                   {message.isLoading && (
                                     <span className="inline-block ml-2">
-                                      <Loader2 className="w-4 h-4 animate-spin" />
+                                      <Loader2 className="size-icon-small animate-spin" />
                                     </span>
                                   )}
                                 </p>
-                                <span className="text-xs text-neutral-500 mt-1 block">
+                                <span className="text-xs text-slate-500 mt-1 block">
                                   {message.timestamp.toLocaleTimeString()}
                                 </span>
                               </div>
@@ -1804,7 +1906,7 @@ const Index = () => {
                       </div>
 
                       {/* Input or Actions */}
-                      <div className="p-4 border-t border-neutral-700/50">
+                      <div className="workflow-input-section">
                         {readyToGenerate ? (
                           <motion.button
                             initial={{ opacity: 0, scale: 0.95 }}
@@ -1812,11 +1914,11 @@ const Index = () => {
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
                             onClick={generateApplication}
-                            className="w-full px-4 py-3 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white rounded-lg font-medium transition-all duration-200 flex items-center justify-center gap-2"
+                            className="btn-primary-large"
                           >
-                            <CheckCircle className="w-5 h-5" />
+                            <CheckCircle className="size-icon-medium" />
                             Generate Complete Application
-                            <ArrowRight className="w-4 h-4" />
+                            <ArrowRight className="size-icon-small" />
                           </motion.button>
                         ) : (
                           <FeedbackInput
@@ -1829,7 +1931,7 @@ const Index = () => {
                   </div>
 
                   {/* Design Preview - Right Side */}
-                  <div className="lg:col-span-1">
+                  <div className="workflow-preview-section">
                     {designChoices && (
                       <motion.div
                         initial={{ opacity: 0, x: 20 }}
@@ -1852,9 +1954,9 @@ const Index = () => {
                             setSelectedDesignForPreview(designChoices);
                             setShowDesignPreview(true);
                           }}
-                          className="w-full mt-3 px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-lg font-medium transition-all duration-200 flex items-center justify-center gap-2"
+                          className="btn-secondary-large mt-3"
                         >
-                          <Eye className="w-5 h-5" />
+                          <Eye className="size-icon-medium" />
                           Preview Design
                         </motion.button>
                       </motion.div>
@@ -1865,63 +1967,63 @@ const Index = () => {
                       initial={{ opacity: 0, x: 20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.5 }}
-                      className="mt-6 p-4 bg-gradient-to-br from-neutral-900/50 to-neutral-800/50 rounded-xl border border-neutral-700/50"
+                      className="progress-container"
                     >
-                      <h4 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
-                        <Eye className="w-4 h-4 text-purple-400" />
+                      <h4 className="progress-title">
+                        <Eye className="progress-icon" />
                         Progress
                       </h4>
-                      <div className="space-y-2">
+                      <div className="progress-steps">
                         <div
-                          className={`flex items-center gap-2 text-sm ${
+                          className={`progress-step ${
                             currentStep === "analyze"
-                              ? "text-blue-400"
+                              ? "progress-step-active"
                               : currentStep === "feedback" || readyToGenerate
-                              ? "text-green-400"
-                              : "text-neutral-500"
+                              ? "progress-step-complete"
+                              : "progress-step-default"
                           }`}
                         >
                           <div
-                            className={`w-2 h-2 rounded-full ${
+                            className={`progress-dot ${
                               currentStep === "analyze"
-                                ? "bg-blue-400"
+                                ? "progress-dot-active"
                                 : currentStep === "feedback" || readyToGenerate
-                                ? "bg-green-400"
-                                : "bg-neutral-600"
+                                ? "progress-dot-complete"
+                                : "progress-dot-default"
                             }`}
                           />
                           Design Analysis
                         </div>
                         <div
-                          className={`flex items-center gap-2 text-sm ${
+                          className={`progress-step ${
                             currentStep === "feedback"
-                              ? "text-blue-400"
+                              ? "progress-step-active"
                               : readyToGenerate
-                              ? "text-green-400"
-                              : "text-neutral-500"
+                              ? "progress-step-complete"
+                              : "progress-step-default"
                           }`}
                         >
                           <div
-                            className={`w-2 h-2 rounded-full ${
+                            className={`progress-dot ${
                               currentStep === "feedback"
-                                ? "bg-blue-400"
+                                ? "progress-dot-active"
                                 : readyToGenerate
-                                ? "bg-green-400"
-                                : "bg-neutral-600"
+                                ? "progress-dot-complete"
+                                : "progress-dot-default"
                             }`}
                           />
                           Refinement
                         </div>
                         <div
-                          className={`flex items-center gap-2 text-sm ${
+                          className={`progress-step ${
                             readyToGenerate
-                              ? "text-blue-400"
-                              : "text-neutral-500"
+                              ? "progress-step-active"
+                              : "progress-step-default"
                           }`}
                         >
                           <div
-                            className={`w-2 h-2 rounded-full ${
-                              readyToGenerate ? "bg-blue-400" : "bg-neutral-600"
+                            className={`progress-dot ${
+                              readyToGenerate ? "progress-dot-active" : "progress-dot-default"
                             }`}
                           />
                           Generation Ready
@@ -1934,31 +2036,10 @@ const Index = () => {
             ) : (
               // Show either project type selector OR normal prompt input
               <>
-                {/* Configuration Required Message */}
-                {!isConfigValid && (
-                  <motion.div
-                    initial={{ y: 20, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ duration: 0.8, delay: 1.1 }}
-                    className="mb-8 text-center"
-                  >
-                    <div className="inline-flex items-center gap-2 px-4 py-3 bg-orange-500/10 border border-orange-500/20 rounded-lg text-orange-400">
-                      <Database className="w-5 h-5" />
-                      <span className="text-sm font-medium">
-                        Backend configuration required to create projects
-                      </span>
-                      <button
-                        onClick={() => setShowSupabaseConfig(true)}
-                        className="ml-2 px-3 py-1 bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 text-xs rounded transition-colors"
-                      >
-                        Configure Now
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
+                
 
                 {/* Show Project Type Selector or Normal Prompt Input */}
-                <div className="flex flex-col items-center mb-12">
+                <div className="form-section">
                   <motion.div
                     initial={{ y: 30, opacity: 0, scale: 0.9 }}
                     animate={{ y: 0, opacity: 1, scale: 1 }}
@@ -1967,7 +2048,7 @@ const Index = () => {
                       ease: "easeOut",
                       delay: 1.2,
                     }}
-                    className="w-full max-w-4xl"
+                    className="form-container"
                   >
                     {showProjectTypeSelector ? (
                       // Show Project Type Selector in place of prompt input
@@ -1979,9 +2060,9 @@ const Index = () => {
                       // Show Normal Prompt Input
                       <>
                         {/* Image upload section */}
-                        <div className="mb-6">
-                          <label className="block text-sm font-medium text-neutral-300 mb-3">
-                            <ImageIcon className="w-4 h-4 inline mr-2" />
+                        <div className="image-upload-section">
+                          <label className="image-upload-label">
+                            <ImageIcon className="size-icon-small inline mr-2" />
                             Add reference images (optional)
                           </label>
                           <div className="relative">
@@ -1990,28 +2071,28 @@ const Index = () => {
                               multiple
                               accept="image/*"
                               onChange={handleImageSelect}
-                              className="hidden"
+                              className="image-upload-input"
                               id="image-upload"
-                              disabled={!isConfigValid}
+                              disabled={selectedProjectType === "fullstack" && !isConfigValid}
                             />
                             <label
                               htmlFor="image-upload"
-                              className={`flex items-center justify-center w-full p-6 border-2 border-dashed rounded-lg transition-all duration-300 cursor-pointer ${
+                              className={`image-upload-area ${
                                 isConfigValid
-                                  ? "border-neutral-600 hover:border-neutral-500 bg-neutral-900/30 hover:bg-neutral-800/50"
-                                  : "border-neutral-700 bg-neutral-900/20 cursor-not-allowed"
+                                  ? "image-upload-area-enabled"
+                                  : "image-upload-area-disabled"
                               }`}
                             >
-                              <div className="text-center">
-                                <Upload className="w-8 h-8 text-neutral-500 mx-auto mb-2" />
-                                <p className="text-sm text-neutral-400">
+                              <div className="image-upload-content">
+                                <Upload className="image-upload-icon" />
+                                <p className="image-upload-text">
                                   {selectedImages.length > 0
                                     ? `${selectedImages.length} image${
                                         selectedImages.length > 1 ? "s" : ""
                                       } selected`
                                     : "Click to upload reference images"}
                                 </p>
-                                <p className="text-xs text-neutral-600 mt-1">
+                                <p className="image-upload-hint">
                                   PNG, JPG, GIF up to 3.75MB (max 5 images)
                                 </p>
                               </div>
@@ -2020,11 +2101,11 @@ const Index = () => {
 
                           {/* Selected images preview */}
                           {selectedImages.length > 0 && (
-                            <div className="mt-4 flex flex-wrap gap-2">
+                            <div className="image-preview-container">
                               {selectedImages.map((image, index) => (
                                 <div
                                   key={index}
-                                  className="relative w-16 h-16 bg-neutral-800 rounded-lg overflow-hidden"
+                                  className="image-preview-item"
                                 >
                                   <img
                                     src={URL.createObjectURL(image)}
@@ -2037,7 +2118,7 @@ const Index = () => {
                                         prev.filter((_, i) => i !== index)
                                       )
                                     }
-                                    className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600 transition-colors"
+                                    className="image-preview-remove"
                                   >
                                     ×
                                   </button>
@@ -2059,7 +2140,7 @@ const Index = () => {
                               ? "Configure backend settings first to create projects..."
                               : "Describe your app idea in detail... (Ctrl/Cmd + Enter to choose project type)"
                           }
-                          className="mb-4 border-2 focus:outline-0 border-neutral-400 rounded-lg text-white p-4 w-full h-36 bg-black/50 backdrop-blur-sm transition-all duration-300 placeholder-neutral-500 resize-none"
+                          className="textarea-main"
                           disabled={selectedProjectType === "fullstack" && !isConfigValid}
                         />
 
@@ -2081,7 +2162,7 @@ const Index = () => {
                           whileTap={{
                             scale: isConfigValid && prompt.trim() ? 0.95 : 1,
                           }}
-                          className="w-full px-7 rounded-lg py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium flex items-center justify-center gap-2"
+                          className="btn-main-action"
                           onClick={handleSubmit}
                           disabled={
                             isLoading || !prompt.trim() || (selectedProjectType === "fullstack" && !isConfigValid)
@@ -2115,7 +2196,7 @@ const Index = () => {
                                     repeat: Infinity,
                                     ease: "linear",
                                   }}
-                                  className="w-4 h-4 border-2 border-white border-t-transparent rounded-full"
+                                  className="loading-spinner"
                                 />
                                 {workflowActive
                                   ? "Analyzing..."
@@ -2125,12 +2206,10 @@ const Index = () => {
                               "Configure Backend First"
                             ) : workflowActive ? (
                               <>
-                                <Sparkles className="w-4 h-4" />
                                 Generate Design
                               </>
                             ) : (
                               <>
-                                <Sparkles className="w-4 h-4" />
                                 Generate
                               </>
                             )}
@@ -2152,19 +2231,19 @@ const Index = () => {
                 ease: "easeOut",
                 delay: 1.8,
               }}
-              className="w-full"
+              className="projects-section"
             >
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-semibold text-white">
+              <div className="projects-header">
+                <h2 className="projects-title">
                   Your Projects
                 </h2>
-                <div className="text-right">
-                  <div className="text-neutral-400 text-sm">
+                <div className="projects-stats">
+                  <div className="projects-stats-main">
                     {projectStats.text}
                     {projectStats.chatsText}
                   </div>
                   {projectStats.totalMessages > 0 && (
-                    <div className="text-neutral-500 text-xs">
+                    <div className="projects-stats-sub">
                       {projectStats.totalMessages} total messages
                       {!hasSessionSupport && " (legacy)"}
                     </div>
@@ -2173,7 +2252,7 @@ const Index = () => {
               </div>
 
               {loadingProjects ? (
-                <div className="flex items-center justify-center py-12">
+                <div className="projects-loading">
                   <motion.div
                     animate={{ rotate: 360 }}
                     transition={{
@@ -2181,16 +2260,16 @@ const Index = () => {
                       repeat: Infinity,
                       ease: "linear",
                     }}
-                    className="w-8 h-8 border-2 border-blue-400 border-t-transparent rounded-full"
+                    className="projects-loading-icon"
                   />
                 </div>
               ) : projects.length > 0 ? (
                 <>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                  <div className="projects-grid">
                     {memoizedProjectCards}
                   </div>
                   {hasSessionSupport && loadingSessions && (
-                    <div className="flex items-center justify-center mt-4">
+                    <div className="projects-sessions-loading">
                       <motion.div
                         animate={{ rotate: 360 }}
                         transition={{
@@ -2198,9 +2277,9 @@ const Index = () => {
                           repeat: Infinity,
                           ease: "linear",
                         }}
-                        className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full mr-2"
+                        className="projects-sessions-loading-icon"
                       />
-                      <span className="text-neutral-400 text-sm">
+                      <span className="projects-sessions-loading-text">
                         Loading chat sessions...
                       </span>
                     </div>
@@ -2210,25 +2289,12 @@ const Index = () => {
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  className="text-center py-12"
+                  className="projects-empty"
                 >
-                  <Code2 className="w-16 h-16 text-neutral-600 mx-auto mb-4" />
-                  <h3 className="text-xl font-medium text-white mb-2">
+                  <Code2 className="projects-empty-icon" />
+                  <h3 className="projects-empty-title">
                     No projects yet
                   </h3>
-                  <p className="text-neutral-400 mb-4">
-                    {!isConfigValid
-                      ? "Configure your backend settings to start creating projects"
-                      : "Create your first project by entering a prompt above"}
-                  </p>
-                  {!isConfigValid && (
-                    <button
-                      onClick={() => setShowSupabaseConfig(true)}
-                      className="px-4 py-2 bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 rounded-lg transition-colors text-sm"
-                    >
-                      Configure Backend
-                    </button>
-                  )}
                 </motion.div>
               )}
             </motion.div>
@@ -2244,9 +2310,9 @@ const Index = () => {
                 ease: "easeOut",
                 delay: 1.2,
               }}
-              className="text-center"
+              className="signed-out-container"
             >
-              <p className="text-neutral-400 mb-4">
+              <p className="signed-out-text">
                 Please sign in to start building your projects
               </p>
               <motion.div
@@ -2254,7 +2320,7 @@ const Index = () => {
                 whileTap={{ scale: 0.95 }}
               >
                 <SignInButton>
-                  <button className="px-8 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors duration-200">
+                  <button className="btn-signin">
                     Get Started
                   </button>
                 </SignInButton>

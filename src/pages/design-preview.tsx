@@ -113,9 +113,9 @@ const ColorSwatch = React.memo(({
   }, [color]);
 
   const sizeClasses = {
-    small: "w-8 h-8",
-    medium: "w-12 h-12", 
-    large: "w-16 h-16"
+    small: "color-swatch-size-small",
+    medium: "color-swatch-size-medium", 
+    large: "color-swatch-size-large"
   };
 
   return (
@@ -123,26 +123,26 @@ const ColorSwatch = React.memo(({
       whileHover={{ scale: 1.05 }}
       whileTap={{ scale: 0.95 }}
       onClick={copyToClipboard}
-      className="cursor-pointer group p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50 hover:border-neutral-600 transition-all duration-200"
+      className="color-swatch-container group"
     >
       <div
-        className={`${sizeClasses[size]} rounded-md border-2 border-white/20 mb-2 relative overflow-hidden mx-auto`}
+        className={`${sizeClasses[size]} color-swatch-display`}
         style={{ backgroundColor: color }}
       >
-        <div className="absolute inset-0 bg-gradient-to-br from-transparent to-black/10" />
+        <div className="color-swatch-overlay" />
       </div>
-      <div className="text-center">
-        <p className="font-medium text-white capitalize text-xs mb-1">
+      <div className="color-swatch-content">
+        <p className="color-swatch-name">
           {name}
         </p>
-        <p className="text-neutral-400 font-mono text-xs">
+        <p className="color-swatch-hex">
           {color}
         </p>
-        <div className="flex items-center justify-center mt-1">
+        <div className="color-swatch-icon-container">
           {copied ? (
-            <Check className="w-3 h-3 text-green-400" />
+            <Check className="color-swatch-icon-copied" />
           ) : (
-            <Copy className="w-3 h-3 text-neutral-500 group-hover:text-neutral-300 transition-colors" />
+            <Copy className="color-swatch-icon-default group-hover:text-slate-700" />
           )}
         </div>
       </div>
@@ -179,93 +179,93 @@ const DevicePreview = React.memo(({
   const getDeviceClasses = () => {
     switch (device) {
       case "mobile":
-        return "w-48 h-72 mx-auto";
+        return "device-preview-mobile";
       case "tablet":
-        return "w-64 h-80 mx-auto";
+        return "device-preview-tablet";
       default:
-        return "w-full h-64";
+        return "device-preview-desktop";
     }
   };
 
   const businessName = designChoices.businessName || designChoices.businessType || "Your App";
 
   return (
-    <div className={`${getDeviceClasses()} relative bg-white rounded-lg overflow-hidden shadow-xl border border-neutral-300`}>
+    <div className={`${getDeviceClasses()} device-preview-container`}>
       {/* Header */}
       <div 
-        className="h-10 flex items-center px-3"
+        className="device-preview-header"
         style={{ backgroundColor: primaryColor }}
       >
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded bg-white/20 flex items-center justify-center">
-            <Package className="w-3 h-3 text-white" />
+        <div className="device-preview-header-content">
+          <div className="device-preview-logo">
+            <Package className="device-preview-logo-icon" />
           </div>
-          <div className="text-white">
-            <h3 className="font-medium text-xs">{businessName}</h3>
+          <div className="device-preview-title">
+            <h3 className="device-preview-title-text">{businessName}</h3>
           </div>
         </div>
-        <div className="ml-auto flex items-center gap-1">
-          <div className="w-4 h-4 bg-white/20 rounded-sm"></div>
-          <div className="w-4 h-4 bg-white/20 rounded-sm"></div>
+        <div className="device-preview-controls">
+          <div className="device-preview-control"></div>
+          <div className="device-preview-control"></div>
         </div>
       </div>
 
       {/* Navigation */}
-      <div className="h-8 bg-white border-b border-gray-200 flex items-center px-3">
-        <div className="flex gap-3">
+      <div className="device-preview-nav">
+        <div className="device-preview-nav-items">
           <div 
-            className="px-2 py-1 rounded text-xs font-medium"
+            className="device-preview-nav-active"
             style={{ backgroundColor: secondaryColor, color: 'white' }}
           >
             Home
           </div>
-          <div className="px-2 py-1 text-xs text-gray-600">About</div>
-          <div className="px-2 py-1 text-xs text-gray-600">Contact</div>
+          <div className="device-preview-nav-inactive">About</div>
+          <div className="device-preview-nav-inactive">Contact</div>
         </div>
       </div>
 
       {/* Content */}
-      <div className="flex-1 p-3 space-y-3" style={{ backgroundColor }}>
+      <div className="device-preview-content" style={{ backgroundColor }}>
         {/* Hero */}
-        <div className="space-y-2">
+        <div className="device-preview-hero">
           <div 
-            className="h-4 rounded"
+            className="device-preview-hero-title"
             style={{ backgroundColor: secondaryColor, width: '70%' }}
           />
-          <div className="h-2 bg-gray-300 rounded" style={{ width: '90%' }} />
-          <div className="h-2 bg-gray-300 rounded" style={{ width: '60%' }} />
+          <div className="device-preview-hero-text" style={{ width: '90%' }} />
+          <div className="device-preview-hero-text" style={{ width: '60%' }} />
         </div>
 
         {/* Cards */}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="bg-white p-2 rounded shadow-sm border">
+        <div className="device-preview-cards">
+          <div className="device-preview-card">
             <div 
-              className="w-full h-8 rounded mb-1"
+              className="device-preview-card-image"
               style={{ backgroundColor: accentColor, opacity: 0.1 }}
             />
-            <div className="h-2 bg-gray-200 rounded mb-1" />
-            <div className="h-2 bg-gray-200 rounded" style={{ width: '60%' }} />
+            <div className="device-preview-card-text" />
+            <div className="device-preview-card-text" style={{ width: '60%' }} />
           </div>
-          <div className="bg-white p-2 rounded shadow-sm border">
+          <div className="device-preview-card">
             <div 
-              className="w-full h-8 rounded mb-1"
+              className="device-preview-card-image"
               style={{ backgroundColor: primaryColor, opacity: 0.1 }}
             />
-            <div className="h-2 bg-gray-200 rounded mb-1" />
-            <div className="h-2 bg-gray-200 rounded" style={{ width: '80%' }} />
+            <div className="device-preview-card-text" />
+            <div className="device-preview-card-text" style={{ width: '80%' }} />
           </div>
         </div>
 
         {/* Buttons */}
-        <div className="flex gap-2">
+        <div className="device-preview-buttons">
           <button 
-            className="px-3 py-1 rounded font-medium text-white text-xs"
+            className="device-preview-button-primary"
             style={{ backgroundColor: primaryColor }}
           >
             Action
           </button>
           <button 
-            className="px-3 py-1 rounded font-medium text-xs border"
+            className="device-preview-button-secondary"
             style={{ 
               borderColor: accentColor, 
               color: accentColor,
@@ -278,14 +278,14 @@ const DevicePreview = React.memo(({
 
         {/* Features */}
         {(designChoices.features || designChoices.differentSections) && (
-          <div className="space-y-1">
+          <div className="device-preview-features">
             {(designChoices.differentSections || designChoices.features || []).slice(0, 2).map((feature, index) => (
-              <div key={index} className="flex items-center gap-2">
+              <div key={index} className="device-preview-feature">
                 <div 
-                  className="w-1.5 h-1.5 rounded-full"
+                  className="device-preview-feature-dot"
                   style={{ backgroundColor: accentColor }}
                 />
-                <span className="text-xs" style={{ color: textColor }}>
+                <span className="device-preview-feature-text" style={{ color: textColor }}>
                   {feature.length > 20 ? feature.substring(0, 20) + '...' : feature}
                 </span>
               </div>
@@ -384,7 +384,7 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          className="design-preview-modal-overlay"
           onClick={onClose}
         >
           <motion.div
@@ -392,18 +392,18 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.9, opacity: 0, y: 20 }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="bg-gradient-to-br from-neutral-900 to-neutral-800 rounded-2xl border border-neutral-700/50 w-full max-w-6xl max-h-[90vh] overflow-hidden shadow-2xl"
+            className="design-preview-modal-container"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between p-6 border-b border-neutral-700/50">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-gradient-to-br from-blue-500/20 to-purple-500/20 rounded-lg">
-                  <Sparkles className="w-5 h-5 text-blue-400" />
+            <div className="design-preview-modal-header">
+              <div className="design-preview-modal-header-left">
+                <div className="design-preview-modal-icon-container">
+                  <Sparkles className="design-preview-modal-icon" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-bold text-white">{projectName}</h2>
-                  <p className="text-sm text-neutral-400">Design Preview & Color Palette</p>
+                  <h2 className="design-preview-modal-title">{projectName}</h2>
+                  <p className="design-preview-modal-subtitle">Design Preview & Color Palette</p>
                 </div>
               </div>
               
@@ -411,33 +411,33 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
                 
                 <button
                   onClick={onClose}
-                  className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-700/50 rounded-lg transition-colors"
+                  className="design-preview-modal-close"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="design-preview-modal-close-icon" />
                 </button>
               </div>
             </div>
 
-           <div className="overflow-y-auto hide-scrollbar max-h-[calc(90vh-88px)]">
+           <div className="design-preview-content-container hide-scrollbar">
               {/* Content */}
-              <div className="p-6 space-y-8">
+              <div className="design-preview-content">
                 {/* Stats */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="design-preview-stats-grid">
                   {designStats.map((stat, index) => (
                     <motion.div
                       key={stat.label}
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: index * 0.1 }}
-                      className="bg-neutral-800/50 p-4 rounded-xl border border-neutral-700/50"
+                      className="design-preview-stat-card"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 bg-neutral-700/50 rounded-lg">
+                      <div className="design-preview-stat-content">
+                        <div className="design-preview-stat-icon-container">
                           <stat.icon className={`w-4 h-4 ${stat.color}`} />
                         </div>
                         <div>
-                          <p className="text-2xl font-bold text-white">{stat.value}</p>
-                          <p className="text-xs text-neutral-400">{stat.label}</p>
+                          <p className="design-preview-stat-value">{stat.value}</p>
+                          <p className="design-preview-stat-label">{stat.label}</p>
                         </div>
                       </div>
                     </motion.div>
@@ -445,71 +445,71 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
                 </div>
 
                 {/* Design Details */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div className="design-preview-main-grid">
                   {/* Color Palette */}
                   <div>
-                    <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                      <Palette className="w-5 h-5 text-blue-400" />
+                    <h3 className="design-preview-section-title">
+                      <Palette className="w-5 h-5 text-blue-600" />
                       Color Palette
                     </h3>
                     {colorPairs.length > 0 ? (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                      <div className="design-preview-color-grid">
                         {colorPairs.map(([name, color]) => (
                           <ColorSwatch key={name} color={color} name={name} />
                         ))}
                       </div>
                     ) : (
-                      <p className="text-neutral-400 text-sm">No colors defined</p>
+                      <p className="design-preview-no-colors">No colors defined</p>
                     )}
                     
                     {/* Color explanation */}
                     {designChoices.colorExplanation && (
-                      <div className="mt-4 p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50">
-                        <p className="text-sm text-neutral-400 mb-1">Color Strategy</p>
-                        <p className="text-white text-xs leading-relaxed">{designChoices.colorExplanation}</p>
+                      <div className="design-preview-color-explanation">
+                        <p className="design-preview-color-explanation-label">Color Strategy</p>
+                        <p className="design-preview-color-explanation-text">{designChoices.colorExplanation}</p>
                       </div>
                     )}
                   </div>
 
                   {/* Design Info */}
                   <div>
-                    <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                      <Settings className="w-5 h-5 text-purple-400" />
+                    <h3 className="design-preview-section-title">
+                      <Settings className="w-5 h-5 text-purple-600" />
                       Design Details
                     </h3>
-                    <div className="space-y-4">
+                    <div className="design-preview-details-container">
                       {(designChoices.businessName || designChoices.businessType) && (
-                        <div className="p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50">
-                          <p className="text-sm text-neutral-400 mb-1">Business</p>
-                          <p className="text-white font-medium">{designChoices.businessName || designChoices.businessType}</p>
+                        <div className="design-preview-detail-item">
+                          <p className="design-preview-detail-label">Business</p>
+                          <p className="design-preview-detail-value">{designChoices.businessName || designChoices.businessType}</p>
                         </div>
                       )}
 
                       {designChoices.vibe && (
-                        <div className="p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50">
-                          <p className="text-sm text-neutral-400 mb-1">Vibe</p>
-                          <p className="text-white font-medium">{designChoices.vibe}</p>
+                        <div className="design-preview-detail-item">
+                          <p className="design-preview-detail-label">Vibe</p>
+                          <p className="design-preview-detail-value">{designChoices.vibe}</p>
                         </div>
                       )}
                       
                       {(designChoices.style || designChoices.recommendedLayout) && (
-                        <div className="p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50">
-                          <p className="text-sm text-neutral-400 mb-1">Layout Style</p>
-                          <p className="text-white font-medium">{designChoices.recommendedLayout || designChoices.style}</p>
+                        <div className="design-preview-detail-item">
+                          <p className="design-preview-detail-label">Layout Style</p>
+                          <p className="design-preview-detail-value">{designChoices.recommendedLayout || designChoices.style}</p>
                         </div>
                       )}
 
                       {designChoices.recommendedLayoutExplanation && (
-                        <div className="p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50">
-                          <p className="text-sm text-neutral-400 mb-1">Layout Explanation</p>
-                          <p className="text-white text-xs leading-relaxed">{designChoices.recommendedLayoutExplanation}</p>
+                        <div className="design-preview-detail-item">
+                          <p className="design-preview-detail-label">Layout Explanation</p>
+                          <p className="design-preview-detail-text">{designChoices.recommendedLayoutExplanation}</p>
                         </div>
                       )}
 
                       {(designChoices.layout) && (
-                        <div className="p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50">
-                          <p className="text-sm text-neutral-400 mb-1">Layout</p>
-                          <p className="text-white font-medium">{designChoices.layout}</p>
+                        <div className="design-preview-detail-item">
+                          <p className="design-preview-detail-label">Layout</p>
+                          <p className="design-preview-detail-value">{designChoices.layout}</p>
                         </div>
                       )}
                     </div>
@@ -519,27 +519,27 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
                 {/* Layout Options */}
                 {designChoices.differentLayouts && designChoices.differentLayouts.length > 0 && (
                   <div>
-                    <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                      <Layout className="w-5 h-5 text-orange-400" />
+                    <h3 className="design-preview-section-title">
+                      <Layout className="w-5 h-5 text-orange-600" />
                       Layout Options ({designChoices.differentLayouts.length})
                     </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="design-preview-layout-grid">
                       {designChoices.differentLayouts.map((layout, index) => (
                         <motion.div
                           key={index}
                           initial={{ opacity: 0, x: -20 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: index * 0.1 }}
-                          className={`p-3 rounded-lg border transition-all duration-200 ${
+                          className={`design-preview-layout-item ${
                             layout === designChoices.recommendedLayout
-                              ? "bg-blue-500/20 border-blue-500/30 text-blue-300"
-                              : "bg-neutral-800/30 border-neutral-700/50 text-white"
+                              ? "design-preview-layout-item-recommended"
+                              : "design-preview-layout-item-default"
                           }`}
                         >
-                          <span className="text-sm">{layout}</span>
+                          <span className="design-preview-layout-text">{layout}</span>
                           {layout === designChoices.recommendedLayout && (
-                            <div className="mt-1">
-                              <span className="text-xs text-blue-400">Recommended</span>
+                            <div className="design-preview-layout-recommended-label">
+                              <span className="design-preview-layout-recommended-text">Recommended</span>
                             </div>
                           )}
                         </motion.div>
@@ -551,24 +551,24 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
                 {/* Features/Sections */}
                 {(designChoices.features || designChoices.differentSections) && (
                   <div>
-                    <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                      <Package className="w-5 h-5 text-green-400" />
+                    <h3 className="design-preview-section-title">
+                      <Package className="w-5 h-5 text-green-600" />
                       {designChoices.differentSections ? 'Sections' : 'Features'} ({(designChoices.differentSections || designChoices.features || []).length})
                     </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className="design-preview-features-grid">
                       {(designChoices.differentSections || designChoices.features || []).map((item, index) => (
                         <motion.div
                           key={index}
                           initial={{ opacity: 0, x: -20 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: index * 0.1 }}
-                          className="flex items-center gap-3 p-3 bg-neutral-800/30 rounded-lg border border-neutral-700/50"
+                          className="design-preview-feature-item"
                         >
                           <div 
-                            className="w-2 h-2 rounded-full"
+                            className="design-preview-feature-dot-small"
                             style={{ backgroundColor: extractColorsFromDesignChoices(designChoices).accent || '#F59E0B' }}
                           />
-                          <span className="text-sm text-white">{item}</span>
+                          <span className="design-preview-feature-text-small">{item}</span>
                         </motion.div>
                       ))}
                     </div>
@@ -577,33 +577,33 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
 
                 {/* Device Preview */}
                 <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                      <Eye className="w-5 h-5 text-blue-400" />
+                  <div className="design-preview-device-header">
+                    <h3 className="design-preview-section-title">
+                      <Eye className="w-5 h-5 text-blue-600" />
                       Design Preview
                     </h3>
                     
                     {/* Device Selector */}
-                    <div className="flex items-center gap-1 p-1 bg-neutral-800/50 rounded-lg border border-neutral-700/50">
+                    <div className="design-preview-device-selector">
                       {deviceButtons.map(({ key, icon: Icon, label }) => (
                         <button
                           key={key}
                           onClick={() => setActiveDevice(key)}
-                          className={`flex items-center gap-2 px-3 py-2 rounded-md transition-all duration-200 ${
+                          className={`design-preview-device-button ${
                             activeDevice === key
-                              ? "bg-blue-600 text-white"
-                              : "text-neutral-400 hover:text-white hover:bg-neutral-700/50"
+                              ? "design-preview-device-button-active"
+                              : "design-preview-device-button-inactive"
                           }`}
                         >
-                          <Icon className="w-4 h-4" />
-                          <span className="text-sm hidden sm:inline">{label}</span>
+                          <Icon className="design-preview-device-button-icon" />
+                          <span className="design-preview-device-button-text">{label}</span>
                         </button>
                       ))}
                     </div>
                   </div>
 
                   {/* Preview Container */}
-                  <div className="bg-gradient-to-br from-neutral-800/30 to-neutral-700/30 p-8 rounded-xl border border-neutral-700/50">
+                  <div className="design-preview-device-container">
                     <DevicePreview designChoices={designChoices} device={activeDevice} />
                   </div>
                 </div>

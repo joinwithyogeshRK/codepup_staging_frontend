@@ -21,10 +21,8 @@ import {
   CheckCircle, // Added for success states
   Plus, // Added for image upload
 } from "lucide-react";
-import { 
-  StreamingCodeDisplay, 
-  FileCompletionTracker 
-} from "./streaming";
+import { StreamingCodeDisplay, FileCompletionTracker } from "./streaming";
+import { useAuth } from "@clerk/clerk-react";
 import { useChatPageState, useChatPageLogic } from "../hooks/chatpage_hooks";
 import { v4 as uuidv4 } from "uuid";
 import CopyLinkButton from "../components/CopyToClip";
@@ -35,9 +33,10 @@ import { WorkflowStateManager } from "../utils/workflowStateManager";
 const ChatPage: React.FC = () => {
   const context = useContext(MyContext);
   const { value } = context as ContextValue;
-  
+
   // Use custom hooks for state and logic
   const state = useChatPageState();
+  const { hasUserStopped } = state;
   const logic = useChatPageLogic(state);
 
   // Enhanced iframe refresh state
@@ -125,7 +124,7 @@ const {
     }
     
   }, [previewUrl, isStreamingGeneration]);
-
+  const { getToken } = useAuth();
  const {
   // Functions
   scrollToBottom,
@@ -230,13 +229,15 @@ selectUploadMode,
         workflowStep: "Deployment",
       };
       setMessages((prev: any) => [...prev, deployMessage]);
-
+      
+      const token = await getToken();
       const response = await fetch(
         `${import.meta.env.VITE_BASE_URL}/api/design/build-and-deploy`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
             projectId: projectId,
@@ -508,12 +509,14 @@ selectUploadMode,
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
-              {(isStreamingGeneration || isWorkflowActive) && (
+              {(isStreamingGeneration || isStreamingModification) && (
                 <button
                   onClick={stopWorkflow}
                   className="icon-btn-danger"
+                  disabled={hasUserStopped}
                   title="Stop process"
                 >
+                  {/* {hasUserStopped ? "Stopping..." : "Stop Process"} */}
                   <Activity className="w-4 h-4" />
                 </button>
               )}
@@ -1131,7 +1134,8 @@ selectUploadMode,
             {isDeploying && (
               <div className="absolute inset-0 z-40 overlay-surface-50 flex items-center justify-center">
                 <div className="bg-surface rounded-xl p-8 shadow-2xl text-center max-w-md mx-4">
-                  <Rocket className="w-16 h-16 text-success mx-auto mb-4 animate-bounce" />
+                  {/* <Rocket className="w-16 h-16 text-success mx-auto mb-4 animate-bounce" /> */}
+                  <img src="/main.png" alt="CodePup Logo" className="object-contain w-20 h-20 mx-auto mb-4 animate-bounce"  />
                   <h3 className="text-lg font-semibold text-strong mb-2">
                     Deploying to Production
                   </h3>

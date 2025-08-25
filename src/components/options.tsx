@@ -30,9 +30,9 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
   const [selectedType, setSelectedType] = useState<'frontend' | 'fullstack' | null>(null);
 
   const handleTypeSelect = async (type: 'frontend' | 'fullstack') => {
-  setSelectedType(type);
-  await onProjectTypeSelect(type);
-};
+    setSelectedType(type);
+    await onProjectTypeSelect(type);
+  };
 
   const projectTypes = [
     {
@@ -47,12 +47,6 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
         'Brochure websites',
         'Photo galleries'
       ],
-      // Classy neutral colors matching your theme
-      borderColor: 'border-neutral-700/50',
-      bgColor: 'bg-neutral-900/50',
-      textColor: 'text-neutral-300',
-      hoverColor: 'hover:bg-neutral-800/50',
-      accentColor: 'text-white',
       scope: 'frontend'
     },
     {
@@ -67,36 +61,30 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
         'Online learning platforms',
         'Content management systems'
       ],
-      // Classy neutral colors matching your theme
-      borderColor: 'border-neutral-700/50',
-      bgColor: 'bg-neutral-900/50',
-      textColor: 'text-neutral-300',
-      hoverColor: 'hover:bg-neutral-800/50',
-      accentColor: 'text-white',
       scope: 'fullstack'
     }
   ];
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-6">
+    <div className="project-type-selector-container">
       <style>{shimmerStyle}</style>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
-        className="text-center mb-8"
+        className="project-type-selector-header"
       >
-        <h2 className="text-3xl font-bold text-white mb-4">
+        <h2 className="project-type-selector-title">
           Choose Your Project Type
         </h2>
-        <p className="text-neutral-400 text-lg max-w-2xl mx-auto">
+        <p className="project-type-selector-subtitle">
           {hasPrompt 
             ? "Select the type of project you'd like to create based on your requirements"
             : "First, select the type of project you'd like to create. You'll enter details later."}
         </p>
       </motion.div>
 
-      <div className="grid md:grid-cols-2 gap-6 mb-8">
+      <div className="project-type-selector-grid">
         {projectTypes.map((type, index) => {
           const Icon = type.icon;
           const isSelected = selectedType === type.id;
@@ -108,34 +96,34 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: index * 0.1 }}
-              className={`relative overflow-hidden   transition-all duration-300 h-[420px] w-full ${
-                isOtherSelected ? 'opacity-50 scale-95' : 'opacity-100 scale-100'
+              className={`project-type-card-container ${
+                isOtherSelected ? 'project-type-card-container-selected' : 'project-type-card-container-unselected'
               }`}
             >
               <motion.button
                 onClick={() => handleTypeSelect(type.id)}
                 disabled={isLoading}
-                className={`w-full h-full p-6 border ${type.borderColor} bg-gradient-to-br ${
+                className={`group project-type-card-button ${
                   type.id === 'frontend' 
-                    ? 'from-amber-900/40 via-orange-800/20 to-neutral-900/60' 
-                    : 'from-amber-900/40 via-purple-900/20 to-neutral-900/60'
-                } ${type.hoverColor} backdrop-blur-sm transition-all duration-300 text-left group relative rounded-xl
-                  ${isSelected ? 'ring-2 ring-amber-500 shadow-lg shadow-amber-500/20' : ''}
-                  ${isLoading ? 'cursor-not-allowed' : `cursor-pointer hover:scale-[1.03] hover:shadow-xl hover:border-opacity-70 ${
+                    ? 'project-type-card-button-frontend' 
+                    : 'project-type-card-button-fullstack'
+                } ${
+                  isSelected ? 'project-type-card-button-selected' : ''
+                } ${
+                  isLoading ? 'project-type-card-button-loading' : `project-type-card-button-interactive ${
                     type.id === 'frontend' 
-                      ? 'hover:border-amber-500/60 hover:shadow-amber-900/30' 
-                      : 'hover:border-amber-500/60 hover:shadow-purple-900/30'
-                  } hover:shadow-lg`}
-                `}
-                whileHover={!isLoading ? { y: -2 } : {}}
+                      ? 'project-type-card-button-frontend-interactive' 
+                      : 'project-type-card-button-fullstack-interactive'
+                  }`
+                }`}
                 whileTap={!isLoading ? { scale: 0.98 } : {}}
               >
                 {/* Subtle hover gradient */}
-                <div className="absolute inset-0 bg-gradient-to-br from-yellow-500/10 via-orange-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300" />
+                <div className="project-type-card-hover-gradient group-hover:opacity-100" />
                 
                 {/* Subtle shimmer effect */}
-                <div className="absolute inset-0 overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-amber-500/5 to-transparent" style={{
+                <div className="project-type-card-shimmer-container">
+                  <div className="project-type-card-shimmer" style={{
                     backgroundSize: "200% 100%",
                     animation: "shimmer 3s infinite"
                   }} />
@@ -143,91 +131,102 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
                 
                 {/* Loading Overlay */}
                 {isLoading && isSelected && (
-                  <div className="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center rounded-xl">
-                    <div className="flex items-center gap-3 text-white">
+                  <div className="project-type-card-loading-overlay">
+                    <div className="project-type-card-loading-content">
                       <Loader2 className="w-6 h-6 animate-spin" />
                       <span className="font-medium">Creating project...</span>
                     </div>
                   </div>
                 )}
 
-
                 {/* Content */}
-                <div className="relative z-10 flex flex-col h-full justify-between">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className={`p-4 rounded-xl bg-gradient-to-br ${
+                <div className="project-type-card-content">
+                  <div className="project-type-card-header">
+                    <div className={`project-type-card-icon-container ${
                       type.id === 'frontend' 
-                        ? 'from-amber-700/30 via-orange-800/20 to-amber-900/30' 
-                        : 'from-amber-700/30 via-purple-800/20 to-amber-900/30'
-                    } border border-amber-700/30`}>
-                      <Icon className="w-10 h-10 text-amber-400" />
+                        ? 'project-type-card-icon-container-frontend' 
+                        : 'project-type-card-icon-container-fullstack'
+                    }`}>
+                      <Icon className={`project-type-card-icon ${
+                        type.id === 'frontend' 
+                          ? 'project-type-card-icon-frontend' 
+                          : 'project-type-card-icon-fullstack'
+                      }`} />
                     </div>
                     {!isLoading && (
-                      <ArrowRight className={`w-5 h-5 ${type.textColor} opacity-0 group-hover:opacity-100 transition-all duration-300 transform group-hover:translate-x-1`} />
+                      <ArrowRight className={`project-type-card-arrow group-hover:opacity-100 group-hover:translate-x-1 ${
+                        type.id === 'frontend' 
+                          ? 'project-type-card-arrow-frontend' 
+                          : 'project-type-card-arrow-fullstack'
+                      }`} />
                     )}
                   </div>
                   
-                  {/* Supabase Account Requirement Tag - Moved to top */}
+                  {/* Supabase Account Requirement Tag */}
                   {type.id === 'fullstack' && (
-                    <div className="mb-3 py-1 px-2 bg-red-900/30 border border-red-800/30 rounded text-xs text-red-400 inline-flex items-center">
+                    <div className="project-type-card-supabase-tag project-type-card-supabase-tag-fullstack">
                       <Database className="w-3 h-3 mr-1" />
                       Requires Supabase Account
                     </div>
                   )}
 
-                  <h3 className={`text-xl font-semibold ${type.accentColor} mb-2`}>
+                  <h3 className={`project-type-card-title ${
+                    type.id === 'frontend' 
+                      ? 'project-type-card-title-frontend' 
+                      : 'project-type-card-title-fullstack'
+                  }`}>
                     {type.title}
                   </h3>
                   
-                  <p className="text-neutral-400 text-sm mb-4 leading-relaxed">
+                  <p className="project-type-card-description">
                     {type.description}
                   </p>
 
-                  <div className="space-y-2">
-                    <h4 className={`text-sm font-medium ${type.textColor} mb-2`}>
+                  <div className="project-type-card-features-container">
+                    <h4 className={`project-type-card-features-title ${
+                      type.id === 'frontend' 
+                        ? 'project-type-card-features-title-frontend' 
+                        : 'project-type-card-features-title-fullstack'
+                    }`}>
                       Examples:
                     </h4>
-                    <ul className="space-y-1">
+                    <ul className="project-type-card-features-list">
                       {type.features.map((feature, featureIndex) => (
-                        <li key={featureIndex} className="flex items-center text-xs text-neutral-400">
-                          <div className="w-1.5 h-1.5 rounded-full bg-neutral-500 mr-2" />
+                        <li key={featureIndex} className={`project-type-card-feature-item ${
+                          type.id === 'frontend' 
+                            ? 'project-type-card-feature-item-frontend' 
+                            : 'project-type-card-feature-item-fullstack'
+                        }`}>
+                          <div className={`project-type-card-feature-dot ${
+                            type.id === 'frontend' 
+                              ? 'project-type-card-feature-dot-frontend' 
+                              : 'project-type-card-feature-dot-fullstack'
+                          }`} />
                           {feature}
                         </li>
                       ))}
                     </ul>
                   </div>
 
-
-                  {/* Selection Indicator */}
-                  {isSelected && !isLoading && (
-                    <motion.div
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      className="absolute top-4 right-4 w-6 h-6 rounded-full bg-white flex items-center justify-center"
-                    >
-                      <div className="w-2 h-2 bg-black rounded-full" />
-                    </motion.div>
-                  )}
+                  
                 </div>
 
                 {/* Subtle bottom border */}
-                <div className="absolute bottom-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-neutral-600 to-transparent transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300" />
+                <div className="project-type-card-bottom-border group-hover:scale-x-100" />
               </motion.button>
             </motion.div>
           );
         })}
       </div>
 
-
-
       {/* Additional Info */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.6, delay: 0.4 }}
-        className="text-center"
+        className="project-type-selector-additional-info"
       >
-        <p className="text-neutral-500 text-sm">
+        <p className="project-type-selector-additional-text">
           Don't worry, you can always add more features to your project later
         </p>
       </motion.div>

@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import axios from "axios";
+import { useAuth } from "@clerk/clerk-react";
 import { StreamingCodeParser } from "../pages/streaming";
 import { WorkflowStateManager } from "../utils/workflowStateManager";
 
@@ -39,9 +40,10 @@ export const useChatPageState = () => {
   //@ts-ignore
   const location = useLocation() as Location & { state: LocationState };
   const scope = location.state?.scope || "frontend";
-
   // NEW: Add project scope state
   const [projectScope, setProjectScope] = useState<"frontend" | "fullstack">(scope);
+    // ADD THIS NEW STATE to track manual stops
+  const [hasUserStopped, setHasUserStopped] = useState(false);
 
   // Workflow states
   const [isWorkflowActive, setIsWorkflowActive] = useState(false);
@@ -182,6 +184,8 @@ export const useChatPageState = () => {
     setClipboardImage,
     showUploadMenu,
     setShowUploadMenu,
+    hasUserStopped, 
+    setHasUserStopped,
   };
 };
 
@@ -190,6 +194,7 @@ export const useChatPageState = () => {
 export const useChatPageLogic = (
   state: ReturnType<typeof useChatPageState>
 ) => {
+  const { getToken } = useAuth();
   const {
     setMessages,
     setWorkflowSteps,
@@ -253,6 +258,8 @@ export const useChatPageLogic = (
     setClipboardImage,
     showUploadMenu,
     setShowUploadMenu,
+    hasUserStopped,
+    setHasUserStopped,
   } = state;
 
   // Refs
@@ -401,8 +408,12 @@ export const useChatPageLogic = (
           });
         }
 
+        const token = await getToken();
         const response = await fetch(apiEndpoint, {
           method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
           body: formData,
         });
 
@@ -1066,8 +1077,12 @@ export const useChatPageLogic = (
     }
 
     try {
+      const token = await getToken();
       const healthResponse = await axios.get(`${baseUrl}/health`, {
         timeout: 10000,
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
       setIsServerHealthy(true);
       setError("");
@@ -1105,8 +1120,14 @@ export const useChatPageLogic = (
       currentProjectId.current = projId;
 
       try {
+        const token = await getToken();
         const res = await axios.get(
-          `${baseUrl}/api/projects/container/${projId}`
+          `${baseUrl}/api/projects/container/${projId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
         const responseData = res.data;
 
@@ -1194,8 +1215,14 @@ export const useChatPageLogic = (
 
       console.log(`📨 Loading messages for project ${projectId}...`);
       try {
+        const token = await getToken();
         const response = await axios.get(
-          `${baseUrl}/api/messages/project/${projectId}`
+          `${baseUrl}/api/messages/project/${projectId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
 
         if (response.data.success && response.data.data) {
@@ -1293,10 +1320,12 @@ export const useChatPageLogic = (
 
       console.log("Request body prepared:", Object.keys(requestBody));
 
+        const token = await getToken();
         const response = await fetch(`${baseUrl}${apiRoute}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify(requestBody),
           // body: JSON.stringify({
@@ -1539,12 +1568,18 @@ export const useChatPageLogic = (
             });
             setWorkflowProgress(25);
 
+            const token = await getToken();
             const generateResponse = await axios.post(
               `${baseUrl}/api/design/generate`,
               {
                 projectId: projId,
                 prompt: userPrompt,
                 scope: projectScope,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
               }
             );
 
@@ -1625,12 +1660,18 @@ export const useChatPageLogic = (
             });
             setWorkflowProgress(20);
 
+            const token = await getToken();
             const generateResponse = await axios.post(
               `${baseUrl}/api/design/generate`,
               {
                 projectId: projId,
                 prompt: userPrompt,
                 scope: projectScope,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
               }
             );
 
@@ -1680,11 +1721,17 @@ export const useChatPageLogic = (
               isComplete: false,
             });
 
+            const token = await getToken();
             const planResponse = await axios.post(
               `${baseUrl}/api/design/plan-structure`,
               {
                 projectId: projId,
                 scope: projectScope,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
               }
             );
 
@@ -1733,11 +1780,17 @@ export const useChatPageLogic = (
               isComplete: false,
             });
 
+            const token = await getToken();
             const backendResponse = await axios.post(
               `${baseUrl}/api/design/generate-backend`,
               {
                 projectId: projId,
                 scope: projectScope,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
               }
             );
 
@@ -1850,9 +1903,16 @@ export const useChatPageLogic = (
 
   // Utility functions
   const clearConversation = useCallback(async () => {
+    // RESET the stop flag when clearing conversation
+    setHasUserStopped(false);
     if (projectId) {
       try {
-        await axios.delete(`${baseUrl}/api/messages/project/${projectId}`);
+        const token = await getToken();
+        await axios.delete(`${baseUrl}/api/messages/project/${projectId}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
         setMessages([]);
         setWorkflowSteps([]);
         setIsWorkflowActive(false);
@@ -1877,15 +1937,34 @@ export const useChatPageLogic = (
     setIsWorkflowActive,
     setWorkflowProgress,
     setError,
+    setHasUserStopped,
   ]);
 
-  const stopWorkflow = useCallback(() => {
-    setIsWorkflowActive(false);
-    setIsStreamingGeneration(false);
-    isGenerating.current = false;
-    setStreamingPhase("stopped");
-    setStreamingMessage("Process stopped by user");
-    setShowCodeStream(false);
+  // Add this ref near other refs
+  const isStoppingRef = useRef(false);
+
+  const stopWorkflow = useCallback(async () => {
+    if (isStoppingRef.current) {
+      console.log("🛑 Already stopping, ignoring duplicate request");
+      return;
+    }
+    isStoppingRef.current = true;
+    console.log("USER MANUALLY STOPPED WORKFLOW");
+
+    try {
+      // Set stop flag immediately
+      setHasUserStopped(true);
+      // Stop all local state immediately
+      setIsWorkflowActive(false);
+      setIsStreamingGeneration(false);
+      setIsStreamingModification(false);
+      isGenerating.current = false;
+      setIsLoading(false);
+      // Update UI immediately
+      setStreamingProgress(0);
+      setStreamingPhase("stopped");
+      setStreamingMessage("Process stopped by user");
+      setShowCodeStream(false);
 
     if (currentWorkflowStep) {
       updateWorkflowStep(currentWorkflowStep, {
@@ -1893,14 +1972,75 @@ export const useChatPageLogic = (
         isComplete: true,
       });
     }
+    // Stop backend generation (only call once)
+      if (projectId) {
+      try {
+        
+        const token = await getToken();
+        const stopResponse = await fetch(`${baseUrl}/api/generate/stop/${projectId}`, {
+          method: "POST",
+          headers: { 
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ projectId })
+        });
+        
+        if (!stopResponse.ok) {
+          throw new Error(`HTTP ${stopResponse.status}`);
+        }
+        
+        const data = await stopResponse.json();
+        console.log("🛑 Backend stop response:", data);
+        
+        if (data.success) {
+          console.log("✅ Backend generation stopped successfully");
+        } else {
+          console.warn("⚠️ Backend reported no active generation to stop");
+        }
+        
+      } catch (err) {
+        console.error("❌ Failed to stop generation on backend:", err);
+      }
+    }
+    
+    // Add a user-visible message about stopping
+    const stopMessage: Message = {
+      id: `stop-${Date.now()}`,
+      content: "⏹️ **Process Stopped**\n\nGeneration has been stopped by user. You can start a new conversation by sending another message.",
+      type: "assistant",
+      timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, stopMessage]);
+    
+    // Reset streaming state
+    resetStreamingState();
+
+    //RESET PROJECT STATUS TO ALLOW NEW GENERATION
+    setProjectStatus("idle");
+    
+  } finally {
+    // Reset after a delay
+    setTimeout(() => {
+      isStoppingRef.current = false;
+    }, 2000);
+  }
   }, [
+    projectId,
+    baseUrl,
     currentWorkflowStep,
     updateWorkflowStep,
+    setHasUserStopped,
     setIsWorkflowActive,
     setIsStreamingGeneration,
+    setIsStreamingModification,
+    setIsLoading,
     setStreamingPhase,
     setStreamingMessage,
     setShowCodeStream,
+    setMessages,
+    resetStreamingState,
+    setProjectStatus
   ]);
 
   const handlePromptChange = useCallback(
@@ -2043,11 +2183,21 @@ export const useChatPageLogic = (
         (isWorkflowActive || isStreamingGeneration) &&
         projectId
       ) {
-        fetch(`${baseUrl}/api/generate/stop/${projectId}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ projectId }),
-        }).catch((err) => console.warn("Failed to stop on unmount:", err));
+        (async () => {
+          try {
+            const token = await getToken();
+            fetch(`${baseUrl}/api/generate/stop/${projectId}`, {
+              method: "POST",
+              headers: { 
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ projectId }),
+            });
+          } catch (err) {
+            console.warn("Failed to stop on unmount:", err);
+          }
+        })();
       }
 
       // Clear processing queues
@@ -2116,11 +2266,16 @@ export const useChatPageLogic = (
     )
       return;
 
+    // RESET stop flag when user submits new prompt
+    setHasUserStopped(false);
+
     console.log("🔍 DEBUG handleSubmit - canModify:", canModify);
     console.log(
       "🖼️ DEBUG handleSubmit - selectedImages:",
       selectedImages.length
     );
+    // Reset any error states
+    setError("");
 
     if (canModify && !isWorkflowActive && !isStreamingGeneration) {
       console.log("✅ Using MODIFICATION path");
@@ -2218,6 +2373,7 @@ export const useChatPageLogic = (
     startCompleteWorkflow,
     sendModificationRequest,
     setIsLoading,
+    setHasUserStopped,
     setError,
     setMessages,
     setPrompt,
@@ -2500,6 +2656,12 @@ export const useChatPageLogic = (
     // This effect handles cases where fromWorkflow state might change after initial mount
     if (!hasInitialized.current) return;
 
+    // PREVENT AUTO-RESTART if user manually stopped
+    if (hasUserStopped) {
+      console.log("🚫 Workflow auto-restart prevented - user manually stopped");
+      return;
+    }
+
     if (
       fromWorkflow &&
       projectId &&
@@ -2537,6 +2699,7 @@ export const useChatPageLogic = (
     isStreamingGeneration,
     workflowSteps.length,
     isLoading,
+    hasUserStopped,
   ]);
   // Close upload menu when clicking outside
   useEffect(() => {
