@@ -583,24 +583,6 @@ export const StreamingCodeDisplay: React.FC<{
             </div>
           </div>
         </div>
-
-        {/* Simple Footer */}
-        <div className="overlay-surface-80 border-t border-default p-3">
-          <div className="flex items-center justify-between text-xs text-muted">
-            <span>
-              {shouldShowFileTree 
-                ? `${fileStates.length} files generated`
-                : `${content.length.toLocaleString()} characters`
-              }
-            </span>
-            <span>{progress.toFixed(1)}% complete</span>
-            {shouldShowFileTree && (
-              <span className="text-primary">
-                {fileStates.filter(f => f.isComplete).length}/{fileStates.length} ready
-              </span>
-            )}
-          </div>
-        </div>
       </div>
     </div>
   );

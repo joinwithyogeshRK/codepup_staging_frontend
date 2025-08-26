@@ -717,6 +717,9 @@ const Index = () => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadingProjects, setLoadingProjects] = useState<boolean>(false);
+  const [page, setPage] = useState<number>(1);
+  const [hasMoreProjects, setHasMoreProjects] = useState<boolean>(true);
+  const [loadingMoreProjects, setLoadingMoreProjects] = useState<boolean>(false);
   const [dbUser, setDbUser] = useState<DbUser | null>(null);
   const [projectSessions, setProjectSessions] = useState<
     Record<number, SessionInfo>
@@ -1404,6 +1407,9 @@ const Index = () => {
               headers: {
                 Authorization: `Bearer ${token}`,
               },
+              params: {
+                page: 1,
+              },
             }
           );
 
@@ -1436,6 +1442,8 @@ const Index = () => {
           console.log("🔍 Project statuses:", fetchedProjects.map(p => ({ id: p.id, name: p.name, status: p.status })));
           
           setProjects(activeProjects);
+          setPage(1);
+          setHasMoreProjects(activeProjects.length === 4);
 
           // Fetch session information for all projects (if session support is available)
           if (activeProjects.length > 0 && hasSessionSupport) {
@@ -1494,6 +1502,53 @@ const Index = () => {
 
     return () => clearInterval(interval);
   }, [projects, fetchProjectSessions, hasSessionSupport]);
+
+  // Load more projects (append next page)
+  const handleLoadMoreProjects = useCallback(async () => {
+    if (!dbUser || loadingMoreProjects || !hasMoreProjects) return;
+    try {
+      setLoadingMoreProjects(true);
+      const nextPage = page + 1;
+      const token = await getToken();
+      const resp = await axios.get(
+        `${BASE_URL}/api/projects/user/${dbUser.id}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          params: { page: nextPage },
+        }
+      );
+
+      const newProjectsRaw = resp.data;
+      if (!Array.isArray(newProjectsRaw)) {
+        console.error("❌ Projects response is not an array for page", nextPage, newProjectsRaw);
+        setHasMoreProjects(false);
+        return;
+      }
+
+      const newActive = newProjectsRaw.filter((p: any) => p.status !== 'deleted');
+
+      // Append unique by id
+      setProjects((prev) => {
+        const existingIds = new Set(prev.map((p) => p.id));
+        const deduped = newActive.filter((p: any) => !existingIds.has(p.id));
+        return [...prev, ...deduped];
+      });
+
+      // Update sessions for newly loaded projects
+      if (hasSessionSupport && newActive.length > 0) {
+        const newIds = newActive.map((p: any) => p.id);
+        await fetchProjectSessions(newIds);
+      }
+
+      setPage(nextPage);
+      setHasMoreProjects(newActive.length === 4);
+    } catch (err) {
+      console.error("❌ Load more projects failed:", err);
+      setHasMoreProjects(false);
+    } finally {
+      setLoadingMoreProjects(false);
+    }
+  }, [dbUser, page, getToken, hasMoreProjects, loadingMoreProjects, hasSessionSupport, fetchProjectSessions]);
 
   // Memoized project cards to prevent re-rendering on prompt change
   const memoizedProjectCards = useMemo(() => {
@@ -2277,6 +2332,21 @@ const Index = () => {
                 <>
                   <div className="projects-grid">
                     {memoizedProjectCards}
+                  </div>
+                  <div className="flex justify-center mt-4">
+                    {hasMoreProjects ? (
+                      <button
+                        onClick={handleLoadMoreProjects}
+                        disabled={loadingMoreProjects}
+                        className="btn hover:cursor-pointer text-primary-weak hover:text-blue-600"
+                      >
+                        {loadingMoreProjects ? 'Loading...' : 'Load More'}
+                      </button>
+                    ) : (
+                      projects.length > 0 && (
+                        <span className="text-muted text-sm">No more projects</span>
+                      )
+                    )}
                   </div>
                   {hasSessionSupport && loadingSessions && (
                     <div className="projects-sessions-loading">
