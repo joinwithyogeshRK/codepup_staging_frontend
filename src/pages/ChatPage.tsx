@@ -881,7 +881,7 @@ selectUploadMode,
 
           <div className="relative">
             <textarea
-              className="input pr-32"
+              className="input pr-12 pl-12"
               value={prompt}
               onChange={handlePromptChange}
               onKeyPress={handleKeyPress}
@@ -934,8 +934,8 @@ selectUploadMode,
               className="hidden"
             />
 
-            {/* Upload Button */}
-            <div className="absolute bottom-2 right-12" data-upload-menu>
+            {/* Upload Button - moved to left */}
+            <div className="absolute bottom-2 left-2" data-upload-menu>
               <div className="relative">
                 {/* Upload Menu Button */}
                 <button
@@ -953,7 +953,7 @@ selectUploadMode,
                     isStreamingModification ||
                     isDeploying
                   }
-                  className="btn-neutral"
+                  className="btn-neutral p-1"
                   title="Add files"
                 >
                   <Plus className="w-4 h-4 text-muted" />
@@ -961,7 +961,7 @@ selectUploadMode,
 
          {/* Dropdown Menu */}
      {showUploadMenu && (
-       <div className="absolute bottom-full right-0 mb-2 dropdown py-1 min-w-[140px] animate-in fade-in-0 zoom-in-95 duration-200 origin-bottom-right">
+       <div className="absolute bottom-full left-0 mb-2 dropdown py-1 min-w-[140px] animate-in fade-in-0 zoom-in-95 duration-200 origin-bottom-left">
                  {/* Clipboard Image Header */}
          {clipboardImage && (
            <div className="px-3 py-2 border-b border-strong animate-in fade-in-0 slide-in-from-top-2 duration-200">

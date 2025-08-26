@@ -71,6 +71,7 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
         throw new Error(text || `Failed to fetch project zip url (${res.status})`);
       }
       const data: { url?: string; projectName?: string } = await res.json();
+      console.log("✨ The project name and URL is ", data);
       if (data.url) setZipUrl(data.url);
       if (data.projectName) setRepoName(data.projectName);
     } catch (err) {
