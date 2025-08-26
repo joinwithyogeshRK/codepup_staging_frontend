@@ -60,7 +60,10 @@ const ChatPage: React.FC = () => {
   const [lastDeployTime, setLastDeployTime] = useState<Date | null>(null);
 
   // Tab state for Preview/Code switching
-  const [activeTab, setActiveTab] = useState<"preview" | "code">("preview");
+  const [activeTab, setActiveTab] = useState<'preview' | 'code'>('preview');
+  
+  // Countdown timer state
+  const [countdownTime, setCountdownTime] = useState(10 * 60); // 10 minutes in seconds
 
   const {
     // State
@@ -111,43 +114,56 @@ const ChatPage: React.FC = () => {
     setShowUploadMenu,
   } = state;
 
-  // Auto-switch to Preview tab when generation is complete and preview is available (only once)
+  // Auto-switch to Preview tab when generation is complete and preview is available
   useEffect(() => {
-    if (previewUrl && !isStreamingGeneration && activeTab === "code") {
-      setActiveTab("preview");
+    console.log("🔄 Auto-switch effect triggered:", {
+      previewUrl,
+      isStreamingGeneration,
+      activeTab,
+      shouldSwitch: previewUrl && !isStreamingGeneration && activeTab === 'code'
+    });
+    
+    // Auto-switch to preview when:
+    // 1. Preview URL is available
+    // 2. Generation is not streaming
+    // 3. User is currently on code tab
+    if (previewUrl && !isStreamingGeneration && activeTab === 'code') {
+      console.log("✅ Auto-switching to preview tab");
+      setActiveTab('preview');
     }
-  }, [previewUrl, isStreamingGeneration]); // Remove activeTab dependency
+    
+  }, [previewUrl, isStreamingGeneration]);
   const { getToken } = useAuth();
-  const {
-    // Functions
-    scrollToBottom,
-    clearConversation,
-    stopWorkflow,
-    handlePromptChange,
-    handleSubmit,
-    handleKeyPress,
-    handlePaste,
-    retryConnection,
-    formatDuration,
-    formatSpeed,
-    messagesEndRef,
-    projectId,
-    passedUserId,
-    clerkId,
-    fromWorkflow,
-    existingProject,
-    scope,
-    getWorkflowSteps,
-    handleImageSelect,
-    removeImage,
-    clearSelectedImages,
-    // NEW: Add asset functions
-    handleAssetSelect,
-    removeAsset,
-    clearSelectedAssets,
-    toggleUploadMenu,
-    selectUploadMode,
-  } = logic;
+ const {
+  // Functions
+  scrollToBottom,
+  clearConversation,
+  stopWorkflow,
+  handlePromptChange,
+  handleSubmit,
+  handleKeyPress,
+  handlePaste,
+  retryConnection,
+  formatDuration,
+  formatSpeed,
+  messagesEndRef,
+  projectId,
+  passedUserId,
+  clerkId,
+  fromWorkflow,
+  existingProject,
+  scope,
+  getWorkflowSteps,
+  handleImageSelect,
+  removeImage,
+  clearSelectedImages,
+  // NEW: Add asset functions
+  handleAssetSelect,
+  removeAsset,
+  clearSelectedAssets,
+ toggleUploadMenu,
+selectUploadMode,
+} = logic;
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (showUploadMenu) {
@@ -173,6 +189,16 @@ const ChatPage: React.FC = () => {
   useEffect(() => {
     console.log("📁 selectedAssets state changed:", selectedAssets);
   }, [selectedAssets]);
+
+  // Debug effect for previewUrl changes
+  useEffect(() => {
+    console.log('🔗 previewUrl changed:', previewUrl);
+  }, [previewUrl]);
+
+  // Debug effect for streaming generation state
+  useEffect(() => {
+    console.log('🔄 isStreamingGeneration changed:', isStreamingGeneration);
+  }, [isStreamingGeneration]);
 
   // Ensure iframe refreshes when previewUrl changes (new preview or deploy)
   useEffect(() => {
@@ -212,6 +238,7 @@ const ChatPage: React.FC = () => {
         workflowStep: "Deployment",
       };
       setMessages((prev: any) => [...prev, deployMessage]);
+      
       const token = await getToken();
       const response = await fetch(
         `${import.meta.env.VITE_BASE_URL}/api/design/build-and-deploy`,
@@ -233,9 +260,14 @@ const ChatPage: React.FC = () => {
 
       const deployedUrl = await response.json();
 
-      setShareAbleUrl(deployedUrl);
-      setDeploymentUrl(deployedUrl);
-      setLastDeployTime(new Date());
+       setShareAbleUrl(deployedUrl);
+       setDeploymentUrl(deployedUrl);
+       setLastDeployTime(new Date());
+       
+       // Hide success message after 1 second
+       setTimeout(() => {
+         setDeploymentUrl(null);
+       }, 1000);
 
       // Add success message to chat
       const successMessage = {
@@ -358,10 +390,42 @@ const ChatPage: React.FC = () => {
     return generateCacheBustingUrl(previewUrl);
   }, [previewUrl, lastRefreshTime, generateCacheBustingUrl]);
 
+  // Format countdown time as MM:SS
+  const formatCountdown = (seconds: number): string => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
   // Auto-scroll effect
   useEffect(() => {
     scrollToBottom();
   }, [messages.length]);
+
+  // Countdown timer effect
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    
+    if (!previewUrl) {
+      // Start timer when no preview URL
+      setCountdownTime(10 * 60); // Reset to 10 minutes
+      
+      interval = setInterval(() => {
+        setCountdownTime((prev) => {
+          if (prev <= 1) {
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    
+    return () => {
+      if (interval) {
+        clearInterval(interval);
+      }
+    };
+  }, [previewUrl]);
 
   // Determine if we should show code stream prominently
   const shouldShowCodeStream =
@@ -398,47 +462,62 @@ const ChatPage: React.FC = () => {
               </a>
             </div>
             <div className="flex items-center gap-2">
-              {/* Deploy Button */}
-              <button
-                onClick={handleDeploy}
-                disabled={!canDeploy || isDeploying}
-                className={`btn p-1.5 ${
-                  canDeploy && !isDeploying
-                    ? "btn-success"
-                    : deploymentUrl
-                    ? "btn-soft-success"
-                    : "btn-disabled"
-                }`}
-                title={
-                  !projectId
-                    ? "No project available"
-                    : !canDeploy
-                    ? "Project not ready for deployment"
-                    : isDeploying
-                    ? "Deployment in progress..."
-                    : deploymentUrl
-                    ? "Already deployed"
-                    : "Deploy to production"
-                }
-              >
-                {isDeploying ? (
-                  <>
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    Publish...
-                  </>
-                ) : deploymentUrl ? (
-                  <>
-                    <CheckCircle className="w-3 h-3" />
-                    Live
-                  </>
-                ) : (
-                  <>
-                    <Rocket className="w-3 h-3" />
-                    Publish
-                  </>
-                )}
-              </button>
-              <CopyLinkButton link={shareAbleUrl} />
+               {/* Deploy Button */}
+               <div className="relative">
+                 <button
+                   onClick={handleDeploy}
+                   disabled={!canDeploy || isDeploying}
+                   className={`btn p-1.5 ${
+                     canDeploy && !isDeploying
+                       ? "btn-success"
+                       : deploymentUrl
+                       ? "btn-soft-success"
+                       : "btn-disabled"
+                   }`}
+                   title={
+                     !projectId
+                       ? "No project available"
+                       : !canDeploy
+                       ? "Project not ready for deployment"
+                       : isDeploying
+                       ? "Deployment in progress..."
+                       : deploymentUrl
+                       ? "Already deployed"
+                       : "Deploy to production"
+                   }
+                 >
+                   {isDeploying ? (
+                     <>
+                       <Loader2 className="w-3 h-3 animate-spin" />
+                       Publish...
+                     </>
+                   ) : deploymentUrl ? (
+                     <>
+                       <CheckCircle className="w-3 h-3" />
+                       Live
+                     </>
+                   ) : (
+                     <>
+                       <Rocket className="w-3 h-3" />
+                       Publish
+                     </>
+                   )}
+                 </button>
+                 {/* Temporary Success Notification */}
+                 {deploymentUrl && (
+                   <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 z-20">
+                     <div className="bg-green-100 border border-green-300 rounded-lg px-3 py-2 shadow-lg animate-in fade-in-0 zoom-in-95 duration-300">
+                       <div className="flex items-center gap-2">
+                         <CheckCircle className="w-4 h-4 text-green-600" />
+                         <span className="text-sm font-medium text-green-800">
+                           Production Deployed
+                         </span>
+                       </div>
+                     </div>
+                   </div>
+                 )}
+               </div>
+               <CopyLinkButton link={shareAbleUrl} />
               <button
                 onClick={clearConversation}
                 className="icon-btn"
@@ -446,17 +525,18 @@ const ChatPage: React.FC = () => {
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
+              {/* Commented out Stop process button
               {(isStreamingGeneration || isStreamingModification) && (
                 <button
                   onClick={stopWorkflow}
-                  className="icon-btn-danger"
+                  className="icon-btn-danger
                   disabled={hasUserStopped}
                   title="Stop process"
                 >
-                  {/* {hasUserStopped ? "Stopping..." : "Stop Process"} */}
                   <Activity className="w-4 h-4" />
                 </button>
               )}
+              */}
               {isServerHealthy === false && (
                 <button
                   onClick={retryConnection}
@@ -474,54 +554,28 @@ const ChatPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Deployment Status Bar */}
-          {(deploymentUrl || deployError || lastDeployTime) && (
-            <div className="mt-3 alert p-2">
-              {deploymentUrl && (
-                <div className="alert alert-success p-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <CheckCircle className="w-3 h-3 text-success-weak" />
-                    <span className="text-xs font-medium text-success-weak">
-                      Production Deployed
-                    </span>
-                  </div>
-                  <a
-                    href={deploymentUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs link-success break-all"
-                  >
-                    {deploymentUrl}
-                  </a>
-                  {lastDeployTime && (
-                    <div className="text-xs text-success mt-1">
-                      Deployed: {lastDeployTime.toLocaleTimeString()}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {deployError && (
-                <div className="alert alert-error p-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <AlertCircle className="w-3 h-3 text-danger-weak" />
-                    <span className="text-xs font-medium text-danger-weak">
-                      Deployment Error
-                    </span>
-                  </div>
-                  <p className="text-xs text-danger-weak break-words">
-                    {deployError}
-                  </p>
-                  <button
-                    onClick={() => setDeployError(null)}
-                    className="text-xs text-danger-weak hover:text-danger mt-1 underline"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+           {/* Deployment Status Bar */}
+           {deployError && (
+             <div className="mt-3 alert p-2">
+               <div className="alert alert-error p-2">
+                 <div className="flex items-center gap-2 mb-1">
+                   <AlertCircle className="w-3 h-3 text-danger-weak" />
+                   <span className="text-xs font-medium text-danger-weak">
+                     Deployment Error
+                   </span>
+                 </div>
+                 <p className="text-xs text-danger-weak break-words">
+                   {deployError}
+                 </p>
+                 <button
+                   onClick={() => setDeployError(null)}
+                   className="text-xs text-danger-weak hover:text-danger mt-1 underline"
+                 >
+                   Dismiss
+                 </button>
+               </div>
+             </div>
+           )}
         </div>
 
         {/* Server Status */}
@@ -539,30 +593,8 @@ const ChatPage: React.FC = () => {
           </div>
         )}
 
-        {/* Messages Area */}
-        <div className="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-4 flex flex-col">
-          {/* Error Display */}
-          {error && (
-            <div className="alert alert-error">
-              <p className="text-danger text-sm break-words">{error}</p>
-              {error.includes("Cannot connect") && (
-                <button
-                  onClick={retryConnection}
-                  disabled={isRetrying}
-                  className="mt-2 btn-danger-soft"
-                >
-                  {isRetrying ? (
-                    <>
-                      <Loader2 className="w-3 h-3 animate-spin inline mr-1" />
-                      Retrying...
-                    </>
-                  ) : (
-                    "Retry Connection"
-                  )}
-                </button>
-              )}
-            </div>
-          )}
+                 {/* Messages Area */}
+         <div className="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-4 flex flex-col">
 
           {/* Messages */}
           {messages.length === 0 &&
@@ -633,60 +665,7 @@ const ChatPage: React.FC = () => {
               )}
             </div>
           ) : (
-            <>
-              {/* Live Streaming Display */}
-              {isStreamingModification && streamingData && (
-                <div className="stream-panel stream-panel-gradient mr-4 mb-4">
-                  {/* Header with live indicator */}
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-6 h-6 bg-primary-ghost rounded-full flex items-center justify-center">
-                      <div className="w-2 h-2 bg-primary-weak rounded-full animate-pulse"></div>
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-medium text-strong">
-                        🔴 Live Stream
-                      </h3>
-                      <p className="text-xs text-body">
-                        Real-time modification progress
-                      </p>
-                    </div>
-                    <div className="text-xs text-muted">
-                      {new Date(streamingData.timestamp).toLocaleTimeString()}
-                    </div>
-                  </div>
-
-                  {/* Live Stream Output */}
-                  <div className="bg-surface-60 rounded-lg p-3 font-mono text-xs">
-                    <div className="text-success-weak mb-2">
-                      📡 Latest Event: {streamingData.type}
-                    </div>
-
-                    {/* Show raw streaming data */}
-                    <div className="text-body whitespace-pre-wrap break-all max-h-32 overflow-y-auto">
-                      {JSON.stringify(streamingData, null, 2)}
-                    </div>
-
-                    {/* Quick status line */}
-                    <div className="mt-2 pt-2 border-t border-strong text-primary-weak">
-                      <div>
-                        Phase:{" "}
-                        {streamingData.phase || streamingData.type || "Unknown"}
-                      </div>
-                      <div>
-                        Message: {streamingData.message || "Processing..."}
-                      </div>
-                      {streamingData.percentage !== undefined && (
-                        <div>
-                          Progress: {Math.round(streamingData.percentage)}%
-                        </div>
-                      )}
-                      {streamingData.currentFile && (
-                        <div>File: {streamingData.currentFile}</div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
+                         <>
               {messages
                 .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
                 .map((message) => (
@@ -845,27 +824,27 @@ const ChatPage: React.FC = () => {
                   Clear all
                 </button>
               </div>
-              <div className="flex gap-2 overflow-x-auto">
+              <div className="flex gap-2 overflow-visible">
                 {uploadMode === "images"
                   ? // Image previews
                     selectedImages.map((image, index) => (
-                      <div key={index} className="relative flex-shrink-0">
+                      <div key={index} className="relative flex-shrink-0 overflow-visible">
                         <img
                           src={URL.createObjectURL(image)}
                           alt={`Preview ${index + 1}`}
                           className="w-12 h-12 object-cover rounded border border-strong"
                         />
-                        <button
-                          onClick={() => removeImage(index)}
-                          className="absolute -top-1 -right-1 btn-circle-danger"
-                        >
-                          ×
-                        </button>
+                          <button
+                           onClick={() => removeImage(index)}
+                           className="absolute -top-1 -right-1 btn-circle-danger z-10"
+                         >
+                           ×
+                         </button>
                       </div>
                     ))
                   : // Asset previews
                     selectedAssets.map((asset, index) => (
-                      <div key={index} className="relative flex-shrink-0">
+                      <div key={index} className="relative flex-shrink-0 overflow-visible">
                         <div className="w-12 h-12 bg-tile rounded border border-strong flex items-center justify-center">
                           {asset.type.startsWith("image/") ? (
                             <img
@@ -880,12 +859,12 @@ const ChatPage: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <button
-                          onClick={() => removeAsset(index)}
-                          className="absolute -top-1 -right-1 btn-circle-danger"
-                        >
-                          ×
-                        </button>
+                         <button
+                           onClick={() => removeAsset(index)}
+                           className="absolute -top-1 -right-1 btn-circle-danger z-10"
+                         >
+                           ×
+                         </button>
                       </div>
                     ))}
               </div>
@@ -972,107 +951,192 @@ const ChatPage: React.FC = () => {
                   <Plus className="w-4 h-4 text-muted" />
                 </button>
 
-                {/* Dropdown Menu */}
-                {showUploadMenu && (
-                  <div className="absolute bottom-full right-0 mb-2 dropdown py-1 min-w-[140px]">
-                    {/* Clipboard Image Header */}
-                    {clipboardImage && (
-                      <div className="px-3 py-2 border-b border-strong">
-                        <div className="text-xs text-muted mb-2">
-                          📋 Clipboard Image Detected
-                        </div>
-                        <div className="flex items-center gap-2 mb-2">
-                          <img
-                            src={URL.createObjectURL(clipboardImage)}
-                            alt="Clipboard"
-                            className="w-8 h-8 object-cover rounded border border-strong"
-                          />
-                          <span className="text-xs text-body truncate">
-                            {clipboardImage.name}
-                          </span>
-                        </div>
-                        <div className="text-xs text-muted">
-                          Select category to add:
-                        </div>
-                      </div>
-                    )}
-
-                    <button
-                      onClick={() => {
-                        console.log(
-                          "🖼️ Images button clicked, clipboardImage:",
-                          clipboardImage
-                        );
-                        if (clipboardImage) {
-                          // Add clipboard image to images (replace existing selection)
-                          console.log(
-                            "🖼️ Adding clipboard image to selectedImages"
-                          );
-                          setSelectedImages([clipboardImage]); // Only one image allowed
-                          // Switch to images mode to show the preview
-                          selectUploadMode("images", true); // Skip clearing to keep the image
-                          setClipboardImage(null); // Clear clipboard image
-                          setShowUploadMenu(false);
-                          console.log(
-                            "🖼️ Clipboard image added to Images category"
-                          );
-                        } else {
-                          // Regular file upload
-                          console.log("🖼️ Regular file upload for Images");
-                          selectUploadMode("images");
-                          fileInputRef.current?.click();
-                        }
-                      }}
-                      className="menu-item"
-                    >
-                      🖼️ <span>Images</span>
-                      {clipboardImage && (
-                        <span className="text-xs text-primary-weak">
-                          (Add clipboard)
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      onClick={() => {
-                        console.log(
-                          "📁 Assets button clicked, clipboardImage:",
-                          clipboardImage
-                        );
-                        if (clipboardImage) {
-                          // Add clipboard image to assets (replace existing selection)
-                          console.log(
-                            "📁 Adding clipboard image to selectedAssets"
-                          );
-                          setSelectedAssets([clipboardImage]); // Only one asset allowed
-                          // Switch to assets mode to show the preview
-                          selectUploadMode("assets", true); // Skip clearing to keep the asset
-                          setClipboardImage(null); // Clear clipboard image
-                          setShowUploadMenu(false);
-                          console.log(
-                            "📁 Clipboard image added to Assets category"
-                          );
-                        } else {
-                          // Regular file upload
-                          console.log("📁 Regular file upload for Assets");
-                          selectUploadMode("assets");
-                          assetInputRef.current?.click();
-                        }
-                      }}
-                      className="menu-item"
-                    >
-                      📁 <span>Assets</span>
-                      {clipboardImage && (
-                        <span className="text-xs text-primary-weak">
-                          (Add clipboard)
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                )}
-              </div>
+         {/* Dropdown Menu */}
+     {showUploadMenu && (
+       <div className="absolute bottom-full right-0 mb-2 dropdown py-1 min-w-[140px] animate-in fade-in-0 zoom-in-95 duration-200 origin-bottom-right">
+                 {/* Clipboard Image Header */}
+         {clipboardImage && (
+           <div className="px-3 py-2 border-b border-strong animate-in fade-in-0 slide-in-from-top-2 duration-200">
+            <div className="text-xs text-muted mb-2">📋 Clipboard Image Detected</div>
+            <div className="flex items-center gap-2 mb-2">
+              <img
+                src={URL.createObjectURL(clipboardImage)}
+                alt="Clipboard"
+                className="w-8 h-8 object-cover rounded border border-strong"
+              />
+              <span className="text-xs text-body truncate">{clipboardImage.name}</span>
             </div>
+            <div className="text-xs text-muted">Select category to add:</div>
+          </div>
+        )}
+        
+        <button
+          onClick={() => {
+            console.log('🖼️ Images button clicked, clipboardImage:', clipboardImage);
+            if (clipboardImage) {
+              // Add clipboard image to images (replace existing selection)
+              console.log('🖼️ Adding clipboard image to selectedImages');
+              setSelectedImages([clipboardImage]); // Only one image allowed
+              // Switch to images mode to show the preview
+              selectUploadMode('images', true); // Skip clearing to keep the image
+              setClipboardImage(null); // Clear clipboard image
+              setShowUploadMenu(false);
+              console.log('🖼️ Clipboard image added to Images category');
+            } else {
+              // Regular file upload
+              console.log('🖼️ Regular file upload for Images');
+              selectUploadMode('images');
+              fileInputRef.current?.click();
+            }
+          }}
+          className="menu-item"
+        >
+          🖼️ <span>Images</span>
+          {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
+        </button>
+        <button
+          onClick={() => {
+            console.log('📁 Assets button clicked, clipboardImage:', clipboardImage);
+            if (clipboardImage) {
+              // Add clipboard image to assets (replace existing selection)
+              console.log('📁 Adding clipboard image to selectedAssets');
+              setSelectedAssets([clipboardImage]); // Only one asset allowed
+              // Switch to assets mode to show the preview
+              selectUploadMode('assets', true); // Skip clearing to keep the asset
+              setClipboardImage(null); // Clear clipboard image
+              setShowUploadMenu(false);
+              console.log('📁 Clipboard image added to Assets category');
+            } else {
+              // Regular file upload
+              console.log('📁 Regular file upload for Assets');
+              selectUploadMode('assets');
+              assetInputRef.current?.click();
+            }
+          }}
+          className="menu-item"
+        >
+          📁 <span>Assets</span>
+          {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
+        </button>
+      </div>
+    )}
+  </div>
+</div>
+<div className="relative flex items-center">
+  <button
+    onClick={() => {
+      // Only handleSubmit if idle + ready
+      if (
+        prompt.trim() &&
+        !isLoading &&
+        !isWorkflowActive &&
+        !isModifying &&
+        !isStreamingResponse &&
+        !isStreamingGeneration &&
+        !isStreamingModification
+      ) {
+        handleSubmit();
+      }
+      // Only stopWorkflow if streaming
+      else if (
+        isStreamingResponse ||
+        isStreamingGeneration ||
+        isStreamingModification
+      ) {
+        stopWorkflow();
+      }
+      // Else: Do nothing (button is disabled)
+    }}
+    disabled={
+      // Disable if:
+      // - No prompt when idle
+      // - Running but NOT streaming (user can't click)
+      // - Stopping (after user clicked, but process not yet stopped)
+      !(
+        prompt.trim() &&
+        !isLoading &&
+        !isWorkflowActive &&
+        !isModifying &&
+        !isStreamingResponse &&
+        !isStreamingGeneration &&
+        !isStreamingModification
+      ) &&
+      !(
+        isStreamingResponse ||
+        isStreamingGeneration ||
+        isStreamingModification
+      ) &&
+      hasUserStopped
+    }
+    className={`
+      absolute bottom-2 right-2 rounded-md w-7.5 h-7.5 transition-colors duration-200
+      flex items-center justify-center
+      ${
+        // Always show border, but color changes with state
+        isStreamingResponse || isStreamingGeneration || isStreamingModification
+          ? "border-gray-400 bg-gray-400/10"
+          : prompt.trim() && !isLoading && !isWorkflowActive && !isModifying
+            ? "border-gray-500 bg-gray-500/10 hover:bg-gray-500/20"
+            : "border-gray-300 bg-gray-300/10"
+      }
+      group
+      overflow-hidden
+      shadow-md
+      z-10
+      btn-neutral
+    `}
+    title={
+      isStreamingResponse || isStreamingGeneration || isStreamingModification
+        ? "Stop process"
+        : "Send message"
+    }
+  >
+    {/* Spinner visible ONLY if process is running but NOT streaming */}
+    <span
+      className={`z-20 absolute inset-0 flex items-center justify-center ${
+        (isLoading || isWorkflowActive || isModifying) &&
+        !(
+          isStreamingResponse ||
+          isStreamingGeneration ||
+          isStreamingModification
+        )
+          ? "opacity-100"
+          : "opacity-0 pointer-events-none"
+      }`}
+    >
+      <Loader2 className="w-3 h-3 animate-spin" />
+    </span>
 
-            {/* SEND BUTTON - THIS WAS MISSING! */}
+    {/* Dark stable circle visible ONLY if streaming (user can stop) */}
+    <span
+      className={`z-20 absolute inset-0 flex items-center justify-center ${
+        isStreamingResponse || isStreamingGeneration || isStreamingModification
+          ? "opacity-100 flex items-center justify-center"
+          : "opacity-0 pointer-events-none"
+      }`}
+    >
+      <span className="w-3 h-3 bg-gray-500 rounded-sm" />
+    </span>
+
+    {/* Send icon visible ONLY if idle & ready */}
+    <span
+      className={`z-20 absolute inset-0 flex items-center justify-center ${
+        !isLoading &&
+        !isWorkflowActive &&
+        !isModifying &&
+        !isStreamingResponse &&
+        !isStreamingGeneration &&
+        !isStreamingModification
+          ? "opacity-100"
+          : "opacity-0 pointer-events-none"
+      }`}
+    >
+      <Send className="w-4 h-4" />
+    </span>
+  </button>
+</div>
+
+            {/* SEND BUTTON - THIS WAS MISSING! 
             <button
               onClick={handleSubmit}
               disabled={
@@ -1117,7 +1181,7 @@ const ChatPage: React.FC = () => {
               ) : (
                 <Send className="w-4 h-4" />
               )}
-            </button>
+            </button> */}
           </div>
 
           <div className="flex items-center justify-between mt-2 text-xs text-muted">
@@ -1146,7 +1210,10 @@ const ChatPage: React.FC = () => {
             <div className="flex items-center">
               <div className="flex bg-subtle rounded-lg p-1 border border-default">
                 <button
-                  onClick={() => setActiveTab("preview")}
+                  onClick={() => {
+                    console.log("🖱️ Preview tab clicked, current activeTab:", activeTab);
+                    setActiveTab('preview');
+                  }}
                   className={`px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
                     activeTab === "preview"
                       ? "bg-white text-strong shadow-sm border border-default"
@@ -1156,7 +1223,10 @@ const ChatPage: React.FC = () => {
                   Preview
                 </button>
                 <button
-                  onClick={() => setActiveTab("code")}
+                  onClick={() => {
+                    console.log("🖱️ Code tab clicked, current activeTab:", activeTab);
+                    setActiveTab('code');
+                  }}
                   className={`px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
                     activeTab === "code"
                       ? "bg-white text-strong shadow-sm border border-default"
@@ -1168,6 +1238,7 @@ const ChatPage: React.FC = () => {
               </div>
             </div>
             <div className="flex items-center gap-4">
+              
               {previewUrl && (
                 <a
                   href={previewUrl}
@@ -1203,7 +1274,8 @@ const ChatPage: React.FC = () => {
             {isDeploying && (
               <div className="absolute inset-0 z-40 overlay-surface-50 flex items-center justify-center">
                 <div className="bg-surface rounded-xl p-8 shadow-2xl text-center max-w-md mx-4">
-                  <Rocket className="w-16 h-16 text-success mx-auto mb-4 animate-bounce" />
+                  {/* <Rocket className="w-16 h-16 text-success mx-auto mb-4 animate-bounce" /> */}
+                  <img src="/main.png" alt="CodePup Logo" className="object-contain w-20 h-20 mx-auto mb-4 animate-bounce"  />
                   <h3 className="text-lg font-semibold text-strong mb-2">
                     Deploying to Production
                   </h3>
@@ -1260,10 +1332,30 @@ const ChatPage: React.FC = () => {
                       <h3 className="text-lg font-semibold text-strong mb-2">
                         Preview Not Available Yet
                       </h3>
-                      <p className="text-muted mb-4 text-sm leading-relaxed">
-                        Preview will be shown after generation. Please wait 5-7
-                        mins. We'll email you when generation is completed.
-                      </p>
+                                             <p className="text-muted mb-4 text-sm leading-relaxed">
+                         Preview will be shown after generation. Please wait 5-7 mins. We'll email you when generation is completed.
+                       </p>
+                       
+                       {/* Countdown Timer */}
+                        {!previewUrl && countdownTime > 0 && (
+                          <div className="text-center">
+                            {/* Timer label */}
+                            <div className="text-muted text-sm mb-3 uppercase tracking-wide">Time Remaining</div>
+                            
+                            {/* Timer container with glassmorphism */}
+                            <div className="bg-surface-overlay backdrop-blur-sm border border-default-weak rounded-xl shadow-lg p-6 mx-auto w-fit mb-4 timer-breathe">
+                              <div className="text-6xl font-mono font-black text-strong tracking-wider">
+                                {formatCountdown(countdownTime)}
+                              </div>
+                            </div>
+                            
+                            {/* Progress indicator */}
+                            <div className="w-32 h-1 bg-subtle rounded-full mx-auto overflow-hidden">
+                              <div className="h-full bg-primary rounded-full transition-all duration-1000" 
+                                   style={{width: `${((600 - countdownTime) / 600) * 100}%`}}></div>
+                            </div>
+                          </div>
+                        )}
                     </div>
                   </div>
                 )}

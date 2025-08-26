@@ -509,12 +509,7 @@ export const StreamingCodeDisplay: React.FC<{
               <div className="px-4 py-2 bg-subtle border-b border-default flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-body">{selectedFile}</span>
-                  {!fileStates.find(f => f.filename === selectedFile)?.isComplete && (
-                    <span className="text-xs text-yellow-400 flex items-center">
-                      <span className="w-2 h-2 bg-yellow-400 rounded-full mr-1 animate-pulse"></span>
-                      AI Coding...
-                    </span>
-                  )}
+                  
                 </div>
               </div>
             )}

@@ -399,46 +399,46 @@ const handleDeleteProject = async () => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <div className="supabase-modal-overlay">
+      <div className="supabase-modal-container">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-slate-700">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-purple-600/20 rounded-lg">
-              <Database className="w-6 h-6 text-purple-400" />
+        <div className="supabase-modal-header">
+          <div className="supabase-modal-header-content">
+            <div className="supabase-modal-header-icon-container">
+              <Database className="supabase-modal-header-icon" />
             </div>
             <div>
-              <h2 className="text-xl font-semibold text-white">Supabase Configuration</h2>
-              <p className="text-sm text-slate-400">Configure your backend connection</p>
+              <h2 className="supabase-modal-title">Supabase Configuration</h2>
+              <p className="supabase-modal-subtitle">Configure your backend connection</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white transition-colors"
+            className="supabase-modal-close-button"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="supabase-form-container">
           {/* Auto-setup Section */}
-          <div className="p-4 bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-500/20 rounded-lg">
-            <div className="flex items-start gap-3 mb-4">
-              <Wand2 className="w-5 h-5 text-purple-400 mt-0.5" />
+          <div className="supabase-auto-setup-section">
+            <div className="supabase-auto-setup-header">
+              <Wand2 className="supabase-auto-setup-icon" />
               <div>
-                <h3 className="font-medium text-white mb-1">Auto-Setup Backend</h3>
-                <p className="text-sm text-slate-400">
+                <h3 className="supabase-auto-setup-title">Auto-Setup Backend</h3>
+                <p className="supabase-auto-setup-description">
                   Enter your Supabase access token to automatically fetch and configure credentials
                 </p>
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="supabase-auto-setup-content">
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">
+                <label className="supabase-form-label">
                   Supabase Access Token
                 </label>
-                <div className="relative">
+                <div className="supabase-input-container">
                   <input
                     type={showSecrets.accessToken ? 'text' : 'password'}
                     value={accessToken}
@@ -449,20 +449,20 @@ const handleDeleteProject = async () => {
                       }
                     }}
                     placeholder="Enter your Supabase access token..."
-                    className={`w-full bg-black/30 border rounded-lg text-white p-3 pr-10 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all duration-200 placeholder-slate-400 ${
-                      errors.accessToken ? 'border-red-500/50' : 'border-slate-600/50'
+                    className={`supabase-form-input supabase-form-input-with-icon ${
+                      errors.accessToken ? 'supabase-form-input-error' : 'supabase-form-input-normal'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => toggleSecretVisibility('accessToken')}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                    className="supabase-input-icon-button"
                   >
                     {showSecrets.accessToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
                 {errors.accessToken && (
-                  <p className="text-red-400 text-sm mt-1">{errors.accessToken}</p>
+                  <p className="supabase-error-message">{errors.accessToken}</p>
                 )}
               </div>
 
@@ -470,7 +470,7 @@ const handleDeleteProject = async () => {
                 type="button"
                 onClick={handleAutoFetchCredentials}
                 disabled={isAutoFetching || !accessToken.trim()}
-                className="flex items-center justify-center gap-2 w-full px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 disabled:from-slate-600 disabled:to-slate-700 disabled:cursor-not-allowed text-white rounded-lg transition-all duration-200 font-medium"
+                className="supabase-auto-fetch-button"
               >
                 {isAutoFetching ? (
                   <>
@@ -489,29 +489,29 @@ const handleDeleteProject = async () => {
 
           {/* Project Limit Section */}
           {showProjectLimit && (
-            <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg">
-              <div className="flex items-start gap-3 mb-4">
-                <AlertTriangle className="w-5 h-5 text-red-400 mt-0.5" />
+            <div className="supabase-project-limit-section">
+              <div className="supabase-project-limit-header">
+                <AlertTriangle className="supabase-project-limit-icon" />
                 <div>
-                  <h3 className="font-medium text-white mb-1">Project Limit Reached</h3>
-                  <p className="text-sm text-slate-400 mb-3">
+                  <h3 className="supabase-project-limit-title">Project Limit Reached</h3>
+                  <p className="supabase-project-limit-description">
                     You have reached the maximum project limit. Delete a project to continue.
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-3">
+              <div className="supabase-project-limit-content">
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-2">
+                  <label className="supabase-form-label">
                     Existing Projects:
                   </label>
-                  <div className="space-y-2 max-h-32 overflow-y-auto">
+                  <div className="supabase-project-list">
                     {limitProjects.map((project) => (
-                      <div key={project.id} className="flex items-center justify-between p-2 bg-black/20 rounded border border-slate-600/30">
-                        <div className="flex-1">
-                          <p className="text-white text-sm font-medium">{project.name}</p>
-                          <p className="text-slate-400 text-xs">ID: {project.id}</p>
-                          <p className="text-slate-400 text-xs">Status: {project.status}</p>
+                      <div key={project.id} className="supabase-project-item">
+                        <div className="supabase-project-info">
+                          <p className="supabase-project-name">{project.name}</p>
+                          <p className="supabase-project-detail">ID: {project.id}</p>
+                          <p className="supabase-project-detail">Status: {project.status}</p>
                         </div>
                       </div>
                     ))}
@@ -519,7 +519,7 @@ const handleDeleteProject = async () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-2">
+                  <label className="supabase-form-label">
                     Project ID to Delete
                   </label>
                   <input
@@ -532,12 +532,12 @@ const handleDeleteProject = async () => {
                       }
                     }}
                     placeholder="Enter project ID to delete..."
-                    className={`w-full bg-black/30 border rounded-lg text-white p-3 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500/50 transition-all duration-200 placeholder-slate-400 ${
-                      errors.projectId ? 'border-red-500/50' : 'border-slate-600/50'
+                    className={`supabase-form-input ${
+                      errors.projectId ? 'supabase-form-input-error' : 'supabase-form-input-normal'
                     }`}
                   />
                   {errors.projectId && (
-                    <p className="text-red-400 text-sm mt-1">{errors.projectId}</p>
+                    <p className="supabase-error-message">{errors.projectId}</p>
                   )}
                 </div>
 
@@ -545,7 +545,7 @@ const handleDeleteProject = async () => {
                   type="button"
                   onClick={handleDeleteProject}
                   disabled={isDeletingProject || !projectIdToDelete.trim()}
-                  className="flex items-center justify-center gap-2 w-full px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-slate-600 disabled:cursor-not-allowed text-white rounded-lg transition-all duration-200 font-medium"
+                  className="supabase-delete-project-button"
                 >
                   {isDeletingProject ? (
                     <>
@@ -564,13 +564,13 @@ const handleDeleteProject = async () => {
           )}
 
           {/* Manual Configuration Section */}
-          <div className="space-y-6">
-            <div className="border-t border-slate-700 pt-6">
-              <h3 className="text-lg font-medium text-white mb-4">Manual Configuration</h3>
+          <div className="supabase-manual-config-section">
+            <div className="supabase-manual-config-divider">
+              <h3 className="supabase-manual-config-title">Manual Configuration</h3>
               
               {/* Supabase URL */}
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">
+                <label className="supabase-form-label">
                   Supabase Project URL *
                 </label>
                 <input
@@ -578,108 +578,108 @@ const handleDeleteProject = async () => {
                   value={config.supabaseUrl}
                   onChange={(e) => handleInputChange('supabaseUrl', e.target.value)}
                   placeholder="https://your-project.supabase.co"
-                  className={`w-full bg-black/30 border rounded-lg text-white p-3 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all duration-200 placeholder-slate-400 ${
-                    errors.supabaseUrl ? 'border-red-500/50' : 'border-slate-600/50'
+                  className={`supabase-form-input ${
+                    errors.supabaseUrl ? 'supabase-form-input-error' : 'supabase-form-input-normal'
                   }`}
                 />
                 {errors.supabaseUrl && (
-                  <p className="text-red-400 text-sm mt-1">{errors.supabaseUrl}</p>
+                  <p className="supabase-error-message">{errors.supabaseUrl}</p>
                 )}
               </div>
 
               {/* Anon Key */}
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">
+                <label className="supabase-form-label">
                   Anon Key (Public) *
                 </label>
-                <div className="relative">
+                <div className="supabase-input-container">
                   <input
                     type={showSecrets.supabaseAnonKey ? 'text' : 'password'}
                     value={config.supabaseAnonKey}
                     onChange={(e) => handleInputChange('supabaseAnonKey', e.target.value)}
                     placeholder="eyJhbGciOiJIUzI1NiIs..."
-                    className={`w-full bg-black/30 border rounded-lg text-white p-3 pr-10 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all duration-200 placeholder-slate-400 ${
-                      errors.supabaseAnonKey ? 'border-red-500/50' : 'border-slate-600/50'
+                    className={`supabase-form-input supabase-form-input-with-icon ${
+                      errors.supabaseAnonKey ? 'supabase-form-input-error' : 'supabase-form-input-normal'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => toggleSecretVisibility('supabaseAnonKey')}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                    className="supabase-input-icon-button"
                   >
                     {showSecrets.supabaseAnonKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
                 {errors.supabaseAnonKey && (
-                  <p className="text-red-400 text-sm mt-1">{errors.supabaseAnonKey}</p>
+                  <p className="supabase-error-message">{errors.supabaseAnonKey}</p>
                 )}
               </div>
 
               {/* Service Role Token */}
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">
+                <label className="supabase-form-label">
                   Service Role Token *
                 </label>
-                <div className="relative">
+                <div className="supabase-input-container">
                   <input
                     type={showSecrets.supabaseToken ? 'text' : 'password'}
                     value={config.supabaseToken}
                     onChange={(e) => handleInputChange('supabaseToken', e.target.value)}
                     placeholder="eyJhbGciOiJIUzI1NiIs..."
-                    className={`w-full bg-black/30 border rounded-lg text-white p-3 pr-10 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all duration-200 placeholder-slate-400 ${
-                      errors.supabaseToken ? 'border-red-500/50' : 'border-slate-600/50'
+                    className={`supabase-form-input supabase-form-input-with-icon ${
+                      errors.supabaseToken ? 'supabase-form-input-error' : 'supabase-form-input-normal'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => toggleSecretVisibility('supabaseToken')}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                    className="supabase-input-icon-button"
                   >
                     {showSecrets.supabaseToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
                 {errors.supabaseToken && (
-                  <p className="text-red-400 text-sm mt-1">{errors.supabaseToken}</p>
+                  <p className="supabase-error-message">{errors.supabaseToken}</p>
                 )}
               </div>
 
               {/* Database URL */}
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">
+                <label className="supabase-form-label">
                   Database Connection URL *
                 </label>
-                <div className="relative">
+                <div className="supabase-input-container">
                   <input
                     type={showSecrets.databaseUrl ? 'text' : 'password'}
                     value={config.databaseUrl}
                     onChange={(e) => handleInputChange('databaseUrl', e.target.value)}
                     placeholder="postgresql://postgres:[password]@db.your-project.supabase.co:5432/postgres"
-                    className={`w-full bg-black/30 border rounded-lg text-white p-3 pr-10 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all duration-200 placeholder-slate-400 ${
-                      errors.databaseUrl ? 'border-red-500/50' : 'border-slate-600/50'
+                    className={`supabase-form-input supabase-form-input-with-icon ${
+                      errors.databaseUrl ? 'supabase-form-input-error' : 'supabase-form-input-normal'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => toggleSecretVisibility('databaseUrl')}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                    className="supabase-input-icon-button"
                   >
                     {showSecrets.databaseUrl ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
                 {errors.databaseUrl && (
-                  <p className="text-red-400 text-sm mt-1">{errors.databaseUrl}</p>
+                  <p className="supabase-error-message">{errors.databaseUrl}</p>
                 )}
               </div>
             </div>
           </div>
 
           {/* Help Text */}
-          <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
-            <div className="flex items-start gap-2">
-              <Info className="w-4 h-4 text-blue-400 mt-0.5" />
-              <div className="text-sm text-blue-300">
-                <p className="font-medium mb-1">Where to find these values:</p>
-                <ul className="space-y-1 text-xs">
+          <div className="supabase-help-section">
+            <div className="supabase-help-content">
+              <Info className="supabase-help-icon" />
+              <div className="supabase-help-text">
+                <p className="supabase-help-title">Where to find these values:</p>
+                <ul className="supabase-help-list">
                   <li>• Go to your Supabase project dashboard</li>
                   <li>• Navigate to Settings → API</li>
                   <li>• Copy the Project URL and anon public key</li>
@@ -692,27 +692,27 @@ const handleDeleteProject = async () => {
           </div>
 
           {/* Actions */}
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="supabase-actions-container">
             <button
               type="button"
               onClick={loadExampleData}
-              className="px-4 py-2 bg-slate-700/50 hover:bg-slate-700/70 text-slate-300 rounded-lg transition-all duration-200 border border-slate-600/50"
+              className="supabase-load-example-button"
             >
               Load Example
             </button>
             
-            <div className="flex gap-3 flex-1">
+            <div className="supabase-actions-group">
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 px-4 py-2 bg-slate-700/50 hover:bg-slate-700/70 text-slate-300 rounded-lg transition-all duration-200 border border-slate-600/50"
+                className="supabase-cancel-button"
               >
                 Cancel
               </button>
               
               <button
                 type="submit"
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white rounded-lg transition-all duration-200 font-medium"
+                className="supabase-save-button"
               >
                 <Save className="w-4 h-4" />
                 Save Configuration
