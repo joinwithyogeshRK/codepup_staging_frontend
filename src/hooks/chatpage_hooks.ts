@@ -1354,7 +1354,7 @@ Your application is now live and ready to use!`,
         }
 
         const decoder = new TextDecoder();
-        let buffer = "";
+        let buffer = "";  
         let chunkCount = 0;
 
         while (true) {
