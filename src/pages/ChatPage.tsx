@@ -1,4 +1,10 @@
 // components/ChatPage.tsx - COMBINED WITH ALL FUNCTIONALITIES
+// Dialog
+import {
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+} from "../components/ui/dialog";
 
 import React, {
   useContext,
@@ -25,7 +31,8 @@ import {
   Monitor,
   Rocket, // Added for deploy button
   CheckCircle, // Added for success states
-  Plus, // Added for image upload
+  Plus,
+  GithubIcon, // Added for image upload
 } from "lucide-react";
 import { StreamingCodeDisplay, FileCompletionTracker } from "./streaming";
 import { useAuth } from "@clerk/clerk-react";
@@ -34,6 +41,7 @@ import { v4 as uuidv4 } from "uuid";
 import CopyLinkButton from "../components/CopyToClip";
 import type { ContextValue } from "../types/index";
 import { WorkflowStateManager } from "../utils/workflowStateManager";
+import GitHubModel from "../components/GithubModel";
 // Close upload menu when clicking outside
 
 const ChatPage: React.FC = () => {
@@ -873,7 +881,7 @@ selectUploadMode,
 
           <div className="relative">
             <textarea
-              className="input pr-32"
+              className="input pr-12 pl-12"
               value={prompt}
               onChange={handlePromptChange}
               onKeyPress={handleKeyPress}
@@ -926,8 +934,8 @@ selectUploadMode,
               className="hidden"
             />
 
-            {/* Upload Button */}
-            <div className="absolute bottom-2 right-12" data-upload-menu>
+            {/* Upload Button - moved to left */}
+            <div className="absolute bottom-2 left-2" data-upload-menu>
               <div className="relative">
                 {/* Upload Menu Button */}
                 <button
@@ -945,7 +953,7 @@ selectUploadMode,
                     isStreamingModification ||
                     isDeploying
                   }
-                  className="btn-neutral"
+                  className="btn-neutral p-1"
                   title="Add files"
                 >
                   <Plus className="w-4 h-4 text-muted" />
@@ -953,7 +961,7 @@ selectUploadMode,
 
          {/* Dropdown Menu */}
      {showUploadMenu && (
-       <div className="absolute bottom-full right-0 mb-2 dropdown py-1 min-w-[140px] animate-in fade-in-0 zoom-in-95 duration-200 origin-bottom-right">
+       <div className="absolute bottom-full left-0 mb-2 dropdown py-1 min-w-[140px] animate-in fade-in-0 zoom-in-95 duration-200 origin-bottom-left">
                  {/* Clipboard Image Header */}
          {clipboardImage && (
            <div className="px-3 py-2 border-b border-strong animate-in fade-in-0 slide-in-from-top-2 duration-200">
@@ -1239,6 +1247,14 @@ selectUploadMode,
             </div>
             <div className="flex items-center gap-4">
               
+              <div>
+                <Dialog>
+                  <DialogTrigger className="flex p-1 items-center justify-center border-2 gap-2 rounded-full bg-black hover:cursor-pointer" >  <GithubIcon className="size-5 text-white"  /> </DialogTrigger>
+                  <DialogContent className="bg-white w-[95vw] sm:max-w-3xl max-w-[95vw] max-h-[85vh] overflow-auto p-0">
+                    <GitHubModel projectId={projectId} clerkId={clerkId} />
+                  </DialogContent>
+                </Dialog>
+              </div>
               {previewUrl && (
                 <a
                   href={previewUrl}
