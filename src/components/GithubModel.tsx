@@ -11,9 +11,14 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
   const [zipUrl, setZipUrl] = useState("");
   const [repoName, setRepoName] = useState("");
   const [repoUrl, setRepoUrl] = useState<string | null>(null);
+
+  const [githubConnected, setGithubConnected] = useState(false);
+  const [githubUsername, setGithubUsername] = useState<string | null>(null);
+  const [githubAvatar, setGithubAvatar] = useState<string | null>(null);
+
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { getToken } = useAuth();
- 
+
   const [isConnectingProject, setIsConnectingProject] = useState<boolean>(false);
   const [isUpdatingProject, setIsUpdatingProject] = useState<boolean>(false);
   const [projectConnected, setProjectConnected] = useState<boolean>(false);
@@ -23,17 +28,19 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
   
   const ENDPOINTS = {
     queueSubmit: `${BASE_URL}/api/github/getRepoUrl`,
-    projectUrl: `${BASE_URL}/api/projects/getprojecturl`,
+    projectDetails: `${BASE_URL}/api/projects/getprojecturl`,
+    userDetails: (clerkId: string) => `${BASE_URL}/api/users/clerk/${clerkId}`,
   };
 
-  // Fetch project's ZIP URL and suggested repo name
-  const fetchProjectZip = async () => {
+  /**
+   * Fetch project details (zip url, repo name, repo url if exists)
+   */
+  const fetchProjectDetails = async () => {
     if (!projectId || !clerkId) return;
-    
     try {
       setErrorMessage(null);
       const token = await getToken();
-      const res = await fetch(ENDPOINTS.projectUrl, {
+      const res = await fetch(ENDPOINTS.projectDetails, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -41,39 +48,110 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
         },
         body: JSON.stringify({ projectId, clerkId }),
       });
-      
+
       if (!res.ok) {
         throw new Error(`Failed to fetch project data (${res.status})`);
       }
-      
-      const data: { url?: string; projectName?: string } = await res.json();
-      
+      const data: { url?: string; projectName?: string; githubRepourl?: string } = await res.json();
       if (data.url) setZipUrl(data.url);
       if (data.projectName) setRepoName(data.projectName);
+      if (data.githubRepourl) {
+        setRepoUrl(data.githubRepourl);
+        setProjectConnected(true);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to load project";
       setErrorMessage(msg);
     }
   };
 
-  // Handle GitHub OAuth login
+  /**
+   * Fetch user GitHub details
+   */
+  const fetchUserDetails = async () => {
+    if (!clerkId) return;
+    try {
+      const token = await getToken();
+      const res = await fetch(ENDPOINTS.userDetails(clerkId), {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      if (!res.ok) {
+        throw new Error(`Failed to fetch user data (${res.status})`);
+      }
+
+      const data: { githubAccessToken?: string; githubAvatar?: string; githubUsername?: string } = await res.json();
+      if (data.githubAccessToken) {
+        setGithubConnected(true);
+        setGithubAvatar(data.githubAvatar || null);
+        setGithubUsername(data.githubUsername || null);
+      } else {
+        setGithubConnected(false);
+        setGithubAvatar(null);
+        setGithubUsername(null);
+      }
+    } catch (err) {
+      console.error("Failed to fetch user details:", err);
+      // Don't set error message for user details fetch to avoid UI clutter
+    }
+  };
+
+  /**
+   * GitHub OAuth login flow
+   */
   const handleLogin = async () => {
     if (!GITHUB_CLIENT_ID || !clerkId) {
       setErrorMessage("Configuration error");
       return;
     }
-
     const state = { clerkId };
     const userData = JSON.stringify(state);
     const githubAuthUrl = `https://github.com/login/oauth/authorize?client_id=${GITHUB_CLIENT_ID}&scope=read:user repo workflow&state=${encodeURIComponent(userData)}`;
     
-    window.location.href = githubAuthUrl;
+    // Use popup for better UX
+    const popup = window.open(githubAuthUrl, "_blank", "width=600,height=700");
+    
+    // Start polling after popup opens
+    if (popup) {
+      startConnectionPolling();
+    }
   };
 
-  // Handle project connection/upload
+  /**
+   * Start polling for GitHub connection after OAuth
+   */
+  const startConnectionPolling = () => {
+    let attempts = 0;
+    const maxAttempts = 10; // Increased attempts for better reliability
+    
+    const pollConnection = async () => {
+      attempts += 1;
+      await fetchUserDetails();
+      
+      if (!githubConnected && attempts < maxAttempts) {
+        setTimeout(pollConnection, 10000); // Check every 10 seconds
+      }
+    };
+    
+    // Start polling after a 10 sec delay
+    setTimeout(pollConnection, 10000);
+  };
+
+  /**
+   * Handle project connection/upload to GitHub
+   */
   const handleProjectSubmit = async (isUpdate = false) => {
+    if (!githubConnected) {
+      setErrorMessage("Please connect your GitHub account first.");
+      return;
+    }
+
     if (!zipUrl.trim() || !repoName.trim() || !clerkId) {
-      setErrorMessage("Missing required data");
+      setErrorMessage("Missing required project data. Please try refreshing the page.");
       return;
     }
 
@@ -85,18 +163,11 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
 
     try {
       setErrorMessage(null);
-      
-      const requestBody = {
-        zipUrl,
-        reponame: repoName.trim(),
-        clerkId,
-      };
+      const requestBody = { zipUrl, reponame: repoName.trim(), clerkId };
 
       const response = await fetch(ENDPOINTS.queueSubmit, {
         method: "POST",
-        headers: { 
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
       });
 
@@ -106,14 +177,14 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
       }
 
       const data = await response.json();
-
       if (data.repourl) {
         setRepoUrl(data.repourl);
         setProjectConnected(true);
+        // Refresh project details to get updated info
+        await fetchProjectDetails();
       }
 
       alert(`✅ Project ${isUpdate ? "updated" : "connected"} successfully!`);
-      
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error occurred";
       setErrorMessage(`Failed to ${isUpdate ? "update" : "connect"} project: ${message}`);
@@ -123,19 +194,24 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
     }
   };
 
-  // Fetch project zip when props become available
+  /**
+   * Fetch project + user details on mount
+   */
   useEffect(() => {
     if (projectId && clerkId) {
-      fetchProjectZip();
+      fetchProjectDetails();
+      fetchUserDetails();
     }
   }, [projectId, clerkId]);
 
-  // Copy to clipboard helper
+  /**
+   * Copy to clipboard helper
+   */
   const copyToClipboard = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       alert("✅ Copied to clipboard");
-    } catch (err) {
+    } catch {
       alert("❌ Failed to copy to clipboard");
     }
   };
@@ -177,14 +253,33 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
                     <p className="text-gray-600 mt-1 text-sm">Connect your GitHub account to enable project migration.</p>
                   </div>
 
-                  <button
-                    onClick={handleLogin}
-                    className="inline-flex items-center gap-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 px-4 py-2 rounded-md text-sm font-medium transition"
-                  >
-                    <Github className="w-4 h-4" /> Connect with GitHub
-                  </button>
+                  {githubConnected ? (
+                    <div className="flex items-center gap-3">
+                      {githubAvatar && (
+                        <img src={githubAvatar} alt="GitHub Avatar" className="w-8 h-8 rounded-full border" />
+                      )}
+                      <span className="text-sm text-gray-800">{githubUsername}</span>
+                      <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-700">Connected</span>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={handleLogin}
+                      className="inline-flex items-center gap-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 px-4 py-2 rounded-md text-sm font-medium transition"
+                    >
+                      <Github className="w-4 h-4" /> Connect with GitHub
+                    </button>
+                  )}
                 </div>
               </section>
+
+              {/* GitHub Connection Required Notice */}
+              {!githubConnected && (
+                <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                  <p className="text-yellow-800 text-sm">
+                    🔗 Please connect your GitHub account first to enable project migration and repository creation.
+                  </p>
+                </div>
+              )}
 
               {/* Connect Project Section */}
               {projectConnected ? (
@@ -212,7 +307,7 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
                       
                       <button
                         onClick={() => handleProjectSubmit(true)}
-                        disabled={isUpdatingProject}
+                        disabled={isUpdatingProject || !githubConnected}
                         className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 disabled:cursor-not-allowed text-white transition"
                       >
                         <RefreshCw className={`w-4 h-4 ${isUpdatingProject ? 'animate-spin' : ''}`} />
@@ -233,8 +328,13 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
 
                     <button
                       onClick={() => handleProjectSubmit(false)}
-                      disabled={isConnectingProject}
-                      className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium bg-gray-900 text-white hover:bg-black disabled:bg-gray-400 disabled:cursor-not-allowed transition"
+                      disabled={isConnectingProject || !githubConnected}
+                      className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition ${
+                        !githubConnected || isConnectingProject
+                          ? 'bg-gray-400 cursor-not-allowed text-white'
+                          : 'bg-gray-900 text-white hover:bg-black'
+                      }`}
+                      title={!githubConnected ? "Connect GitHub account first" : ""}
                     >
                       <Upload className={`w-4 h-4 ${isConnectingProject ? 'animate-pulse' : ''}`} />
                       {isConnectingProject ? "Connecting..." : "Connect Project"}
@@ -245,26 +345,30 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
 
               {/* Project Configuration */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white border border-gray-200 rounded-lg p-6">
-                  <h3 className="text-lg font-semibold mb-4">Repository Settings</h3>
-                  
-                  <div>
-                    <label htmlFor="repoName" className="block text-sm font-medium text-gray-700 mb-2">
-                      Repository Name
-                    </label>
-                    <input
-                      id="repoName"
-                      type="text"
-                      className="w-full p-3 rounded-md bg-white border border-gray-300 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="my-awesome-project"
-                      value={repoName}
-                      onChange={(e) => setRepoName(e.target.value)}
-                    />
+                {/* Repository Settings - Only show when project is NOT connected */}
+                {!projectConnected && (
+                  <div className="bg-white border border-gray-200 rounded-lg p-6">
+                    <h3 className="text-lg font-semibold mb-4">Repository Settings</h3>
+                    
+                    <div>
+                      <label htmlFor="repoName" className="block text-sm font-medium text-gray-700 mb-2">
+                        Repository Name
+                      </label>
+                      <input
+                        id="repoName"
+                        type="text"
+                        className="w-full p-3 rounded-md bg-white border border-gray-300 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="my-awesome-project"
+                        value={repoName}
+                        onChange={(e) => setRepoName(e.target.value)}
+                        disabled={!githubConnected}
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
 
-                {/* Clone Repository Section */}
-                {repoUrl && (
+                {/* Clone Repository Section - Only show when project IS connected */}
+                {repoUrl && projectConnected && (
                   <div className="bg-white border border-gray-200 rounded-lg p-6">
                     <h3 className="text-lg font-semibold mb-2">Clone Repository</h3>
                     <p className="text-gray-600 text-sm mb-4">Copy this URL to clone your repository locally.</p>
