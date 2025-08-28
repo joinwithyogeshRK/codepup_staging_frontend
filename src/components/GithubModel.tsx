@@ -133,7 +133,7 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
       await fetchUserDetails();
       
       if (!githubConnected && attempts < maxAttempts) {
-        setTimeout(pollConnection, 5000); // Check every 5 seconds
+        setTimeout(pollConnection, 10000); // Check every 10 seconds
       }
     };
     
