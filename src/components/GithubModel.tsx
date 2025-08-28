@@ -137,8 +137,8 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
       }
     };
     
-    // Start polling after a short delay
-    setTimeout(pollConnection, 2000);
+    // Start polling after a 10 sec delay
+    setTimeout(pollConnection, 10000);
   };
 
   /**
