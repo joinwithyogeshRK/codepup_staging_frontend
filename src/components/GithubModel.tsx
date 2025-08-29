@@ -1,10 +1,17 @@
 import { useState, useEffect } from "react";
-import { Github, RefreshCw, Upload, ExternalLink, GitBranch } from "lucide-react";
+import { Github, RefreshCw, Upload, ExternalLink, GitBranch, X, CheckCircle, AlertCircle } from "lucide-react";
 import { useAuth } from "@clerk/clerk-react";
 
 interface GitHubModelProps {
   projectId?: number | string;
   clerkId?: string;
+}
+
+interface Toast {
+  id: string;
+  message: string;
+  type: 'success' | 'error';
+  duration?: number;
 }
 
 export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
@@ -16,7 +23,7 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
   const [githubUsername, setGithubUsername] = useState<string | null>(null);
   const [githubAvatar, setGithubAvatar] = useState<string | null>(null);
 
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
   const { getToken } = useAuth();
 
   const [isConnectingProject, setIsConnectingProject] = useState<boolean>(false);
@@ -29,16 +36,32 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
   const ENDPOINTS = {
     queueSubmit: `${BASE_URL}/api/github/getRepoUrl`,
     projectDetails: `${BASE_URL}/api/projects/getprojecturl`,
+    projectById: (projectId: number | string) => `${BASE_URL}/api/projects/${projectId}`,
     userDetails: (clerkId: string) => `${BASE_URL}/api/users/clerk/${clerkId}`,
   };
 
+  // Toast notification functions
+  const showToast = (message: string, type: 'success' | 'error', duration: number = 4000) => {
+    const id = Math.random().toString(36).substr(2, 9);
+    const newToast: Toast = { id, message, type, duration };
+    
+    setToasts(prev => [...prev, newToast]);
+    
+    setTimeout(() => {
+      setToasts(prev => prev.filter(toast => toast.id !== id));
+    }, duration);
+  };
+
+  const removeToast = (id: string) => {
+    setToasts(prev => prev.filter(toast => toast.id !== id));
+  };
+
   /**
-   * Fetch project details (zip url, repo name, repo url if exists)
+   * Fetch project details (zip url, repo name from getprojecturl endpoint)
    */
   const fetchProjectDetails = async () => {
     if (!projectId || !clerkId) return;
     try {
-      setErrorMessage(null);
       const token = await getToken();
       const res = await fetch(ENDPOINTS.projectDetails, {
         method: "POST",
@@ -52,16 +75,42 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
       if (!res.ok) {
         throw new Error(`Failed to fetch project data (${res.status})`);
       }
-      const data: { url?: string; projectName?: string; githubRepourl?: string } = await res.json();
+      const data: { url?: string; projectName?: string } = await res.json();
       if (data.url) setZipUrl(data.url);
       if (data.projectName) setRepoName(data.projectName);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to load project";
+      showToast(msg, 'error');
+    }
+  };
+
+  /**
+   * Fetch project GitHub repo URL from /api/projects/:projectId
+   */
+  const fetchProjectGithubUrl = async () => {
+    if (!projectId) return;
+    try {
+      const token = await getToken();
+      const res = await fetch(ENDPOINTS.projectById(projectId), {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      if (!res.ok) {
+        throw new Error(`Failed to fetch project GitHub data (${res.status})`);
+      }
+      
+      const data: { githubRepourl?: string } = await res.json();
       if (data.githubRepourl) {
         setRepoUrl(data.githubRepourl);
         setProjectConnected(true);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to load project";
-      setErrorMessage(msg);
+      console.error("Failed to fetch project GitHub URL:", err);
+      // Don't show error to user as this is just checking existing connection
     }
   };
 
@@ -105,7 +154,7 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
    */
   const handleLogin = async () => {
     if (!GITHUB_CLIENT_ID || !clerkId) {
-      setErrorMessage("Configuration error");
+      showToast("Configuration error - missing GitHub Client ID or Clerk ID", 'error');
       return;
     }
     const state = { clerkId };
@@ -133,7 +182,7 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
       await fetchUserDetails();
       
       if (!githubConnected && attempts < maxAttempts) {
-        setTimeout(pollConnection, 10000); // Check every 10 seconds
+        setTimeout(pollConnection, 5000); // Check every 5 seconds
       }
     };
     
@@ -146,12 +195,12 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
    */
   const handleProjectSubmit = async (isUpdate = false) => {
     if (!githubConnected) {
-      setErrorMessage("Please connect your GitHub account first.");
+      showToast("Please connect your GitHub account first.", 'error');
       return;
     }
 
     if (!zipUrl.trim() || !repoName.trim() || !clerkId) {
-      setErrorMessage("Missing required project data. Please try refreshing the page.");
+      showToast("Missing required project data. Please try refreshing the page.", 'error');
       return;
     }
 
@@ -162,7 +211,6 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
     }
 
     try {
-      setErrorMessage(null);
       const requestBody = { zipUrl, reponame: repoName.trim(), clerkId };
 
       const response = await fetch(ENDPOINTS.queueSubmit, {
@@ -182,12 +230,13 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
         setProjectConnected(true);
         // Refresh project details to get updated info
         await fetchProjectDetails();
+        await fetchProjectGithubUrl();
       }
 
-      alert(`✅ Project ${isUpdate ? "updated" : "connected"} successfully!`);
+      showToast(`Project ${isUpdate ? "updated" : "connected"} successfully!`, 'success');
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error occurred";
-      setErrorMessage(`Failed to ${isUpdate ? "update" : "connect"} project: ${message}`);
+      showToast(`Failed to ${isUpdate ? "update" : "connect"} project: ${message}`, 'error');
     } finally {
       setIsConnectingProject(false);
       setIsUpdatingProject(false);
@@ -201,6 +250,7 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
     if (projectId && clerkId) {
       fetchProjectDetails();
       fetchUserDetails();
+      fetchProjectGithubUrl();
     }
   }, [projectId, clerkId]);
 
@@ -210,14 +260,43 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
   const copyToClipboard = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      alert("✅ Copied to clipboard");
+      showToast("Copied to clipboard", 'success', 2000);
     } catch {
-      alert("❌ Failed to copy to clipboard");
+      showToast("Failed to copy to clipboard", 'error', 3000);
     }
   };
 
   return (
     <div className="w-full max-w-5xl mx-auto">
+      {/* Toast Notifications */}
+      <div className="fixed top-4 right-4 z-50 space-y-2">
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg transition-all duration-300 transform ${
+              toast.type === 'success' 
+                ? 'bg-green-50 border border-green-200 text-green-800' 
+                : 'bg-red-50 border border-red-200 text-red-800'
+            }`}
+          >
+            {toast.type === 'success' ? (
+              <CheckCircle className="w-5 h-5 text-green-600" />
+            ) : (
+              <AlertCircle className="w-5 h-5 text-red-600" />
+            )}
+            <span className="text-sm font-medium">{toast.message}</span>
+            <button
+              onClick={() => removeToast(toast.id)}
+              className={`ml-2 p-1 rounded-full hover:bg-opacity-20 ${
+                toast.type === 'success' ? 'hover:bg-green-200' : 'hover:bg-red-200'
+              }`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
+      </div>
+
       <div className="bg-white text-gray-900">
         <div className="max-w-screen-2xl border border-gray-200 rounded-lg overflow-hidden">
           <main className="flex-1 p-6 lg:p-8 bg-white">
@@ -229,19 +308,6 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
                   <p className="text-gray-600 mt-1">Sync your project with GitHub for collaboration.</p>
                 </div>
               </div>
-
-              {/* Error Message */}
-              {errorMessage && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-                  <p className="text-red-800 text-sm">{errorMessage}</p>
-                  <button 
-                    onClick={() => setErrorMessage(null)}
-                    className="mt-2 text-red-600 text-xs underline hover:no-underline"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              )}
 
               {/* GitHub Account Connection Section */}
               <section className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
@@ -276,7 +342,7 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
               {!githubConnected && (
                 <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
                   <p className="text-yellow-800 text-sm">
-                    🔗 Please connect your GitHub account first to enable project migration and repository creation.
+                    Please connect your GitHub account first to enable project migration and repository creation.
                   </p>
                 </div>
               )}

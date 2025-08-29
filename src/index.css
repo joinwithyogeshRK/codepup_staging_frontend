@@ -1122,11 +1122,11 @@
 }
 
 .image-preview-item {
-  @apply relative w-16 h-16 bg-slate-200 rounded-lg overflow-hidden;
+  @apply relative w-16 h-16 bg-slate-200 rounded-lg overflow-visible;
 }
 
 .image-preview-remove {
-  @apply absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600 transition-colors overflow-visible;
+  @apply absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-[13px] flex items-center justify-center hover:bg-red-600 transition-colors overflow-visible;
 }
 
 .textarea-main {
