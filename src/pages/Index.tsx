@@ -39,6 +39,7 @@ import {
   Upload,
   Image as ImageIcon,
   RefreshCw,
+  X,
 } from "lucide-react";
 import SupabaseConfigForm from "./form"; // Import the form component
 
@@ -77,6 +78,13 @@ interface SupabaseConfig {
   supabaseAnonKey: string;
   supabaseToken: string;
   databaseUrl: string;
+}
+
+interface Toast {
+  id: string;
+  message: string;
+  type: "success" | "error";
+  duration?: number;
 }
 
 interface DesignChoices {
@@ -655,9 +663,11 @@ const FeedbackInput = React.memo(
   ({
     onSubmit,
     isLoading,
+    placeholder,
   }: {
     onSubmit: (feedback: string) => void;
     isLoading: boolean;
+    placeholder?: string;
   }) => {
     const [feedback, setFeedback] = useState("");
 
@@ -672,25 +682,26 @@ const FeedbackInput = React.memo(
       [feedback, isLoading, onSubmit]
     );
 
-    const handleKeyPress = useCallback(
-      (e: React.KeyboardEvent) => {
+    const handleKeyDown = useCallback(
+      (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
           handleSubmit(e as any);
         }
+        // If Shift+Enter, allow newline by not preventing default
       },
       [handleSubmit]
     );
 
     return (
       <form onSubmit={handleSubmit} className="flex gap-2">
-        <input
-          type="text"
+        <textarea
           value={feedback}
           onChange={(e) => setFeedback(e.target.value)}
-          onKeyPress={handleKeyPress}
-          placeholder="Share your feedback or ask questions..."
-          className="flex-1 px-3 py-2 bg-slate-100 border border-slate-300 rounded-lg text-slate-800 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder || "Share your feedback or ask questions..."}
+          className="flex-1 px-3 py-2 bg-slate-100 border border-slate-300 rounded-lg text-slate-800 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 resize-none"
+          rows={1}
           disabled={isLoading}
         />
         <button
@@ -759,6 +770,8 @@ const Index = () => {
   const [selectedDesignForPreview, setSelectedDesignForPreview] =
     useState<DesignChoices | null>(null);
 
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
   const navigate = useNavigate();
   const { user: clerkUser, isLoaded } = useUser();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -824,11 +837,63 @@ const Index = () => {
   // Handle image selection
   const handleImageSelect = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const files = Array.from(e.target.files || []);
-      setSelectedImages(files.slice(0, 5)); // Limit to 5 images
+      const newFiles = Array.from(e.target.files || []);
+      if (newFiles.length === 0) return;
+
+      setSelectedImages((prev) => {
+        const availableSlots = 5 - prev.length;
+
+        if (availableSlots <= 0) {
+          showToast(
+            "You can add only 5 images. Remove existing to add more",
+            "error"
+          );
+          return prev;
+        }
+
+        // If user selects more than 5 at once initially
+        if (prev.length === 0 && newFiles.length > 5) {
+          showToast("Only 5 images were selected.", "error");
+        } else if (newFiles.length > availableSlots) {
+          // If exceeding remaining slots
+          showToast(
+            "You can add only 5 images. Remove existing to add more",
+            "error"
+          );
+        }
+
+        const filesToAdd = newFiles.slice(0, availableSlots);
+        return [...prev, ...filesToAdd];
+      });
     },
     []
   );
+
+  // Toast helpers (format matches GitHubModel.tsx)
+  const showToast = useCallback(
+    (message: string, type: "success" | "error", duration?: number) => {
+      const id = Math.random().toString(36).substr(2, 9);
+      const autoDuration = duration ?? Math.min(6000, Math.max(2500, message.length * 60));
+      const newToast: Toast = { id, message, type, duration: autoDuration };
+
+      setToasts((prev) => {
+        // Deduplicate same-message toasts shown concurrently
+        if (prev.some((t) => t.message === message && t.type === type)) {
+          return prev;
+        }
+        return [...prev, newToast];
+      });
+
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((toast) => toast.id !== id));
+      }, autoDuration);
+    },
+    []
+  );
+
+  const removeToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((toast) => toast.id !== id));
+  }, []);
 
   // Reset workflow
   const resetWorkflow = useCallback(() => {
@@ -1682,6 +1747,15 @@ const Index = () => {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [prompt, handleSubmit, workflowActive, showProjectTypeSelector]);
 
+  // Normalize current step for display-only logic without changing state/logic
+  const displayStep = useMemo(() => {
+    const step = (currentStep || "").toLowerCase();
+    if (readyToGenerate) return "ready";
+    if (step.includes("analy")) return "analyze";
+    if (step.includes("feed")) return "feedback";
+    return step || "analyze";
+  }, [currentStep, readyToGenerate]);
+
   return (
     <>
       <motion.div
@@ -1690,6 +1764,41 @@ const Index = () => {
         transition={{ duration: 1 }}
         className="page-container"
       >
+        {/* Toast Notifications */}
+        <div className="fixed top-4 right-4 z-50 space-y-2">
+          <AnimatePresence initial={false}>
+            {toasts.map((toast) => (
+              <motion.div
+                key={toast.id}
+                initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 30, mass: 0.6 }}
+                layout
+                className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg ${
+                  toast.type === 'success'
+                    ? 'bg-green-50 border border-green-200 text-green-800'
+                    : 'bg-red-50 border border-red-200 text-red-800'
+                }`}
+              >
+                {toast.type === 'success' ? (
+                  <CheckCircle className="w-5 h-5 text-green-600" />
+                ) : (
+                  <AlertCircle className="w-5 h-5 text-red-600" />
+                )}
+                <span className="text-sm font-medium">{toast.message}</span>
+                <button
+                  onClick={() => removeToast(toast.id)}
+                  className={`ml-2 p-1 rounded-full hover:bg-opacity-20 ${
+                    toast.type === 'success' ? 'hover:bg-green-200' : 'hover:bg-red-200'
+                  }`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
         {/* Animated background particles */}
         <div className="animated-background">
           {Array.from({ length: 50 }).map((_, i) => (
@@ -1915,13 +2024,7 @@ const Index = () => {
                             <div className="text-sm text-slate-600">
                               Step: {currentStep}
                             </div>
-                            <button
-                              onClick={resetWorkflow}
-                              className="p-1 text-slate-500 hover:text-slate-700 transition-colors"
-                              title="Start new design"
-                            >
-                              <RefreshCw className="size-icon-small" />
-                            </button>
+                            
                           </div>
                         </div>
                       </div>
@@ -1983,7 +2086,17 @@ const Index = () => {
                         ) : (
                           <FeedbackInput
                             onSubmit={handleFeedbackSubmit}
-                            isLoading={isProcessingFeedback}
+                            isLoading={
+                              isProcessingFeedback ||
+                              (currentStep === "analyze" && !designChoices)
+                            }
+                            placeholder={
+                              currentStep === "analyze" && !designChoices
+                                ? "CodePup is generating design..."
+                                : isProcessingFeedback
+                                ? "CodePup is applying your feedback..."
+                                : undefined
+                            }
                           />
                         )}
                       </div>
@@ -2036,18 +2149,18 @@ const Index = () => {
                       <div className="progress-steps">
                         <div
                           className={`progress-step ${
-                            currentStep === "analyze"
+                            displayStep === "analyze"
                               ? "progress-step-active"
-                              : currentStep === "feedback" || readyToGenerate
+                              : displayStep === "feedback" || readyToGenerate
                               ? "progress-step-complete"
                               : "progress-step-default"
                           }`}
                         >
                           <div
                             className={`progress-dot ${
-                              currentStep === "analyze"
+                              displayStep === "analyze"
                                 ? "progress-dot-active"
-                                : currentStep === "feedback" || readyToGenerate
+                                : displayStep === "feedback" || readyToGenerate
                                 ? "progress-dot-complete"
                                 : "progress-dot-default"
                             }`}
@@ -2056,7 +2169,7 @@ const Index = () => {
                         </div>
                         <div
                           className={`progress-step ${
-                            currentStep === "feedback"
+                            displayStep === "feedback"
                               ? "progress-step-active"
                               : readyToGenerate
                               ? "progress-step-complete"
@@ -2065,7 +2178,7 @@ const Index = () => {
                         >
                           <div
                             className={`progress-dot ${
-                              currentStep === "feedback"
+                              displayStep === "feedback"
                                 ? "progress-dot-active"
                                 : readyToGenerate
                                 ? "progress-dot-complete"
@@ -2076,14 +2189,14 @@ const Index = () => {
                         </div>
                         <div
                           className={`progress-step ${
-                            readyToGenerate
+                            displayStep === "ready" || readyToGenerate
                               ? "progress-step-active"
                               : "progress-step-default"
                           }`}
                         >
                           <div
                             className={`progress-dot ${
-                              readyToGenerate ? "progress-dot-active" : "progress-dot-default"
+                              displayStep === "ready" || readyToGenerate ? "progress-dot-active" : "progress-dot-default"
                             }`}
                           />
                           Generation Ready
@@ -2137,11 +2250,7 @@ const Index = () => {
                             />
                             <label
                               htmlFor="image-upload"
-                              className={`image-upload-area ${
-                                isConfigValid
-                                  ? "image-upload-area-enabled"
-                                  : "image-upload-area-disabled"
-                              }`}
+                              className={`image-upload-area image-upload-area-enabled`}
                             >
                               <div className="image-upload-content">
                                 <Upload className="image-upload-icon" />
@@ -2170,7 +2279,7 @@ const Index = () => {
                                   <img
                                     src={URL.createObjectURL(image)}
                                     alt={`Preview ${index + 1}`}
-                                    className="w-full h-full object-cover"
+                                    className="w-full h-full object-cover rounded-lg"
                                   />
                                   <button
                                     onClick={() =>
@@ -2195,11 +2304,23 @@ const Index = () => {
                           }}
                           value={prompt}
                           onChange={handlePromptChange}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              if (
+                                !isLoading &&
+                                prompt.trim() &&
+                                !(selectedProjectType === "fullstack" && !isConfigValid)
+                              ) {
+                                handleSubmit();
+                              }
+                            }
+                          }}
                           placeholder={
                             selectedProjectType === "fullstack" &&
                             !isConfigValid
                               ? "Configure backend settings first to create projects..."
-                              : "Describe your app idea in detail... (Ctrl/Cmd + Enter to choose project type)"
+                              : "Describe your app idea in detail... (Enter to send, Shift+Enter for new line)"
                           }
                           className="textarea-main"
                           disabled={selectedProjectType === "fullstack" && !isConfigValid}
