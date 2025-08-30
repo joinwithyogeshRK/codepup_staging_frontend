@@ -20,6 +20,7 @@ import {
 interface DesignChoices {
   businessType?: string;
   businessName?: string;
+  projectName?: string;
   vibe?: string;
   colorScheme?: {
     primary?: string;
@@ -55,7 +56,7 @@ interface ExpandableDesignPreviewProps {
 
 // Helper function to extract colors from design choices (same as in Index.tsx)
 const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
-  console.log('🎨 ExpandableDesignPreview - Extracting colors from:', designChoices);
+  // console.log('🎨 ExpandableDesignPreview - Extracting colors from:', designChoices);
   
   // Try to get colors from different possible sources
   const colors = {
@@ -68,7 +69,7 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
 
   // If colorScheme is empty, try to use recommendedColors
   if (designChoices.recommendedColors && designChoices.recommendedColors.length > 0) {
-    console.log('🎨 ExpandableDesignPreview - Using recommendedColors:', designChoices.recommendedColors);
+    // console.log('🎨 ExpandableDesignPreview - Using recommendedColors:', designChoices.recommendedColors);
     colors.primary = colors.primary || designChoices.recommendedColors[0];
     colors.secondary = colors.secondary || designChoices.recommendedColors[1];
     colors.accent = colors.accent || designChoices.recommendedColors[2];
@@ -78,7 +79,7 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
 
   // If still no colors, try allColorOptions
   if (!colors.primary && designChoices.allColorOptions && designChoices.allColorOptions.length > 0) {
-    console.log('🎨 ExpandableDesignPreview - Using allColorOptions:', designChoices.allColorOptions);
+    // console.log('🎨 ExpandableDesignPreview - Using allColorOptions:', designChoices.allColorOptions);
     colors.primary = designChoices.allColorOptions[0];
     colors.secondary = designChoices.allColorOptions[1];
     colors.accent = designChoices.allColorOptions[2];
@@ -86,7 +87,7 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
     colors.text = designChoices.allColorOptions[4];
   }
 
-  console.log('🎨 ExpandableDesignPreview - Final extracted colors:', colors);
+  // console.log('🎨 ExpandableDesignPreview - Final extracted colors:', colors);
   return colors;
 };
 
@@ -168,13 +169,13 @@ const DevicePreview = React.memo(({
   const backgroundColor = extractedColors.background || '#F8FAFC';
   const textColor = extractedColors.text || '#1F2937';
 
-  console.log('🖼️ DevicePreview using colors:', {
-    primary: primaryColor,
-    secondary: secondaryColor,
-    accent: accentColor,
-    background: backgroundColor,
-    text: textColor
-  });
+  // console.log('🖼️ DevicePreview using colors:', {
+  //   primary: primaryColor,
+  //   secondary: secondaryColor,
+  //   accent: accentColor,
+  //   background: backgroundColor,
+  //   text: textColor
+  // });
 
   const getDeviceClasses = () => {
     switch (device) {
@@ -304,7 +305,7 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
   designChoices,
   isOpen,
   onClose,
-  projectName = "Design Preview"
+  projectName
 }) => {
   const [activeDevice, setActiveDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
 
@@ -340,7 +341,7 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
       });
     }
     
-    console.log('🎨 ExpandableDesignPreview - Color pairs:', pairs);
+    // console.log('🎨 ExpandableDesignPreview - Color pairs:', pairs);
     return pairs;
   }, [designChoices]);
 
@@ -402,7 +403,7 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
                   <Sparkles className="design-preview-modal-icon" />
                 </div>
                 <div>
-                  <h2 className="design-preview-modal-title">{projectName}</h2>
+                  <h2 className="design-preview-modal-title">{designChoices.projectName || projectName || "Design Preview"}</h2>
                   <p className="design-preview-modal-subtitle">Design Preview & Color Palette</p>
                 </div>
               </div>

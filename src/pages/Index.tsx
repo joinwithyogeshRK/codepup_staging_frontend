@@ -90,6 +90,7 @@ interface Toast {
 interface DesignChoices {
   businessType?: string;
   businessName?: string;
+  projectName?: string;
   vibe?: string;
   colorScheme?: {
     primary?: string;
@@ -128,7 +129,7 @@ const BASE_URL = import.meta.env.VITE_BASE_URL;
 
 // Helper function to extract colors from design choices
 const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
-  console.log("🎨 Extracting colors from designChoices:", designChoices);
+
 
   // Try to get colors from different possible sources
   const colors = {
@@ -144,7 +145,7 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
     designChoices.recommendedColors &&
     designChoices.recommendedColors.length > 0
   ) {
-    console.log("🎨 Using recommendedColors:", designChoices.recommendedColors);
+
     colors.primary = colors.primary || designChoices.recommendedColors[0];
     colors.secondary = colors.secondary || designChoices.recommendedColors[1];
     colors.accent = colors.accent || designChoices.recommendedColors[2];
@@ -156,13 +157,13 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
     designChoices.allColorOptions &&
     designChoices.allColorOptions.length > 0
   ) {
-    console.log("🎨 Using allColorOptions:", designChoices.allColorOptions);
+
     colors.primary = designChoices.allColorOptions[0];
     colors.secondary = designChoices.allColorOptions[1];
     colors.accent = designChoices.allColorOptions[2];
   }
 
-  console.log("🎨 Extracted colors:", colors);
+
   return colors;
 };
 
@@ -207,20 +208,12 @@ ColorPalette.displayName = "ColorPalette";
 
 const DesignPreview = React.memo(
   ({ designChoices }: { designChoices: DesignChoices }) => {
-    console.log("🖼️ DesignPreview received designChoices:", designChoices);
-
     // Extract colors using the helper function
     const extractedColors = extractColorsFromDesignChoices(designChoices);
 
     const primaryColor = extractedColors.primary || "#3B82F6";
     const secondaryColor = extractedColors.secondary || "#10B981";
     const accentColor = extractedColors.accent || "#F59E0B";
-
-    console.log("🖼️ DesignPreview using colors:", {
-      primary: primaryColor,
-      secondary: secondaryColor,
-      accent: accentColor,
-    });
 
     return (
       <motion.div
@@ -361,40 +354,33 @@ const ProjectCard = React.memo(
     const designChoices = useMemo(() => {
       try {
         if (project.description) {
-          console.log(
-            "🔍 ProjectCard - Raw project.description:",
-            project.description
-          );
 
           // Try to parse as JSON first
           try {
             const parsed = JSON.parse(project.description);
-            console.log("🔍 ProjectCard - Parsed JSON:", parsed);
+
 
             // Check different possible structures
             let choices = null;
 
             if (parsed.structure?.designChoices) {
               choices = parsed.structure.designChoices;
-              console.log(
-                "🔍 ProjectCard - Found in structure.designChoices:",
-                choices
-              );
+
             } else if (parsed.designChoices) {
               choices = parsed.designChoices;
-              console.log("🔍 ProjectCard - Found in designChoices:", choices);
+
             } else if (parsed.businessType || parsed.recommendedColors) {
               // Direct structure match
               choices = parsed;
-              console.log("🔍 ProjectCard - Using direct structure:", choices);
+
             }
 
             if (choices) {
-              console.log("🔍 ProjectCard - Final design choices:", choices);
+
               return choices;
             }
           } catch (parseError) {
-            console.log("🔍 ProjectCard - JSON parse failed, trying as text");
+
           }
 
           // If JSON parsing fails, try to extract from text
@@ -402,14 +388,12 @@ const ProjectCard = React.memo(
             project.description.includes("businessType") ||
             project.description.includes("recommendedColors")
           ) {
-            console.log(
-              "🔍 ProjectCard - Found design keywords in description text"
-            );
+
             // Could add more sophisticated text parsing here if needed
           }
         }
       } catch (error) {
-        console.error("🔍 ProjectCard - Error parsing design choices:", error);
+        console.error("Error parsing design choices:", error);
       }
       return null;
     }, [project.description]);
@@ -907,6 +891,44 @@ const Index = () => {
     setPrompt("");
   }, []);
 
+  // Update project name in backend
+  const updateProjectName = useCallback(
+    async (projectId: number, newProjectName: string) => {
+      if (!dbUser) return;
+
+      try {
+        const token = await getToken();
+        
+        const updateResponse = await axios.put(
+          `${BASE_URL}/api/projects/${projectId}`,
+          {
+            name: newProjectName,
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        if (updateResponse.data.success) {
+          // Update the local projects state to reflect the new name
+          setProjects((prevProjects) =>
+            prevProjects.map((project) =>
+              project.id === projectId
+                ? { ...project, name: newProjectName }
+                : project
+            )
+          );
+        }
+      } catch (error) {
+        console.error("Error updating project name:", error);
+        // Don't show error to user as this is a background operation
+      }
+    },
+    [dbUser, projects]
+  );
+
   // Start analyze workflow after project creation
   const startAnalyzeWorkflow = useCallback(
     async (projectId: number, userPrompt: string) => {
@@ -936,13 +958,18 @@ const Index = () => {
             selectedProjectType ||
             "frontend"
         );
+        
+        // Add project name for LLM processing
+        const currentProject = projects.find((p) => p.id === projectId);
+        if (currentProject?.name) {
+          formData.append("projectName", currentProject.name);
+        }
 
         selectedImages.forEach((image) => {
           formData.append("images", image);
         });
         const token = await getToken();
 
-        console.log("🚀 Starting analyze workflow...");
         const analyzeResponse = await axios.post(
           `${BASE_URL}/api/design/analyze`,
           formData,
@@ -962,6 +989,20 @@ const Index = () => {
               processedDesignChoices
             );
             processedDesignChoices.colorScheme = extractedColors;
+          }
+          
+          // Update project name if LLM returned a new one, or use businessName as fallback
+          let newProjectName = processedDesignChoices?.projectName;
+          
+          if (!newProjectName && processedDesignChoices?.businessName) {
+            // Convert businessName to lowercase with hyphens as fallback
+            newProjectName = processedDesignChoices.businessName
+              .toLowerCase()
+              .replace(/\s+/g, '-');
+          }
+          
+          if (newProjectName && newProjectName !== currentProject?.name) {
+            await updateProjectName(projectId, newProjectName);
           }
 
           const assistantMessage: WorkflowMessage = {
@@ -992,7 +1033,7 @@ const Index = () => {
         setIsLoading(false);
       }
     },
-    [dbUser, selectedImages]
+    [dbUser, selectedImages, updateProjectName, projects, selectedProjectType]
   );
 
   // Memoized handlers to prevent unnecessary re-renders
@@ -1207,6 +1248,8 @@ const Index = () => {
     [dbUser, supabaseConfig]
   );
 
+
+
   // Handle feedback submission
   const handleFeedbackSubmit = useCallback(
     async (feedback: string) => {
@@ -1224,14 +1267,17 @@ const Index = () => {
       setWorkflowMessages((prev) => [...prev, userMessage]);
 
       try {
-        console.log("💬 Submitting feedback:", feedback);
         const token = await getToken();
+        // Get current project name for LLM processing
+        const currentProject = projects.find((p) => p.id === currentProjectId);
+        
         const feedbackResponse = await axios.post(
           `${BASE_URL}/api/design/feedback`,
           {
             feedback,
             userId: dbUser.id.toString(),
             projectId: currentProjectId,
+            projectName: currentProject?.name,
           },
           {
             headers: {
@@ -1240,7 +1286,7 @@ const Index = () => {
           }
         );
 
-        console.log("📊 Feedback response:", feedbackResponse.data);
+
 
         if (feedbackResponse.data.success) {
           // Process the design choices from the response
@@ -1254,7 +1300,19 @@ const Index = () => {
             processedDesignChoices.colorScheme = extractedColors;
           }
 
-          console.log("🎨 Updated design choices:", processedDesignChoices);
+          // Update project name if LLM returned a new one, or use businessName as fallback
+          let newProjectName = processedDesignChoices?.projectName;
+          
+          if (!newProjectName && processedDesignChoices?.businessName) {
+            // Convert businessName to lowercase with hyphens as fallback
+            newProjectName = processedDesignChoices.businessName
+              .toLowerCase()
+              .replace(/\s+/g, '-');
+          }
+          
+          if (newProjectName && newProjectName !== currentProject?.name) {
+            await updateProjectName(currentProjectId, newProjectName);
+          }
 
           const assistantMessage: WorkflowMessage = {
             id: `assistant-${Date.now()}`,
@@ -1284,7 +1342,7 @@ const Index = () => {
         setIsProcessingFeedback(false);
       }
     },
-    [currentProjectId, dbUser]
+    [currentProjectId, dbUser, updateProjectName, projects]
   );
 
   // Generate final application
@@ -1380,9 +1438,6 @@ const Index = () => {
           profileImage: clerkUser.imageUrl || null,
         };
 
-        console.log("🔑 Attempting to create/update user:", userData);
-        console.log("🔗 Using BASE_URL for user API:", BASE_URL);
-
         let userResponse;
         try {
           // Try to create/update user
@@ -1429,7 +1484,6 @@ const Index = () => {
           } else {
             // For other errors, try to fetch existing user
             try {
-              console.log("🔍 Trying to fetch existing user...");
               const token = await getToken();
               userResponse = await axios.get<DbUser>(
                 `${BASE_URL}/api/users/${clerkUser.id}`,
@@ -1439,7 +1493,6 @@ const Index = () => {
                   },
                 }
               );
-              console.log("✅ Found existing user:", userResponse.data);
             } catch (fetchError) {
               console.error("❌ Could not fetch existing user:", fetchError);
               if (axios.isAxiosError(fetchError)) {
@@ -1456,15 +1509,10 @@ const Index = () => {
           profileImage: userResponse.data.profileImage || undefined,
         });
 
-        console.log("🗂️ User set in state:", userResponse.data);
 
         // Fetch user's projects
         setLoadingProjects(true);
         try {
-          console.log(
-            "📋 Fetching projects for user ID:",
-            userResponse.data.id
-          );
           const token = await getToken();
           const projectsResponse = await axios.get(
             `${BASE_URL}/api/projects/user/${userResponse.data.id}`,
@@ -1477,16 +1525,8 @@ const Index = () => {
               },
             }
           );
-
-          console.log("🔗 Full projects response:", projectsResponse);
-          console.log("🔗 Response status:", projectsResponse.status);
-          console.log("🔗 Response headers:", projectsResponse.headers);
           
           const fetchedProjects = projectsResponse.data;
-          console.log("📦 Raw projects response:", fetchedProjects);
-          console.log("📦 Response type:", typeof fetchedProjects);
-          console.log("📦 Is array:", Array.isArray(fetchedProjects));
-          
           // Ensure we have an array of projects
           if (!Array.isArray(fetchedProjects)) {
             console.error("❌ Projects response is not an array:", fetchedProjects);
@@ -1502,9 +1542,6 @@ const Index = () => {
           
           // Filter out deleted projects on the client side
           const activeProjects = fetchedProjects.filter(project => project.status !== 'deleted');
-          console.log("✅ Projects fetched:", fetchedProjects.length, "Active projects:", activeProjects.length);
-          console.log("📋 Active projects details:", activeProjects);
-          console.log("🔍 Project statuses:", fetchedProjects.map(p => ({ id: p.id, name: p.name, status: p.status })));
           
           setProjects(activeProjects);
           setPage(1);
@@ -1676,7 +1713,7 @@ const Index = () => {
           sessionInfo={projectSessions[project.id]}
           hasSessionSupport={hasSessionSupport}
           onPreviewDesign={(designChoices) => {
-            console.log("🎨 Opening design preview with:", designChoices);
+            
             setSelectedDesignForPreview(designChoices);
             setShowDesignPreview(true);
           }}
@@ -2120,10 +2157,7 @@ const Index = () => {
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={() => {
-                            console.log(
-                              "🎨 Opening expandable design preview with:",
-                              designChoices
-                            );
+                            
                             setSelectedDesignForPreview(designChoices);
                             setShowDesignPreview(true);
                           }}

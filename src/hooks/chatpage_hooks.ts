@@ -62,6 +62,8 @@ export const useChatPageState = () => {
 
   // NEW: Add clipboard image state
   const [clipboardImage, setClipboardImage] = useState<File | null>(null);
+  // NEW: Add clipboard navigation state
+  const [clipboardSelectedOption, setClipboardSelectedOption] = useState<'images' | 'assets'>('images');
   // Streaming states
   const [streamingData, setStreamingData] = useState<any>(null);
   const [isStreamingModification, setIsStreamingModification] = useState(false);
@@ -186,6 +188,8 @@ export const useChatPageState = () => {
     setShowUploadMenu,
     hasUserStopped, 
     setHasUserStopped,
+    clipboardSelectedOption,
+    setClipboardSelectedOption,
   };
 };
 
@@ -256,10 +260,13 @@ export const useChatPageLogic = (
     uploadMode,
     setUploadMode,
     setClipboardImage,
+    clipboardImage,
     showUploadMenu,
     setShowUploadMenu,
     hasUserStopped,
     setHasUserStopped,
+    clipboardSelectedOption,
+    setClipboardSelectedOption,
   } = state;
 
   // Refs
@@ -2445,6 +2452,42 @@ export const useChatPageLogic = (
     [setClipboardImage, setShowUploadMenu, setSelectedImages, setSelectedAssets]
   );
 
+  // Handle keyboard navigation for clipboard options
+  const handleClipboardKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (!showUploadMenu || !clipboardImage) return;
+
+      switch (e.key) {
+        case 'ArrowUp':
+        case 'ArrowDown':
+          e.preventDefault();
+          setClipboardSelectedOption(prev => prev === 'images' ? 'assets' : 'images');
+          break;
+        case 'Enter':
+          e.preventDefault();
+          if (clipboardSelectedOption === 'images') {
+            // Add clipboard image to images
+            setSelectedImages([clipboardImage]);
+            selectUploadMode('images', true);
+          } else {
+            // Add clipboard image to assets
+            setSelectedAssets([clipboardImage]);
+            selectUploadMode('assets', true);
+          }
+          setClipboardImage(null);
+          setShowUploadMenu(false);
+          setClipboardSelectedOption('images');
+          break;
+        case 'Escape':
+          e.preventDefault();
+          setClipboardImage(null);
+          setShowUploadMenu(false);
+          setClipboardSelectedOption('images');
+          break;
+      }
+    },
+    [showUploadMenu, clipboardImage, clipboardSelectedOption, setSelectedImages, setSelectedAssets, selectUploadMode, setClipboardImage, setShowUploadMenu, setClipboardSelectedOption]
+  );
 
   const handleKeyPress = useCallback(
     (e: React.KeyboardEvent) => {
@@ -2807,5 +2850,6 @@ export const useChatPageLogic = (
     clearClipboardImage: () => setClipboardImage(null),
     toggleUploadMenu,
     selectUploadMode,
+    handleClipboardKeyDown,
   };
 };
