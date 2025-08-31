@@ -72,6 +72,9 @@ const ChatPage: React.FC = () => {
   // Countdown timer state
   const [countdownTime, setCountdownTime] = useState(10 * 60); // 10 minutes in seconds
 
+  // Hover state for clipboard menu synchronization
+  const [hoveredOption, setHoveredOption] = useState<'images' | 'assets' | null>(null);
+
   const {
     // State
     messages,
@@ -119,6 +122,8 @@ const ChatPage: React.FC = () => {
     setError,
     showUploadMenu,
     setShowUploadMenu,
+    clipboardSelectedOption,
+    setClipboardSelectedOption,
   } = state;
 
   // Auto-switch to Preview tab when generation is complete and preview is available
@@ -170,6 +175,7 @@ const ChatPage: React.FC = () => {
   clearSelectedAssets,
  toggleUploadMenu,
 selectUploadMode,
+handleClipboardKeyDown,
 } = logic;
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -182,6 +188,9 @@ selectUploadMode,
           if (clipboardImage) {
             setClipboardImage(null);
           }
+          // Reset selection when menu closes
+          setClipboardSelectedOption('images');
+          setHoveredOption(null);
         }
       }
     };
@@ -190,7 +199,37 @@ selectUploadMode,
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [showUploadMenu, setShowUploadMenu, clipboardImage, setClipboardImage]);
+  }, [showUploadMenu, setShowUploadMenu, clipboardImage, setClipboardImage, setClipboardSelectedOption, setHoveredOption]);
+
+  // Add keyboard listener when clipboard menu is open
+  useEffect(() => {
+    if (showUploadMenu && clipboardImage) {
+      const handleGlobalKeyDown = (e: KeyboardEvent) => {
+        if (['ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(e.key)) {
+          // Reset hover state when using keyboard navigation
+          if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
+            setHoveredOption(null);
+          }
+          handleClipboardKeyDown(e as any);
+          
+          // Reset hover state when menu closes (Enter or Escape)
+          if (['Enter', 'Escape'].includes(e.key)) {
+            setHoveredOption(null);
+          }
+        }
+      };
+
+      document.addEventListener('keydown', handleGlobalKeyDown);
+      return () => document.removeEventListener('keydown', handleGlobalKeyDown);
+    }
+  }, [showUploadMenu, clipboardImage, handleClipboardKeyDown, setHoveredOption]);
+
+  // Reset hover state when menu opens/closes
+  useEffect(() => {
+    if (!showUploadMenu) {
+      setHoveredOption(null);
+    }
+  }, [showUploadMenu, setHoveredOption]);
 
   // Debug effect for selectedAssets
   useEffect(() => {
@@ -601,7 +640,7 @@ selectUploadMode,
         )}
 
                  {/* Messages Area */}
-         <div className="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-4 flex flex-col">
+         <div className="flex-1 overflow-y-auto p-4 space-y-2 flex flex-col chat-messages-container">
 
           {/* Messages */}
           {messages.length === 0 &&
@@ -680,8 +719,8 @@ selectUploadMode,
                     key={message.id}
                     className={`${
                       message.type === "user"
-                        ? "message-user"
-                        : "message-assistant"
+                        ? "message-user ml-auto"
+                        : "message-assistant mr-auto"
                     }`}
                   >
                     <div className="flex items-start gap-2">
@@ -793,9 +832,10 @@ selectUploadMode,
                         <Loader2 className="w-3 h-3 text-muted animate-spin mt-0.5 flex-shrink-0" />
                       )}
                     </div>
-                    <span className="text-xs text-muted mt-1 block">
+                    {/* Timestamp of the messages of the user and the assistant */}
+                    {/* <span className="text-xs text-muted mt-1 block">
                       {message.timestamp.toLocaleTimeString()}
-                    </span>
+                    </span> */}
                   </div>
                 ))}
               <div ref={messagesEndRef} />
@@ -878,331 +918,297 @@ selectUploadMode,
             </div>
           )}
 
-          <div className="relative">
-            <textarea
-              className="input pr-12 pl-12"
-              value={prompt}
-              onChange={handlePromptChange}
-              onKeyPress={handleKeyPress}
-              onPaste={handlePaste}
-              placeholder={
-                isServerHealthy === false
-                  ? "Server offline..."
-                  : isWorkflowActive || isStreamingGeneration
-                  ? "Workflow in progress..."
-                  : isModifying || isStreamingModification
-                  ? "Modification in progress..."
-                  : isDeploying
-                  ? "Deployment in progress..."
-                  : "Describe your project or changes..."
-              }
-              rows={2}
-              disabled={
-                isLoading ||
-                projectStatus === "loading" ||
-                projectStatus === "fetching" ||
-                isStreamingResponse ||
-                isStreamingGeneration ||
-                isWorkflowActive ||
-                isNavigating ||
-                isServerHealthy === false ||
-                isModifying ||
-                isStreamingModification ||
-                isDeploying
-              }
-              maxLength={1000}
-            />
+          {/* File Upload Inputs */}
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleImageSelect}
+            accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml,image/ico,image/x-icon,image/vnd.microsoft.icon,image/bmp,image/tiff"
+            multiple
+            className="hidden"
+          />
+          <input
+            type="file"
+            ref={assetInputRef}
+            onChange={handleAssetSelect}
+            accept="image/*,application/pdf,text/plain,application/json,audio/*,video/*,font/*,text/css,application/javascript,application/zip"
+            multiple
+            className="hidden"
+          />
 
-            {/* File Upload Inputs */}
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleImageSelect}
-              accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml,image/ico,image/x-icon,image/vnd.microsoft.icon,image/bmp,image/tiff"
-              multiple
-              className="hidden"
-            />
-            <input
-              type="file"
-              ref={assetInputRef}
-              onChange={handleAssetSelect}
-              accept="image/*,application/pdf,text/plain,application/json,audio/*,video/*,font/*,text/css,application/javascript,application/zip"
-              multiple
-              className="hidden"
-            />
+           {/* Refactored Chat Input Bar - Lovable Style */}
+           <div className="chat-input-container">
+             {/* Part 1: Input Field (Full Width) */}
+             <div className="chat-input-field-section">
+               <textarea
+                 className="chat-textarea"
+                 value={prompt}
+                 onChange={handlePromptChange}
+                 onKeyPress={handleKeyPress}
+                 onPaste={handlePaste}
+                 onInput={(e) => {
+                  // Auto-resize textarea
+                  const textarea = e.target as HTMLTextAreaElement;
+                  textarea.style.height = 'auto';
+                  
+                  // Calculate max height (12rem = 192px)
+                  const maxHeight = 12 * 16;
+                  
+                  // Set height based on content, but don't exceed max
+                  const newHeight = Math.min(textarea.scrollHeight, maxHeight);
+                  textarea.style.height = newHeight + 'px';
+                }}
+                 placeholder={
+                   isServerHealthy === false
+                     ? "Server offline..."
+                     : isWorkflowActive || isStreamingGeneration
+                     ? "Workflow in progress..."
+                     : isModifying || isStreamingModification
+                     ? "Modification in progress..."
+                     : isDeploying
+                     ? "Deployment in progress..."
+                     : "Ask Codepup..."
+                 }
+                 disabled={
+                   isLoading ||
+                   projectStatus === "loading" ||
+                   projectStatus === "fetching" ||
+                   isStreamingResponse ||
+                   isStreamingGeneration ||
+                   isWorkflowActive ||
+                   isNavigating ||
+                   isServerHealthy === false ||
+                   isModifying ||
+                   isStreamingModification ||
+                   isDeploying
+                 }
+                 maxLength={1000}
+               />
+             </div>
 
-            {/* Upload Button - moved to left */}
-            <div className="absolute bottom-2 left-2" data-upload-menu>
-              <div className="relative">
-                {/* Upload Menu Button */}
-                <button
-                  onClick={toggleUploadMenu}
-                  disabled={
-                    isLoading ||
-                    projectStatus === "loading" ||
-                    projectStatus === "fetching" ||
-                    isStreamingResponse ||
-                    isStreamingGeneration ||
-                    isWorkflowActive ||
-                    isNavigating ||
-                    isServerHealthy === false ||
-                    isModifying ||
-                    isStreamingModification ||
-                    isDeploying
-                  }
-                  className="btn-neutral p-1"
-                  title="Add files"
-                >
-                  <Plus className="w-4 h-4 text-muted" />
-                </button>
+             {/* Part 2: Action Buttons (Separate Line) */}
+             <div className="chat-input-buttons-section">
+               {/* Left: Upload Button */}
+               <div className="chat-buttons" data-upload-menu>
+                 <div className="relative">
+                   <button
+                     onClick={toggleUploadMenu}
+                     disabled={
+                       isLoading ||
+                       projectStatus === "loading" ||
+                       projectStatus === "fetching" ||
+                       isStreamingResponse ||
+                       isStreamingGeneration ||
+                       isWorkflowActive ||
+                       isNavigating ||
+                       isServerHealthy === false ||
+                       isModifying ||
+                       isStreamingModification ||
+                       isDeploying
+                     }
+                     className="chat-button"
+                     title="Add files"
+                   >
+                     <Plus className="w-4 h-4" />
+                   </button>
 
-         {/* Dropdown Menu */}
-     {showUploadMenu && (
-       <div className="absolute bottom-full left-0 mb-2 dropdown py-1 min-w-[140px] animate-in fade-in-0 zoom-in-95 duration-200 origin-bottom-left">
-                 {/* Clipboard Image Header */}
-         {clipboardImage && (
-           <div className="px-3 py-2 border-b border-strong animate-in fade-in-0 slide-in-from-top-2 duration-200">
-            <div className="text-xs text-muted mb-2">📋 Clipboard Image Detected</div>
-            <div className="flex items-center gap-2 mb-2">
-              <img
-                src={URL.createObjectURL(clipboardImage)}
-                alt="Clipboard"
-                className="w-8 h-8 object-cover rounded border border-strong"
-              />
-              <span className="text-xs text-body truncate">{clipboardImage.name}</span>
-            </div>
-            <div className="text-xs text-muted">Select category to add:</div>
-          </div>
-        )}
-        
-        <button
-          onClick={() => {
-            console.log('🖼️ Images button clicked, clipboardImage:', clipboardImage);
-            if (clipboardImage) {
-              // Add clipboard image to images (replace existing selection)
-              console.log('🖼️ Adding clipboard image to selectedImages');
-              setSelectedImages([clipboardImage]); // Only one image allowed
-              // Switch to images mode to show the preview
-              selectUploadMode('images', true); // Skip clearing to keep the image
-              setClipboardImage(null); // Clear clipboard image
-              setShowUploadMenu(false);
-              console.log('🖼️ Clipboard image added to Images category');
-            } else {
-              // Regular file upload
-              console.log('🖼️ Regular file upload for Images');
-              selectUploadMode('images');
-              fileInputRef.current?.click();
-            }
-          }}
-          className="menu-item"
-        >
-          🖼️ <span>Images</span>
-          {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
-        </button>
-        <button
-          onClick={() => {
-            console.log('📁 Assets button clicked, clipboardImage:', clipboardImage);
-            if (clipboardImage) {
-              // Add clipboard image to assets (replace existing selection)
-              console.log('📁 Adding clipboard image to selectedAssets');
-              setSelectedAssets([clipboardImage]); // Only one asset allowed
-              // Switch to assets mode to show the preview
-              selectUploadMode('assets', true); // Skip clearing to keep the asset
-              setClipboardImage(null); // Clear clipboard image
-              setShowUploadMenu(false);
-              console.log('📁 Clipboard image added to Assets category');
-            } else {
-              // Regular file upload
-              console.log('📁 Regular file upload for Assets');
-              selectUploadMode('assets');
-              assetInputRef.current?.click();
-            }
-          }}
-          className="menu-item"
-        >
-          📁 <span>Assets</span>
-          {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
-        </button>
-      </div>
-    )}
-  </div>
-</div>
-<div className="relative flex items-center">
-  <button
-    onClick={() => {
-      // Only handleSubmit if idle + ready
-      if (
-        prompt.trim() &&
-        !isLoading &&
-        !isWorkflowActive &&
-        !isModifying &&
-        !isStreamingResponse &&
-        !isStreamingGeneration &&
-        !isStreamingModification
-      ) {
-        handleSubmit();
-      }
-      // Only stopWorkflow if streaming
-      else if (
-        isStreamingResponse ||
-        isStreamingGeneration ||
-        isStreamingModification
-      ) {
-        stopWorkflow();
-      }
-      // Else: Do nothing (button is disabled)
-    }}
-    disabled={
-      // Disable if:
-      // - No prompt when idle
-      // - Running but NOT streaming (user can't click)
-      // - Stopping (after user clicked, but process not yet stopped)
-      !(
-        prompt.trim() &&
-        !isLoading &&
-        !isWorkflowActive &&
-        !isModifying &&
-        !isStreamingResponse &&
-        !isStreamingGeneration &&
-        !isStreamingModification
-      ) &&
-      !(
-        isStreamingResponse ||
-        isStreamingGeneration ||
-        isStreamingModification
-      ) &&
-      hasUserStopped
-    }
-    className={`
-      absolute bottom-2 right-2 rounded-md w-7.5 h-7.5 transition-colors duration-200
-      flex items-center justify-center
-      ${
-        // Always show border, but color changes with state
-        isStreamingResponse || isStreamingGeneration || isStreamingModification
-          ? "border-gray-400 bg-gray-400/10"
-          : prompt.trim() && !isLoading && !isWorkflowActive && !isModifying
-            ? "border-gray-500 bg-gray-500/10 hover:bg-gray-500/20"
-            : "border-gray-300 bg-gray-300/10"
-      }
-      group
-      overflow-hidden
-      shadow-md
-      z-10
-      btn-neutral
-    `}
-    title={
-      isStreamingResponse || isStreamingGeneration || isStreamingModification
-        ? "Stop process"
-        : "Send message"
-    }
-  >
-    {/* Spinner visible ONLY if process is running but NOT streaming */}
-    <span
-      className={`z-20 absolute inset-0 flex items-center justify-center ${
-        (isLoading || isWorkflowActive || isModifying) &&
-        !(
-          isStreamingResponse ||
-          isStreamingGeneration ||
-          isStreamingModification
-        )
-          ? "opacity-100"
-          : "opacity-0 pointer-events-none"
-      }`}
-    >
-      <Loader2 className="w-3 h-3 animate-spin" />
-    </span>
+                   {/* Dropdown Menu */}
+                   {showUploadMenu && (
+                     <div className="absolute bottom-full left-0 mb-2 dropdown py-1 min-w-[140px] animate-in fade-in-0 zoom-in-95 duration-200 origin-bottom-left">
+                       {/* Clipboard Image Header */}
+                       {clipboardImage && (
+                         <div className="px-3 py-2 border-b animate-in fade-in-0 slide-in-from-top-2 duration-200">
+                           <div className="text-xs text-muted mb-2">📋 Clipboard Image Detected</div>
+                           <div className="flex items-center gap-2 mb-2">
+                             <img
+                               src={URL.createObjectURL(clipboardImage)}
+                               alt="Clipboard"
+                               className="w-8 h-8 object-cover rounded border border-strong"
+                             />
+                             <span className="text-xs text-body truncate">{clipboardImage.name}</span>
+                           </div>
+                           <div className="text-xs text-muted">Select category to add:</div>
+                         </div>
+                       )}
+                       
+                       <button
+                         onClick={() => {
+                           console.log('🖼️ Images button clicked, clipboardImage:', clipboardImage);
+                           if (clipboardImage) {
+                             // Add clipboard image to images (replace existing selection)
+                             console.log('🖼️ Adding clipboard image to selectedImages');
+                             setSelectedImages([clipboardImage]); // Only one image allowed
+                             // Switch to images mode to show the preview
+                             selectUploadMode('images', true); // Skip clearing to keep the image
+                             setClipboardImage(null); // Clear clipboard image
+                             setShowUploadMenu(false);
+                             setClipboardSelectedOption('images');
+                             console.log('🖼️ Clipboard image added to Images category');
+                           } else {
+                             // Regular file upload
+                             console.log('🖼️ Regular file upload for Images');
+                             selectUploadMode('images');
+                             fileInputRef.current?.click();
+                           }
+                         }}
+                         onMouseEnter={() => {
+                           if (clipboardImage) {
+                             setHoveredOption('images');
+                             setClipboardSelectedOption('images');
+                           }
+                         }}
+                         onMouseLeave={() => {
+                           setHoveredOption(null);
+                         }}
+                         className={`menu-item transition-all duration-150 ${
+                           clipboardImage && (clipboardSelectedOption === 'images' || hoveredOption === 'images')
+                             ? 'bg-primary-subtle border-primary text-primary'
+                             : hoveredOption === 'images'
+                             ? 'bg-slate-50 text-slate-900'
+                             : 'hover:bg-slate-50 hover:text-slate-900'
+                         }`}
+                       >
+                         🖼️ <span>Images</span>
+                         {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
+                       </button>
+                       <button
+                         onClick={() => {
+                           console.log('📁 Assets button clicked, clipboardImage:', clipboardImage);
+                           if (clipboardImage) {
+                             // Add clipboard image to assets (replace existing selection)
+                             console.log('📁 Adding clipboard image to selectedAssets');
+                             setSelectedAssets([clipboardImage]); // Only one asset allowed
+                             // Switch to assets mode to show the preview
+                             selectUploadMode('assets', true); // Skip clearing to keep the asset
+                             setClipboardImage(null); // Clear clipboard image
+                             setShowUploadMenu(false);
+                             setClipboardSelectedOption('assets');
+                             console.log('📁 Clipboard image added to Assets category');
+                           } else {
+                             // Regular file upload
+                             console.log('📁 Regular file upload for Assets');
+                             selectUploadMode('assets');
+                             assetInputRef.current?.click();
+                           }
+                         }}
+                         onMouseEnter={() => {
+                           if (clipboardImage) {
+                             setHoveredOption('assets');
+                             setClipboardSelectedOption('assets');
+                           }
+                         }}
+                         onMouseLeave={() => {
+                           setHoveredOption(null);
+                         }}
+                         className={`menu-item transition-all duration-150 ${
+                           clipboardImage && (clipboardSelectedOption === 'assets' || hoveredOption === 'assets')
+                             ? 'bg-primary-subtle border-primary text-primary'
+                             : hoveredOption === 'assets'
+                             ? 'bg-slate-50 text-slate-900'
+                             : 'hover:bg-slate-50 hover:text-slate-900'
+                         }`}
+                       >
+                         📁 <span>Assets</span>
+                         {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
+                       </button>
+                     </div>
+                   )}
+                 </div>
+               </div>
 
-    {/* Dark stable circle visible ONLY if streaming (user can stop) */}
-    <span
-      className={`z-20 absolute inset-0 flex items-center justify-center ${
-        isStreamingResponse || isStreamingGeneration || isStreamingModification
-          ? "opacity-100 flex items-center justify-center"
-          : "opacity-0 pointer-events-none"
-      }`}
-    >
-      <span className="w-3 h-3 bg-gray-500 rounded-sm" />
-    </span>
+               {/* Right: Send/Stop Button */}
+               <div className="chat-buttons">
+                 <button
+                   onClick={() => {
+                     // Only handleSubmit if idle + ready
+                     if (
+                       prompt.trim() &&
+                       !isLoading &&
+                       !isWorkflowActive &&
+                       !isModifying &&
+                       !isStreamingResponse &&
+                       !isStreamingGeneration &&
+                       !isStreamingModification
+                     ) {
+                       handleSubmit();
+                     }
+                     // Only stopWorkflow if streaming
+                     else if (
+                       isStreamingResponse ||
+                       isStreamingGeneration ||
+                       isStreamingModification
+                     ) {
+                       stopWorkflow();
+                     }
+                     // Else: Do nothing (button is disabled)
+                   }}
+                   disabled={
+                     // Disable if:
+                     // - No prompt when idle
+                     // - Running but NOT streaming (user can't click)
+                     // - Stopping (after user clicked, but process not yet stopped)
+                     !(
+                       prompt.trim() &&
+                       !isLoading &&
+                       !isWorkflowActive &&
+                       !isModifying &&
+                       !isStreamingResponse &&
+                       !isStreamingGeneration &&
+                       !isStreamingModification
+                     ) &&
+                     !(
+                       isStreamingResponse ||
+                       isStreamingGeneration ||
+                       isStreamingModification
+                     ) &&
+                     hasUserStopped
+                   }
+                   className={`chat-button ${
+                     isStreamingResponse || isStreamingGeneration || isStreamingModification
+                       ? "chat-button-stop"
+                       : prompt.trim() && !isLoading && !isWorkflowActive && !isModifying
+                       ? "chat-button-primary"
+                       : ""
+                   }`}
+                   title={
+                     isStreamingResponse || isStreamingGeneration || isStreamingModification
+                       ? "Stop process"
+                       : "Send message"
+                   }
+                 >
+                   {/* Spinner visible ONLY if process is running but NOT streaming */}
+                   {(isLoading || isWorkflowActive || isModifying) &&
+                   !(
+                     isStreamingResponse ||
+                     isStreamingGeneration ||
+                     isStreamingModification
+                   ) ? (
+                     <Loader2 className="w-4 h-4 animate-spin" />
+                   ) : isStreamingResponse || isStreamingGeneration || isStreamingModification ? (
+                     <span className="w-3 h-3 bg-white rounded-sm" />
+                   ) : (
+                     <Send className="w-4 h-4" />
+                   )}
+                 </button>
+               </div>
+             </div>
 
-    {/* Send icon visible ONLY if idle & ready */}
-    <span
-      className={`z-20 absolute inset-0 flex items-center justify-center ${
-        !isLoading &&
-        !isWorkflowActive &&
-        !isModifying &&
-        !isStreamingResponse &&
-        !isStreamingGeneration &&
-        !isStreamingModification
-          ? "opacity-100"
-          : "opacity-0 pointer-events-none"
-      }`}
-    >
-      <Send className="w-4 h-4" />
-    </span>
-  </button>
-</div>
-
-            {/* SEND BUTTON - THIS WAS MISSING! 
-            <button
-              onClick={handleSubmit}
-              disabled={
-                !prompt.trim() ||
-                isLoading ||
-                projectStatus === "loading" ||
-                projectStatus === "fetching" ||
-                isStreamingResponse ||
-                isStreamingGeneration ||
-                isWorkflowActive ||
-                isNavigating ||
-                isServerHealthy === false ||
-                isModifying ||
-                isStreamingModification ||
-                isDeploying
-              }
-              className={`absolute bottom-2 right-2 p-1.5 rounded-lg transition-colors duration-200 ${
-                prompt.trim() &&
-                !isLoading &&
-                projectStatus !== "loading" &&
-                projectStatus !== "fetching" &&
-                !isStreamingResponse &&
-                !isStreamingGeneration &&
-                !isWorkflowActive &&
-                !isNavigating &&
-                isServerHealthy !== false &&
-                !isModifying &&
-                !isStreamingModification &&
-                !isDeploying
-                  ? "btn btn-primary"
-                  : "btn btn-inert"
-              }`}
-              title="Send message"
-            >
-              {isLoading ||
-              isStreamingResponse ||
-              isStreamingGeneration ||
-              isWorkflowActive ||
-              isModifying ||
-              isStreamingModification ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Send className="w-4 h-4" />
-              )}
-            </button> */}
-          </div>
-
-          <div className="flex items-center justify-between mt-2 text-xs text-muted">
-            <span>
-              {isServerHealthy === false
-                ? "Server offline - check connection"
-                : isWorkflowActive || isStreamingGeneration
-                ? "Complete workflow in progress..."
-                : isDeploying
-                ? "Deployment in progress..."
-                : uploadMode === "images"
-                ? "Images mode • Enter to send, Shift+Enter for new line"
-                : "Assets mode • Enter to send, Shift+Enter for new line"}
-            </span>
-            <span>{prompt.length}/1000</span>
-          </div>
+             {/* Part 3: Status and Instructions (Bottom Section) */}
+             <div className="chat-input-bottom-section">
+               <span>
+                 {isServerHealthy === false
+                   ? "Server offline - check connection"
+                   : isWorkflowActive || isStreamingGeneration
+                   ? "Complete workflow in progress..."
+                   : isDeploying
+                   ? "Deployment in progress..."
+                   : uploadMode === "images"
+                   ? "Images mode • Enter to send, Shift+Enter for new line"
+                   : "Assets mode • Enter to send, Shift+Enter for new line"}
+               </span>
+               <span>{prompt.length}/1000</span>
+             </div>
+           </div>
         </div>
       </div>
 
