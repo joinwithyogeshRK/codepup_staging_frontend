@@ -1,0 +1,279 @@
+import React, { useCallback, useState } from 'react';
+import { Upload, ImageIcon, FileText } from 'lucide-react';
+import * as pdfjsLib from 'pdfjs-dist';
+
+// Use the most reliable CDN approach
+pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
+
+interface ImageUploadSectionProps {
+  selectedImages: File[];
+  setSelectedImages: React.Dispatch<React.SetStateAction<File[]>>;
+  selectedProjectType: "frontend" | "fullstack" | null;
+  isConfigValid: boolean;
+  showToast: (message: string, type: "success" | "error", duration?: number) => void;
+}
+
+const ImageUploadSection = ({
+  selectedImages,
+  setSelectedImages,
+  selectedProjectType,
+  isConfigValid,
+  showToast
+}: ImageUploadSectionProps) => {
+  const [isProcessingPdf, setIsProcessingPdf] = useState(false);
+
+  // Function to extract images from PDF
+  const extractImagesFromPdf = async (pdfFile: File) => {
+    try {
+      console.log('🔄 Starting PDF processing for:', pdfFile.name);
+      setIsProcessingPdf(true);
+      
+      const arrayBuffer = await pdfFile.arrayBuffer();
+      console.log('✅ ArrayBuffer created, size:', arrayBuffer.byteLength);
+      
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      console.log('✅ PDF loaded, pages:', pdf.numPages);
+      
+      // Check page limit
+      if (pdf.numPages > 5) {
+        showToast(`PDF "${pdfFile.name}" has ${pdf.numPages} pages. Maximum 5 pages allowed.`, 'error');
+        return [];
+      }
+      
+      const extractedImages = [];
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        console.log(`🔄 Processing page ${pageNum}...`);
+        
+        const page = await pdf.getPage(pageNum);
+        const viewport = page.getViewport({ scale: 1.5 });
+        
+        // Create canvas to render PDF page
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d')!;
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+
+        console.log(`📐 Canvas created: ${canvas.width}x${canvas.height}`);
+
+        // Render page to canvas
+        await page.render({
+          canvasContext: context!,
+          viewport: viewport,
+          canvas: canvas
+        }).promise;
+
+        console.log(`✅ Page ${pageNum} rendered to canvas`);
+
+        // Convert canvas to blob with better error handling
+        const blob = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob((result) => {
+            if (result) {
+              resolve(result);
+            } else {
+              reject(new Error('Failed to convert canvas to blob'));
+            }
+          }, 'image/png', 0.9);
+        });
+
+        console.log(`✅ Page ${pageNum} converted to blob, size:`, blob.size);
+
+        // Create a File object from the blob
+        const imageFile = new File([blob], `${pdfFile.name}-page-${pageNum}.png`, {
+          type: 'image/png',
+          lastModified: Date.now()
+        });
+        extractedImages.push(imageFile);
+        console.log(`✅ Page ${pageNum} added as image file`);
+      }
+
+      console.log(`🎉 Successfully extracted ${extractedImages.length} images from PDF`);
+      showToast(`Successfully extracted ${extractedImages.length} images from PDF`, 'success');
+      return extractedImages;
+      
+    } catch (error: unknown) {
+      console.error('❌ Detailed PDF extraction error:', error);
+      console.error('📁 PDF file details:', {
+        name: pdfFile.name,
+        size: pdfFile.size,
+        type: pdfFile.type
+      });
+      
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      
+      // More specific error messages
+      if (errorMessage.includes('Invalid PDF')) {
+        showToast(`"${pdfFile.name}" is not a valid PDF file`, 'error');
+      } else if (errorMessage.includes('workerSrc')) {
+        showToast('PDF.js worker not properly configured. Please refresh and try again.', 'error');
+      } else {
+        showToast(`Failed to process PDF: ${errorMessage}`, 'error');
+      }
+      return [];
+    } finally {
+      setIsProcessingPdf(false);
+    }
+  };
+
+  const handleFileSelect = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const newFiles = Array.from(e.target.files || []);
+      if (newFiles.length === 0) return;
+
+      // Separate PDFs and images
+      const imageFiles = newFiles.filter((file: File) => file.type.startsWith('image/'));
+      const pdfFiles = newFiles.filter((file: File) => file.type === 'application/pdf');
+
+      // Check if we have unsupported files
+      const supportedFiles = imageFiles.length + pdfFiles.length;
+      if (supportedFiles !== newFiles.length) {
+        showToast('Only image files (PNG, JPG, GIF) and PDF files are supported', 'error');
+      }
+
+      let allImageFiles = [...imageFiles];
+
+      // Process PDF files if any
+      if (pdfFiles.length > 0) {
+        showToast(`Processing ${pdfFiles.length} PDF file(s)...`, 'success');
+        
+        for (const pdfFile of pdfFiles) {
+          // Check file size (3.75MB limit)
+          if (pdfFile.size > 3.75 * 1024 * 1024) {
+            showToast(`PDF file "${pdfFile.name}" is too large. Maximum size is 3.75MB`, 'error');
+            continue;
+          }
+
+          const extractedImages = await extractImagesFromPdf(pdfFile as File);
+          allImageFiles = [...allImageFiles, ...extractedImages];
+        }
+      }
+
+      // Validate image files
+      const validImageFiles: File[] = [];
+      for (const file of allImageFiles) {
+        // Check file size
+        if ((file as File).size > 3.75 * 1024 * 1024) {
+          showToast(`Image "${(file as File).name}" is too large. Maximum size is 3.75MB`, 'error');
+          continue;
+        }
+        validImageFiles.push(file as File);
+      }
+
+      // Add to selected images
+      setSelectedImages((prev: File[]) => {
+        const availableSlots = 5 - prev.length;
+
+        if (availableSlots <= 0) {
+          showToast(
+            "You can add only 5 images. Remove existing to add more",
+            "error"
+          );
+          return prev;
+        }
+
+        if (validImageFiles.length > availableSlots) {
+          showToast(
+            `Only ${availableSlots} image(s) were added due to the 5-image limit`,
+            "error"
+          );
+        }
+
+        const filesToAdd: File[] = validImageFiles.slice(0, availableSlots);
+        return [...prev, ...filesToAdd];
+      });
+
+      // Clear the input
+      e.target.value = '';
+    },
+    [setSelectedImages, showToast]
+  );
+
+  return (
+    <div className="image-upload-section">
+      <label className="image-upload-label">
+        <ImageIcon className="size-icon-small inline mr-2" />
+        Add reference images or PDFs (optional)
+      </label>
+      <div className="relative">
+        <input
+          type="file"
+          multiple
+          accept="image/*,.pdf"
+          onChange={handleFileSelect}
+          className="image-upload-input"
+          id="image-upload"
+          disabled={
+            (selectedProjectType === "fullstack" && !isConfigValid) || 
+            isProcessingPdf
+          }
+        />
+        <label
+          htmlFor="image-upload"
+          className={`image-upload-area ${
+            isProcessingPdf ? 'image-upload-area-processing' : 'image-upload-area-enabled'
+          }`}
+        >
+          <div className="image-upload-content">
+            {isProcessingPdf ? (
+              <>
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                <p className="image-upload-text">Processing PDF...</p>
+              </>
+            ) : (
+              <>
+                <Upload className="image-upload-icon" />
+                <p className="image-upload-text">
+                  {selectedImages.length > 0
+                    ? `${selectedImages.length} image${
+                        selectedImages.length > 1 ? "s" : ""
+                      } selected`
+                    : "Click to upload images or PDFs"}
+                </p>
+                <p className="image-upload-hint">
+                  Images: PNG, JPG, GIF | PDFs: max 5 pages, converted to images
+                  <br />
+                  Up to 3.75MB each (max 5 images total)
+                </p>
+              </>
+            )}
+          </div>
+        </label>
+      </div>
+
+      {/* Selected images preview */}
+      {selectedImages.length > 0 && (
+        <div className="image-preview-container">
+          {selectedImages.map((image: File, index: number) => (
+            <div key={index} className="image-preview-item">
+              <img
+                src={URL.createObjectURL(image)}
+                alt={`Preview ${index + 1}`}
+                className="w-full h-full object-cover rounded-lg"
+              />
+              <button
+                onClick={() =>
+                  setSelectedImages((prev: File[]) =>
+                    prev.filter((_: File, i: number) => i !== index)
+                  )
+                }
+                className="image-preview-remove"
+                disabled={isProcessingPdf}
+              >
+                ×
+              </button>
+              {/* Show if image was extracted from PDF */}
+              {image.name.includes('-page-') && (
+                <div className="absolute bottom-1 left-1 bg-blue-600 text-white text-xs px-1 rounded">
+                  <FileText className="inline w-3 h-3 mr-1" />
+                  PDF
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default ImageUploadSection;
