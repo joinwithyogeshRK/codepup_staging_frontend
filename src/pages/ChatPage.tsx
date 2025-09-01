@@ -16,8 +16,8 @@ import React, {
   useRef,
 } from "react";
 import { MyContext } from "../context/FrontendStructureContext";
-import ReactMarkdown from "react-markdown"; // For rendering markdown in chat messages
-import remarkGfm from "remark-gfm"; // GitHub Flavored Markdown support
+import ReactMarkdown from "react-markdown"; 
+import remarkGfm from "remark-gfm"; 
 import {
   Send,
   Code,
@@ -33,7 +33,7 @@ import {
   CheckCircle, // Added for success states
   Plus,
   Image,
-  File,
+  File
 } from "lucide-react";
 import { StreamingCodeDisplay, FileCompletionTracker } from "./streaming";
 import { useAuth } from "@clerk/clerk-react";
@@ -498,27 +498,27 @@ useEffect(() => {
     !isStreamingModification &&
     isServerHealthy !== false;
 
-  return (
-    <div className="w-full bg-app chat-layout">
-      {/* Chat Section - 25% width */}
-      <div className="sidebar">
-        {/* Header */}
-        <div className="header-bar">
-          <div className="flex items-center justify-between w-full">
-            <div>
-              <a
-                href="/"
-                className="text-xl font-semibold text-strong flex items-center gap-2"
-              >
-                <img
-                  src="/favicon.ico"
-                  alt="CodePup Logo"
-                  className="w-8 h-8 object-contain"
-                />
-                CodePup
-              </a>
-            </div>
-                         <div className="flex items-center gap-2">
+return (
+  <div className="w-full bg-app chat-layout">
+    {/* Chat Section - 25% width */}
+    <div className="sidebar">
+      <div className="header-bar">
+        <div className="flex items-center justify-between w-full">
+          <div>
+            <a
+              href="/"
+              className="text-xl font-semibold text-strong flex items-center gap-2"
+            >
+              <img
+                src="/favicon.ico"
+                alt="CodePup Logo"
+                className="w-8 h-8 object-contain"
+              />
+              CodePup
+            </a>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <button
                 onClick={clearConversation}
                 className="icon-btn"
@@ -544,28 +544,29 @@ useEffect(() => {
             </div>
           </div>
 
-         {/* Deployment Status Bar */}
-         {deployError && (
-           <div className="mt-3 alert p-2">
-             <div className="alert alert-error p-2">
-               <div className="flex items-center gap-2 mb-1">
-                 <AlertCircle className="w-3 h-3 text-danger-weak" />
-                 <span className="text-xs font-medium text-danger-weak">
-                   Deployment Error
-                 </span>
-               </div>
-               <p className="text-xs text-danger-weak break-words">
-                 {deployError}
-               </p>
-               <button
-                 onClick={() => setDeployError(null)}
-                 className="text-xs text-danger-weak hover:text-danger mt-1 underline"
-               >
-                 Dismiss
-               </button>
-             </div>
-           </div>
-         )}
+          {/* Deployment Status Bar */}
+          {deployError && (
+            <div className="mt-3 alert p-2">
+              <div className="alert alert-error p-2">
+                <div className="flex items-center gap-2 mb-1">
+                  <AlertCircle className="w-3 h-3 text-danger-weak" />
+                  <span className="text-xs font-medium text-danger-weak">
+                    Deployment Error
+                  </span>
+                </div>
+                <p className="text-xs text-danger-weak break-words">
+                  {deployError}
+                </p>
+                <button
+                  onClick={() => setDeployError(null)}
+                  className="text-xs text-danger-weak hover:text-danger mt-1 underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Server Status */}
@@ -583,244 +584,241 @@ useEffect(() => {
         </div>
       )}
 
-                 {/* Messages Area */}
-         <div className="flex-1 overflow-y-auto p-4 space-y-2 flex flex-col chat-messages-container">
-
-          {/* Messages */}
-          {messages.length === 0 &&
-          (projectStatus === "loading" ||
-            projectStatus === "fetching" ||
-            isWorkflowActive ||
-            isNavigating) ? (
-            <div className="flex flex-col items-center justify-center h-full text-center">
-              <div className="p-4 bg-surface-ghost rounded-full mb-4">
-                {isWorkflowActive ? (
-                  <img
-                    src="/main.png"
-                    alt="CodePup Logo"
-                    className="w-16 h-16 md:w-8 md:h-8 object-contain"
-                  />
-                ) : (
-                  <Loader2 className="w-8 h-8 text-strong animate-spin" />
-                )}
-              </div>
-              <h3 className="text-lg font-medium text-strong mb-2">
-                {isNavigating
-                  ? "Preparing Workspace"
-                  : isWorkflowActive
-                  ? "Complete Application Generation"
-                  : projectStatus === "fetching"
-                  ? "Fetching Project"
-                  : existingProject
-                  ? "Loading Project"
-                  : "Generating Code"}
-              </h3>
-              <p className="text-muted max-w-sm text-sm break-words">
-                {isNavigating
-                  ? "Setting up your project workspace..."
-                  : isWorkflowActive
-                  ? `${currentWorkflowStep} • ${workflowProgress}% complete`
-                  : projectStatus === "fetching"
-                  ? "Fetching project details and deployment status..."
-                  : existingProject
-                  ? "Loading your project preview..."
-                  : "We are generating code files please wait"}
-              </p>
-              {currentProject && (
-                <div className="mt-3 text-xs text-muted break-all max-w-full">
-                  Project ID: {currentProject.id} • Status:{" "}
-                  {currentProject.status}
-                </div>
+      {/* Messages Area */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-2 flex flex-col chat-messages-container">
+        {/* Messages */}
+        {messages.length === 0 &&
+        (projectStatus === "loading" ||
+          projectStatus === "fetching" ||
+          isWorkflowActive ||
+          isNavigating) ? (
+          <div className="flex flex-col items-center justify-center h-full text-center">
+            <div className="p-4 bg-surface-ghost rounded-full mb-4">
+              {isWorkflowActive ? (
+                <img
+                  src="/main.png"
+                  alt="CodePup Logo"
+                  className="w-16 h-16 md:w-8 md:h-8 object-contain"
+                />
+              ) : (
+                <Loader2 className="w-8 h-8 text-strong animate-spin" />
               )}
             </div>
-          ) : messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center">
-              <div className="p-4 bg-surface-ghost rounded-full mb-4">
-                <Code className="w-8 h-8 text-muted" />
+            <h3 className="text-lg font-medium text-strong mb-2">
+              {isNavigating
+                ? "Preparing Workspace"
+                : isWorkflowActive
+                ? "Complete Application Generation"
+                : projectStatus === "fetching"
+                ? "Fetching Project"
+                : existingProject
+                ? "Loading Project"
+                : "Generating Code"}
+            </h3>
+            <p className="text-muted max-w-sm text-sm break-words">
+              {isNavigating
+                ? "Setting up your project workspace..."
+                : isWorkflowActive
+                ? `${currentWorkflowStep} • ${workflowProgress}% complete`
+                : projectStatus === "fetching"
+                ? "Fetching project details and deployment status..."
+                : existingProject
+                ? "Loading your project preview..."
+                : "We are generating code files please wait"}
+            </p>
+            {currentProject && (
+              <div className="mt-3 text-xs text-muted break-all max-w-full">
+                Project ID: {currentProject.id} • Status:{" "}
+                {currentProject.status}
               </div>
-              <h3 className="text-lg font-medium text-strong mb-2">
-                Ready to Chat
-              </h3>
-              <p className="text-muted max-w-sm text-sm break-words">
-                {currentProject && currentProject.status === "ready"
-                  ? "Your project is ready! Start describing changes you'd like to make."
-                  : fromWorkflow
-                  ? "Complete application generation will start when you submit a prompt..."
-                  : "Start describing your project or changes you'd like to make"}
-              </p>
-              {currentProject && (
-                <div className="mt-3 text-xs text-muted break-all max-w-full">
-                  Project: {currentProject.name || currentProject.id}
-                </div>
-              )}
+            )}
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-center">
+            <div className="p-4 bg-surface-ghost rounded-full mb-4">
+              <Code className="w-8 h-8 text-muted" />
             </div>
-          ) : (
-                         <>
-              {messages
-                .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
-                .map((message, index) => {
-                  // Check if this is an assistant message and if we should show the logo
-                  const shouldShowLogo = message.type === "assistant" && (
-                    index === 0 || 
-                    messages[index - 1]?.type !== "assistant"
-                  );
-                  
-                  return (
-                    <div
-                      key={message.id}
-                         className={`${
-                         message.type === "user"
-                           ? "message-user ml-auto"
-                           : "message-assistant"
-                       }`}
-                    >
-                      {/* Show Codepup logo and name only for first assistant message in a sequence */}
-                      {shouldShowLogo && (
-                        <div className="flex items-center gap-3 mb-2">
-                          <img 
-                            src="/favicon.ico" 
-                            alt="Codepup" 
-                            className="w-7 h-7 rounded-sm"
-                          />
-                          <span className="text-strong text-sm font-medium">Codepup</span>
-                        </div>
-                      )}
-                      
-                      <div className="flex items-start gap-2">
-                        {message.workflowStep && (
-                          <div className="mt-1 flex-shrink-0">
-                            {message.workflowStep === "Design Generation" && (
-                              <Palette className="w-3 h-3 text-primary-weak" />
-                            )}
-                            {message.workflowStep === "Structure Planning" && (
-                              <FileText className="w-3 h-3 text-success-weak" />
-                            )}
-                            {message.workflowStep === "Backend Generation" && (
-                              <Database className="w-3 h-3 text-accent-purple" />
-                            )}
-                            {message.workflowStep === "Frontend Generation" && (
-                              <Monitor className="w-3 h-3 text-accent-orange" />
-                            )}
-                            {message.workflowStep === "Deployment" && (
-                              <Rocket className="w-3 h-3 text-success-weak" />
-                            )}
-                            {message.workflowStep === "Deployment Complete" && (
-                              <CheckCircle className="w-3 h-3 text-success-weak" />
-                            )}
-                            {message.workflowStep === "Deployment Error" && (
-                              <AlertCircle className="w-3 h-3 text-danger-weak" />
-                            )}
-                          </div>
-                        )}
-                        <div className="text-strong text-sm flex-1 min-w-0 overflow-hidden">
-                          <div className="whitespace-pre-wrap break-words word-wrap-break-word overflow-wrap-anywhere">
-                            {/* Render message content as markdown with custom styling */}
-                            <ReactMarkdown
-                              remarkPlugins={[remarkGfm]}
-                              components={{
-                                // Links - blue with hover effect
-                                a: ({ children, ...props }) => (
-                                  <a
-                                    {...props}
-                                    className="md-link"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                  >
-                                    {children}
-                                  </a>
-                                ),
-                                // Bold text - white and semibold
-                                strong: ({ children, ...props }) => (
-                                  <strong {...props} className="md-strong">
-                                    {children}
-                                  </strong>
-                                ),
-                                // Headers - white with proper spacing
-                                h1: ({ children, ...props }) => (
-                                  <h1 {...props} className="md-h1">
-                                    {children}
-                                  </h1>
-                                ),
-                                h2: ({ children, ...props }) => (
-                                  <h2 {...props} className="md-h2">
-                                    {children}
-                                  </h2>
-                                ),
-                                // Lists - bullet and numbered with spacing
-                                ul: ({ children, ...props }) => (
-                                  <ul
-                                    {...props}
-                                    className="list-disc list-inside mb-2 space-y-1"
-                                  >
-                                    {children}
-                                  </ul>
-                                ),
-                                ol: ({ children, ...props }) => (
-                                  <ol
-                                    {...props}
-                                    className="list-decimal list-inside mb-2 space-y-1"
-                                  >
-                                    {children}
-                                  </ol>
-                                ),
-                                // Code - inline and block with dark background
-                                code: ({ children, className, ...props }) => {
-                                  const isInline = !className;
-                                  return isInline ? (
-                                    <code {...props} className="code-inline">
-                                      {children}
-                                    </code>
-                                  ) : (
-                                    <code {...props} className="code-block">
-                                      {children}
-                                    </code>
-                                  );
-                                },
-                                // Blockquotes - left border with italic text
-                                blockquote: ({ children, ...props }) => (
-                                  <blockquote {...props} className="blockquote">
-                                    {children}
-                                  </blockquote>
-                                ),
-                              }}
-                            >
-                              {message.content}
-                            </ReactMarkdown>
-                          </div>
-                          {message.isStreaming && (
-                            <span className="inline-block w-2 h-4 bg-primary ml-1 animate-pulse"></span>
+            <h3 className="text-lg font-medium text-strong mb-2">
+              Ready to Chat
+            </h3>
+            <p className="text-muted max-w-sm text-sm break-words">
+              {currentProject && currentProject.status === "ready"
+                ? "Your project is ready! Start describing changes you'd like to make."
+                : fromWorkflow
+                ? "Complete application generation will start when you submit a prompt..."
+                : "Start describing your project or changes you'd like to make"}
+            </p>
+            {currentProject && (
+              <div className="mt-3 text-xs text-muted break-all max-w-full">
+                Project: {currentProject.name || currentProject.id}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            {messages
+              .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
+              .map((message, index) => {
+                // Check if this is an assistant message and if we should show the logo
+                const shouldShowLogo = message.type === "assistant" && (
+                  index === 0 || 
+                  messages[index - 1]?.type !== "assistant"
+                );
+                
+                return (
+                  <div
+                    key={message.id}
+                    className={`${
+                      message.type === "user"
+                        ? "message-user ml-auto"
+                        : "message-assistant"
+                    }`}
+                  >
+                    {/* Show Codepup logo and name only for first assistant message in a sequence */}
+                    {shouldShowLogo && (
+                      <div className="flex items-center gap-3 mb-2">
+                        <img 
+                          src="/favicon.ico" 
+                          alt="Codepup" 
+                          className="w-7 h-7 rounded-sm"
+                        />
+                        <span className="text-strong text-sm font-medium">Codepup</span>
+                      </div>
+                    )}
+                    
+                    <div className="flex items-start gap-2">
+                      {message.workflowStep && (
+                        <div className="mt-1 flex-shrink-0">
+                          {message.workflowStep === "Design Generation" && (
+                            <Palette className="w-3 h-3 text-primary-weak" />
+                          )}
+                          {message.workflowStep === "Structure Planning" && (
+                            <FileText className="w-3 h-3 text-success-weak" />
+                          )}
+                          {message.workflowStep === "Backend Generation" && (
+                            <Database className="w-3 h-3 text-accent-purple" />
+                          )}
+                          {message.workflowStep === "Frontend Generation" && (
+                            <Monitor className="w-3 h-3 text-accent-orange" />
+                          )}
+                          {message.workflowStep === "Deployment" && (
+                            <Rocket className="w-3 h-3 text-success-weak" />
+                          )}
+                          {message.workflowStep === "Deployment Complete" && (
+                            <CheckCircle className="w-3 h-3 text-success-weak" />
+                          )}
+                          {message.workflowStep === "Deployment Error" && (
+                            <AlertCircle className="w-3 h-3 text-danger-weak" />
                           )}
                         </div>
+                      )}
+                      <div className="text-strong text-sm flex-1 min-w-0 overflow-hidden">
+                        <div className="whitespace-pre-wrap break-words word-wrap-break-word overflow-wrap-anywhere">
+                          {/* Render message content as markdown with custom styling */}
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
+                            components={{
+                              // Links - blue with hover effect
+                              a: ({ children, ...props }) => (
+                                <a
+                                  {...props}
+                                  className="md-link"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  {children}
+                                </a>
+                              ),
+                              // Bold text - white and semibold
+                              strong: ({ children, ...props }) => (
+                                <strong {...props} className="md-strong">
+                                  {children}
+                                </strong>
+                              ),
+                              // Headers - white with proper spacing
+                              h1: ({ children, ...props }) => (
+                                <h1 {...props} className="md-h1">
+                                  {children}
+                                </h1>
+                              ),
+                              h2: ({ children, ...props }) => (
+                                <h2 {...props} className="md-h2">
+                                  {children}
+                                </h2>
+                              ),
+                              // Lists - bullet and numbered with spacing
+                              ul: ({ children, ...props }) => (
+                                <ul
+                                  {...props}
+                                  className="list-disc list-inside mb-2 space-y-1"
+                                >
+                                  {children}
+                                </ul>
+                              ),
+                              ol: ({ children, ...props }) => (
+                                <ol
+                                  {...props}
+                                  className="list-decimal list-inside mb-2 space-y-1"
+                                >
+                                  {children}
+                                </ol>
+                              ),
+                              // Code - inline and block with dark background
+                              code: ({ children, className, ...props }) => {
+                                const isInline = !className;
+                                return isInline ? (
+                                  <code {...props} className="code-inline">
+                                    {children}
+                                  </code>
+                                ) : (
+                                  <code {...props} className="code-block">
+                                    {children}
+                                  </code>
+                                );
+                              },
+                              // Blockquotes - left border with italic text
+                              blockquote: ({ children, ...props }) => (
+                                <blockquote {...props} className="blockquote">
+                                  {children}
+                                </blockquote>
+                              ),
+                            }}
+                          >
+                            {message.content}
+                          </ReactMarkdown>
+                        </div>
                         {message.isStreaming && (
-                          <Loader2 className="w-3 h-3 text-muted animate-spin mt-0.5 flex-shrink-0" />
+                          <span className="inline-block w-2 h-4 bg-primary ml-1 animate-pulse"></span>
                         )}
                       </div>
-                      {/* Timestamp of the messages of the user and the assistant */}
-                      {/* <span className="text-xs text-muted mt-1 block">
-                        {message.timestamp.toLocaleTimeString()}
-                      </span> */}
+                      {message.isStreaming && (
+                        <Loader2 className="w-3 h-3 text-muted animate-spin mt-0.5 flex-shrink-0" />
+                      )}
                     </div>
-                  );
-                })}
-              <div ref={messagesEndRef} />
-            </>
-          )}
-        </div>
-
+                    {/* Timestamp of the messages of the user and the assistant */}
+                    {/* <span className="text-xs text-muted mt-1 block">
+                      {message.timestamp.toLocaleTimeString()}
+                    </span> */}
+                  </div>
+                );
+              })}
+          </>
+        )}
+      </div>
       {/* Input Area */}
       <div className="p-4 bg-[#f5f8fb]">
-{((uploadMode === "images" && selectedImages.length > 0) ||
-  (uploadMode === "docs" && selectedImages.length > 0) ||
-  (uploadMode === "assets" && selectedAssets.length > 0)) &&   (
+        {((uploadMode === "images" && selectedImages.length > 0) ||
+          (uploadMode === "docs" && selectedImages.length > 0) ||
+          (uploadMode === "assets" && selectedAssets.length > 0)) && (
           <div className="mb-3 p-2 bg-subtle rounded-lg border border-default">
             <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-body">
-  {uploadMode === "images"
-    ? `${selectedImages.length} image${selectedImages.length > 1 ? "s" : ""} selected`
-    : uploadMode === "docs"
-    ? `${selectedImages.length} document${selectedImages.length > 1 ? "s" : ""} selected`
-    : `${selectedAssets.length} asset${selectedAssets.length > 1 ? "s" : ""} selected`}
-</span>
+              <span className="text-xs text-body">
+                {uploadMode === "images"
+                  ? `${selectedImages.length} image${selectedImages.length > 1 ? "s" : ""} selected`
+                  : uploadMode === "docs"
+                  ? `${selectedImages.length} document${selectedImages.length > 1 ? "s" : ""} selected`
+                  : `${selectedAssets.length} asset${selectedAssets.length > 1 ? "s" : ""} selected`}
+              </span>
               <button
                 onClick={() =>
                   uploadMode === "images"
@@ -832,87 +830,87 @@ useEffect(() => {
                 Clear all
               </button>
             </div>
-       <div className="flex gap-2 overflow-visible">
-  {(uploadMode === "images" || uploadMode === "docs")
-    ? // Image and Docs previews (both use selectedImages)
-      selectedImages.map((image, index) => (
-        <div key={index} className="relative flex-shrink-0 overflow-visible">
-   {uploadMode === "docs" ? (
-  // Use PdfPreview component for docs mode
-  <PdfPreview 
-    file={image} 
-    onRemove={() => removeImage(index)}
-    size="medium"
-  />
-) : (
-  // Show image preview for images mode
-  <img
-    src={URL.createObjectURL(image)}
-    alt={`Preview ${index + 1}`}
-    className="w-12 h-12 object-cover rounded border border-strong"
-  />
-)}
-         {uploadMode !== "docs" && (
-  <button
-    onClick={() => removeImage(index)}
-    className="absolute -top-1 -right-1 btn-circle-danger z-10"
-  >
-    ×
-  </button>
-)}
-        </div>
-      ))
-    : // Asset previews
-      selectedAssets.map((asset, index) => (
-        <div key={index} className="relative flex-shrink-0 overflow-visible">
-          <div className="w-12 h-12 bg-tile rounded border border-strong flex items-center justify-center">
-            {asset.type.startsWith("image/") ? (
-              <img
-                src={URL.createObjectURL(asset)}
-                alt={asset.name}
-                className="w-full h-full object-cover rounded"
-              />
-            ) : (
-              <span className="text-xs text-body font-mono">
-                {asset.name.split(".").pop()?.toUpperCase() ||
-                  "FILE"}
-              </span>
-            )}
-          </div>
-          <button
-            onClick={() => removeAsset(index)}
-            className="absolute -top-1 -right-1 btn-circle-danger z-10"
-          >
-            ×
-          </button>
-        </div>
-      ))}
-</div>
+            <div className="flex gap-2 overflow-visible">
+              {(uploadMode === "images" || uploadMode === "docs")
+                ? // Image and Docs previews (both use selectedImages)
+                  selectedImages.map((image, index) => (
+                    <div key={index} className="relative flex-shrink-0 overflow-visible">
+                      {uploadMode === "docs" ? (
+                        // Use PdfPreview component for docs mode
+                        <PdfPreview 
+                          file={image} 
+                          onRemove={() => removeImage(index)}
+                          size="medium"
+                        />
+                      ) : (
+                        // Show image preview for images mode
+                        <img
+                          src={URL.createObjectURL(image)}
+                          alt={`Preview ${index + 1}`}
+                          className="w-12 h-12 object-cover rounded border border-strong"
+                        />
+                      )}
+                      {uploadMode !== "docs" && (
+                        <button
+                          onClick={() => removeImage(index)}
+                          className="absolute -top-1 -right-1 btn-circle-danger z-10"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))
+                : // Asset previews
+                  selectedAssets.map((asset, index) => (
+                    <div key={index} className="relative flex-shrink-0 overflow-visible">
+                      <div className="w-12 h-12 bg-tile rounded border border-strong flex items-center justify-center">
+                        {asset.type.startsWith("image/") ? (
+                          <img
+                            src={URL.createObjectURL(asset)}
+                            alt={asset.name}
+                            className="w-full h-full object-cover rounded"
+                          />
+                        ) : (
+                          <span className="text-xs text-body font-mono">
+                            {asset.name.split(".").pop()?.toUpperCase() ||
+                              "FILE"}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => removeAsset(index)}
+                        className="absolute -top-1 -right-1 btn-circle-danger z-10"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+            </div>
           </div>
         )}
-{(uploadMode === "docs" || showDocsInput) && (
-  <div className={`${showDocsInput ? 'block' : 'hidden'} mb-3`}>
-    <UnifiedFileUploadSection
-      ref={docsInputRef}
-      selectedFiles={selectedImages}
-      setSelectedFiles={(files) => {
-        setSelectedImages(files);
-        // Automatically hide the input after file selection
-        if (files.length > 0) {
-          setTimeout(() => setShowDocsInput(false), 200);
-        }
-      }}
-      isConfigValid={true}
-      showToast={(message, type) => {
-        if (type === "error") {
-          setError(message);
-        }
-      }}
-      uploadMode="docs"
-    />
-  </div>
-)}
-  
+
+        {(uploadMode === "docs" || showDocsInput) && (
+          <div className={`${showDocsInput ? 'block' : 'hidden'} mb-3`}>
+            <UnifiedFileUploadSection
+              ref={docsInputRef}
+              selectedFiles={selectedImages}
+              setSelectedFiles={(files) => {
+                setSelectedImages(files);
+                // Automatically hide the input after file selection
+                if (files.length > 0) {
+                  setTimeout(() => setShowDocsInput(false), 200);
+                }
+              }}
+              isConfigValid={true}
+              showToast={(message, type) => {
+                if (type === "error") {
+                  setError(message);
+                }
+              }}
+              uploadMode="docs"
+            />
+          </div>
+        )}
 
         {/* File Upload Inputs - Only for images and assets (docs handled by UnifiedFileUploadSection) */}
         {uploadMode !== "docs" && (
@@ -947,17 +945,17 @@ useEffect(() => {
               onKeyPress={handleKeyPress}
               onPaste={handlePaste}
               onInput={(e) => {
-               // Auto-resize textarea
-               const textarea = e.target as HTMLTextAreaElement;
-               textarea.style.height = 'auto';
-               
-               // Calculate max height (12rem = 192px)
-               const maxHeight = 12 * 16;
-               
-               // Set height based on content, but don't exceed max
-               const newHeight = Math.min(textarea.scrollHeight, maxHeight);
-               textarea.style.height = newHeight + 'px';
-             }}
+                // Auto-resize textarea
+                const textarea = e.target as HTMLTextAreaElement;
+                textarea.style.height = 'auto';
+                
+                // Calculate max height (12rem = 192px)
+                const maxHeight = 12 * 16;
+                
+                // Set height based on content, but don't exceed max
+                const newHeight = Math.min(textarea.scrollHeight, maxHeight);
+                textarea.style.height = newHeight + 'px';
+              }}
               placeholder={
                 isServerHealthy === false
                   ? "Server offline..."
@@ -1019,22 +1017,22 @@ useEffect(() => {
                     {clipboardImage && (
                       <div className="px-3 py-2 border-b animate-in fade-in-0 slide-in-from-top-2 duration-200">
                         <div className="text-xs text-muted mb-2">📋 Clipboard Image Detected</div>
-                      <div className="flex items-center gap-2 mb-2">
-  {clipboardImage.type === 'application/pdf' || clipboardImage.name.toLowerCase().endsWith('.pdf') ? (
-    // Show PDF icon for PDF files
-    <div className="w-8 h-8 bg-red-100 rounded border border-strong flex items-center justify-center">
-      <FileText className="w-4 h-4 text-red-600" />
-    </div>
-  ) : (
-    // Show image preview for images
-    <img
-      src={URL.createObjectURL(clipboardImage)}
-      alt="Clipboard"
-      className="w-8 h-8 object-cover rounded border border-strong"
-    />
-  )}
-  <span className="text-xs text-body truncate">{clipboardImage.name}</span>
-</div>
+                        <div className="flex items-center gap-2 mb-2">
+                          {clipboardImage.type === 'application/pdf' || clipboardImage.name.toLowerCase().endsWith('.pdf') ? (
+                            // Show PDF icon for PDF files
+                            <div className="w-8 h-8 bg-red-100 rounded border border-strong flex items-center justify-center">
+                              <FileText className="w-4 h-4 text-red-600" />
+                            </div>
+                          ) : (
+                            // Show image preview for images
+                            <img
+                              src={URL.createObjectURL(clipboardImage)}
+                              alt="Clipboard"
+                              className="w-8 h-8 object-cover rounded border border-strong"
+                            />
+                          )}
+                          <span className="text-xs text-body truncate">{clipboardImage.name}</span>
+                        </div>
                         <div className="text-xs text-muted">Select category to add:</div>
                       </div>
                     )}
@@ -1120,41 +1118,42 @@ useEffect(() => {
                       📁 <span>Assets</span>
                       {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
                     </button>
-<button
-  onClick={() => {
-    console.log('📄 Docs button clicked, clipboardImage:', clipboardImage);
-    if (clipboardImage) {
-      setSelectedImages([clipboardImage]);
-      selectUploadMode('docs', true);
-      setClipboardImage(null);
-      setShowUploadMenu(false);
-      setClipboardSelectedOption('images');
-      console.log('📄 Clipboard image added to Docs category');
-    } else {
-      selectUploadMode('docs');
-      setShowUploadMenu(false);
-      // Show the docs input section
-      setShowDocsInput(true);
-      // Auto-trigger the file selection after a brief delay
-      setTimeout(() => {
-        docsInputRef.current?.click();
-      }, 100);
-    }
-  }}
-  onMouseEnter={() => {
-    if (clipboardImage) {
-      setHoveredOption('assets');
-      setClipboardSelectedOption('assets');
-    }
-  }}
-  onMouseLeave={() => {
-    setHoveredOption(null);
-  }}
-  className={`menu-item transition-all duration-150 hover:bg-slate-50 hover:text-slate-900`}
->
-  📄 <span>Docs</span>
-  {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
-</button>
+
+                    <button
+                      onClick={() => {
+                        console.log('📄 Docs button clicked, clipboardImage:', clipboardImage);
+                        if (clipboardImage) {
+                          setSelectedImages([clipboardImage]);
+                          selectUploadMode('docs', true);
+                          setClipboardImage(null);
+                          setShowUploadMenu(false);
+                          setClipboardSelectedOption('images');
+                          console.log('📄 Clipboard image added to Docs category');
+                        } else {
+                          selectUploadMode('docs');
+                          setShowUploadMenu(false);
+                          // Show the docs input section
+                          setShowDocsInput(true);
+                          // Auto-trigger the file selection after a brief delay
+                          setTimeout(() => {
+                            docsInputRef.current?.click();
+                          }, 100);
+                        }
+                      }}
+                      onMouseEnter={() => {
+                        if (clipboardImage) {
+                          setHoveredOption('assets');
+                          setClipboardSelectedOption('assets');
+                        }
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredOption(null);
+                      }}
+                      className={`menu-item transition-all duration-150 hover:bg-slate-50 hover:text-slate-900`}
+                    >
+                      📄 <span>Docs</span>
+                      {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
+                    </button>
                   </div>
                 )}
               </div>
@@ -1256,7 +1255,8 @@ useEffect(() => {
           </div>
         </div>
       </div>
-    </div>{/* Preview Section - 75% width */}
+    </div>
+    {/* Preview Section - 75% width */}
     <div className="w-3/4 flex flex-col bg-subtle-50 h-screen">
       {/* Preview Header */}
       <div className="header-bar shadow-sm">
@@ -1294,97 +1294,97 @@ useEffect(() => {
           </div>
           <div className="flex items-center gap-4">
             {/* GitHub Connect Button */}
-            
-         {/* GitHub Connect Button */}
-              {projectStatus === "ready" && (<div>
-              <Dialog>
-                <DialogTrigger
-                  aria-label="Connect GitHub"
-                  className="text-gray-800 hover:text-gray-900 transition-transform duration-200 hover:cursor-pointer hover:scale-105"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="60" height="60" viewBox="0 0 72 72" className="w-13 h-13 fill-current">
-                    <path d="M 36 12 C 22.745 12 12 22.745 12 36 C 12 49.255 22.745 60 36 60 C 49.255 60 60 49.255 60 36 C 60 22.745 49.255 12 36 12 z M 36 20 C 44.837 20 52 27.163 52 36 C 52 43.284178 47.128298 49.420174 40.46875 51.355469 C 40.198559 51.103128 39.941627 50.74363 39.953125 50.285156 C 39.980125 49.233156 39.953125 46.778953 39.953125 45.876953 C 39.953125 44.328953 38.972656 43.230469 38.972656 43.230469 C 38.972656 43.230469 46.654297 43.316141 46.654297 35.119141 C 46.654297 31.957141 45.003906 30.310547 45.003906 30.310547 C 45.003906 30.310547 45.872125 26.933953 44.703125 25.501953 C 43.393125 25.359953 41.046922 26.753297 40.044922 27.404297 C 40.044922 27.404297 38.457406 26.753906 35.816406 26.753906 C 33.175406 26.753906 31.587891 27.404297 31.587891 27.404297 C 30.586891 26.753297 28.239687 25.360953 26.929688 25.501953 C 25.760688 26.933953 26.628906 30.310547 26.628906 30.310547 C 26.628906 30.310547 24.974609 31.956141 24.974609 35.119141 C 24.974609 43.316141 32.65625 43.230469 32.65625 43.230469 C 32.65625 43.230469 31.782197 44.226723 31.693359 45.652344 C 31.180078 45.833418 30.48023 46.048828 29.8125 46.048828 C 28.2025 46.048828 26.978297 44.483766 26.529297 43.759766 C 26.086297 43.045766 25.178031 42.447266 24.332031 42.447266 C 23.775031 42.447266 23.503906 42.726922 23.503906 43.044922 C 23.503906 43.362922 24.285781 43.585781 24.800781 44.175781 C 25.887781 45.420781 25.866281 48.21875 29.738281 48.21875 C 30.196553 48.21875 31.021102 48.11542 31.677734 48.025391 C 31.674106 48.90409 31.663893 49.74536 31.677734 50.285156 C 31.688158 50.700354 31.476914 51.032045 31.236328 51.279297 C 24.726159 49.25177 20 43.177886 20 36 C 20 27.163 27.163 20 36 20 z"></path>
-                  </svg>
-                </DialogTrigger>
+            {projectStatus === "ready" && (
+              <div>
+                <Dialog>
+                  <DialogTrigger
+                    aria-label="Connect GitHub"
+                    className="text-gray-800 hover:text-gray-900 transition-transform duration-200 hover:cursor-pointer hover:scale-105"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="60" height="60" viewBox="0 0 72 72" className="w-13 h-13 fill-current">
+                      <path d="M 36 12 C 22.745 12 12 22.745 12 36 C 12 49.255 22.745 60 36 60 C 49.255 60 60 49.255 60 36 C 60 22.745 49.255 12 36 12 z M 36 20 C 44.837 20 52 27.163 52 36 C 52 43.284178 47.128298 49.420174 40.46875 51.355469 C 40.198559 51.103128 39.941627 50.74363 39.953125 50.285156 C 39.980125 49.233156 39.953125 46.778953 39.953125 45.876953 C 39.953125 44.328953 38.972656 43.230469 38.972656 43.230469 C 38.972656 43.230469 46.654297 43.316141 46.654297 35.119141 C 46.654297 31.957141 45.003906 30.310547 45.003906 30.310547 C 45.003906 30.310547 45.872125 26.933953 44.703125 25.501953 C 43.393125 25.359953 41.046922 26.753297 40.044922 27.404297 C 40.044922 27.404297 38.457406 26.753906 35.816406 26.753906 C 33.175406 26.753906 31.587891 27.404297 31.587891 27.404297 C 30.586891 26.753297 28.239687 25.360953 26.929688 25.501953 C 25.760688 26.933953 26.628906 30.310547 26.628906 30.310547 C 26.628906 30.310547 24.974609 31.956141 24.974609 35.119141 C 24.974609 43.316141 32.65625 43.230469 32.65625 43.230469 C 32.65625 43.230469 31.782197 44.226723 31.693359 45.652344 C 31.180078 45.833418 30.48023 46.048828 29.8125 46.048828 C 28.2025 46.048828 26.978297 44.483766 26.529297 43.759766 C 26.086297 43.045766 25.178031 42.447266 24.332031 42.447266 C 23.775031 42.447266 23.503906 42.726922 23.503906 43.044922 C 23.503906 43.362922 24.285781 43.585781 24.800781 44.175781 C 25.887781 45.420781 25.866281 48.21875 29.738281 48.21875 C 30.196553 48.21875 31.021102 48.11542 31.677734 48.025391 C 31.674106 48.90409 31.663893 49.74536 31.677734 50.285156 C 31.688158 50.700354 31.476914 51.032045 31.236328 51.279297 C 24.726159 49.25177 20 43.177886 20 36 C 20 27.163 27.163 20 36 20 z"></path>
+                    </svg>
+                  </DialogTrigger>
 
-                <DialogContent className="bg-white w-[95vw] sm:max-w-3xl max-w-[95vw] max-h-[85vh] overflow-auto p-0">
-                  <GitHubModel projectId={projectId} clerkId={clerkId} />
-                </DialogContent>
-              </Dialog>
-              </div>)}
-              
-              {/* Deploy Button */}
-              <div className="relative">
-                <button
-                  onClick={handleDeploy}
-                  disabled={!canDeploy || isDeploying}
-                  className={`btn p-1.5 ${
-                    canDeploy && !isDeploying
-                      ? "btn-success"
-                      : deploymentUrl
-                      ? "btn-soft-success"
-                      : "btn-disabled"
-                  }`}
-                  title={
-                    !projectId
-                      ? "No project available"
-                      : !canDeploy
-                      ? "Project not ready for deployment"
-                      : isDeploying
-                      ? "Deployment in progress..."
-                      : deploymentUrl
-                      ? "Already deployed"
-                      : "Deploy to production"
-                  }
-                >
-                  {isDeploying ? (
-                    <div className="hover:cursor-pointer flex items-center gap-2">
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                      Publish...
-                    </div>
-                  ) : deploymentUrl ? (
-                    <div className="hover:cursor-pointer flex items-center gap-2">
-                      <CheckCircle className="w-3 h-3" />
-                      Live
-                    </div>
-                  ) : (
-                    <div className="hover:cursor-pointer flex items-center gap-2">
-                      <Rocket className="w-3 h-3" />
-                      Publish
-                    </div>
-                  )}
-                </button>
-                {/* Temporary Success Notification */}
-                {deploymentUrl && (
-                  <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 z-90">
-                    <div className="bg-green-100 border border-green-300 rounded-lg px-3 py-2 shadow-lg animate-in fade-in-0 zoom-in-95 duration-300">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle className="w-4 h-4 text-green-600" />
-                        <span className="text-sm font-medium text-green-800">
-                          Production Deployed
-                        </span>
-                      </div>
-                    </div>
+                  <DialogContent className="bg-white w-[95vw] sm:max-w-3xl max-w-[95vw] max-h-[85vh] overflow-auto p-0">
+                    <GitHubModel projectId={projectId} clerkId={clerkId} />
+                  </DialogContent>
+                </Dialog>
+              </div>
+            )}
+            
+            {/* Deploy Button */}
+            <div className="relative">
+              <button
+                onClick={handleDeploy}
+                disabled={!canDeploy || isDeploying}
+                className={`btn p-1.5 ${
+                  canDeploy && !isDeploying
+                    ? "btn-success"
+                    : deploymentUrl
+                    ? "btn-soft-success"
+                    : "btn-disabled"
+                }`}
+                title={
+                  !projectId
+                    ? "No project available"
+                    : !canDeploy
+                    ? "Project not ready for deployment"
+                    : isDeploying
+                    ? "Deployment in progress..."
+                    : deploymentUrl
+                    ? "Already deployed"
+                    : "Deploy to production"
+                }
+              >
+                {isDeploying ? (
+                  <div className="hover:cursor-pointer flex items-center gap-2">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Publish...
+                  </div>
+                ) : deploymentUrl ? (
+                  <div className="hover:cursor-pointer flex items-center gap-2">
+                    <CheckCircle className="w-3 h-3" />
+                    Live
+                  </div>
+                ) : (
+                  <div className="hover:cursor-pointer flex items-center gap-2">
+                    <Rocket className="w-3 h-3" />
+                    Publish
                   </div>
                 )}
-              </div>
-              
-              <CopyLinkButton link={shareAbleUrl}/>
-              
-              {previewUrl && (
-                <a
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs md-link transition-colors flex items-center gap-1"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  Open in new tab
-                </a>
+              </button>
+              {/* Temporary Success Notification */}
+              {deploymentUrl && (
+                <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 z-90">
+                  <div className="bg-green-100 border border-green-300 rounded-lg px-3 py-2 shadow-lg animate-in fade-in-0 zoom-in-95 duration-300">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <span className="text-sm font-medium text-green-800">
+                        Production Deployed
+                      </span>
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
+            
+            <CopyLinkButton link={shareAbleUrl}/>
+            
+            {previewUrl && (
+              <a
+                href={previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs md-link transition-colors flex items-center gap-1"
+              >
+                <ExternalLink className="w-3 h-3" />
+                Open in new tab
+              </a>
+            )}
           </div>
         </div>
+      </div>
 
       {/* Preview Content */}
       <div className="flex-1 p-4">
@@ -1406,7 +1406,6 @@ useEffect(() => {
           {isDeploying && (
             <div className="absolute inset-0 z-40 overlay-surface-50 flex items-center justify-center">
               <div className="bg-surface rounded-xl p-8 shadow-2xl text-center max-w-md mx-4">
-                {/* <Rocket className="w-16 h-16 text-success mx-auto mb-4 animate-bounce" /> */}
                 <img src="/main.png" alt="CodePup Logo" className="object-contain w-20 h-20 mx-auto mb-4 animate-bounce"  />
                 <h3 className="text-lg font-semibold text-strong mb-2">
                   Deploying to Production
@@ -1464,30 +1463,30 @@ useEffect(() => {
                     <h3 className="text-lg font-semibold text-strong mb-2">
                       Preview Not Available Yet
                     </h3>
-                                           <p className="text-muted mb-4 text-sm leading-relaxed">
-                       Preview will be shown after generation. Please wait 5-7 mins. We'll email you when generation is completed.
-                     </p>
-                     
-                     {/* Countdown Timer */}
-                      {!previewUrl && countdownTime > 0 && (
-                        <div className="text-center">
-                          {/* Timer label */}
-                          <div className="text-muted text-sm mb-3 uppercase tracking-wide">Time Remaining</div>
-                          
-                          {/* Timer container with glassmorphism */}
-                          <div className="bg-surface-overlay backdrop-blur-sm border border-default-weak rounded-xl shadow-lg p-6 mx-auto w-fit mb-4 timer-breathe">
-                            <div className="text-6xl font-mono font-black text-strong tracking-wider">
-                              {formatCountdown(countdownTime)}
-                            </div>
-                          </div>
-                          
-                          {/* Progress indicator */}
-                          <div className="w-32 h-1 bg-subtle rounded-full mx-auto overflow-hidden">
-                            <div className="h-full bg-primary rounded-full transition-all duration-1000" 
-                                 style={{width: `${((600 - countdownTime) / 600) * 100}%`}}></div>
+                    <p className="text-muted mb-4 text-sm leading-relaxed">
+                      Preview will be shown after generation. Please wait 5-7 mins. We'll email you when generation is completed.
+                    </p>
+                    
+                    {/* Countdown Timer */}
+                    {!previewUrl && countdownTime > 0 && (
+                      <div className="text-center">
+                        {/* Timer label */}
+                        <div className="text-muted text-sm mb-3 uppercase tracking-wide">Time Remaining</div>
+                        
+                        {/* Timer container with glassmorphism */}
+                        <div className="bg-surface-overlay backdrop-blur-sm border border-default-weak rounded-xl shadow-lg p-6 mx-auto w-fit mb-4 timer-breathe">
+                          <div className="text-6xl font-mono font-black text-strong tracking-wider">
+                            {formatCountdown(countdownTime)}
                           </div>
                         </div>
-                      )}
+                        
+                        {/* Progress indicator */}
+                        <div className="w-32 h-1 bg-subtle rounded-full mx-auto overflow-hidden">
+                          <div className="h-full bg-primary rounded-full transition-all duration-1000" 
+                               style={{width: `${((600 - countdownTime) / 600) * 100}%`}}></div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
