@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useRef,
 } from "react";
+import "../App.css";
 import axios from "axios";
 import {
   SignedIn,
@@ -19,7 +20,6 @@ import ExpandableDesignPreview from "./design-preview";
 import { motion, AnimatePresence } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import {
-  ExternalLink,
   Calendar,
   Code2,
   Trash2,
@@ -38,10 +38,10 @@ import {
   Palette,
   Upload,
   Image as ImageIcon,
-  RefreshCw,
   X,
 } from "lucide-react";
 import SupabaseConfigForm from "./form"; // Import the form component
+import ImageUploadSection from "@/components/Image-upload-compoent";
 
 interface Project {
   id: number;
@@ -284,8 +284,7 @@ const DesignPreview = React.memo(
           )}
           {designChoices.vibe && (
             <div className="text-xs text-slate-600">
-              <span className="text-slate-500">Vibe:</span>{" "}
-              {designChoices.vibe}
+              <span className="text-slate-500">Vibe:</span> {designChoices.vibe}
             </div>
           )}
           <ColorPalette colors={extractedColors} />
@@ -341,10 +340,10 @@ const ProjectCard = React.memo(
     // Function to remove date from project name
     const getCleanProjectName = (name: string) => {
       // Pattern to match date at the end: space + date format (M/D/YYYY or MM/DD/YYYY)
-      try{
+      try {
         const datePattern = /\s+\d{1,2}\/\d{1,2}\/\d{4}$/;
-        return name.replace(datePattern, '');
-      } catch(e){
+        return name.replace(datePattern, "");
+      } catch (e) {
         // console.error("🔍 ProjectCard - Error parsing project name:", e);
         return name;
       }
@@ -563,8 +562,6 @@ const ProjectCard = React.memo(
             </div>
           )}
 
-          
-
           {/* Session Info or Message Count */}
           {hasSessionSupport && sessionInfo && sessionInfo.messageCount > 0 ? (
             <div className="session-info session-info-active">
@@ -714,7 +711,8 @@ const Index = () => {
   const [loadingProjects, setLoadingProjects] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);
   const [hasMoreProjects, setHasMoreProjects] = useState<boolean>(true);
-  const [loadingMoreProjects, setLoadingMoreProjects] = useState<boolean>(false);
+  const [loadingMoreProjects, setLoadingMoreProjects] =
+    useState<boolean>(false);
   const [dbUser, setDbUser] = useState<DbUser | null>(null);
   const [projectSessions, setProjectSessions] = useState<
     Record<number, SessionInfo>
@@ -741,6 +739,7 @@ const Index = () => {
   const [workflowMessages, setWorkflowMessages] = useState<WorkflowMessage[]>(
     []
   );
+  const [isProcessingPdf, setIsProcessingPdf] = useState(false);
   const [currentStep, setCurrentStep] = useState<string>("analyze");
   const [designChoices, setDesignChoices] = useState<DesignChoices | null>(
     null
@@ -857,7 +856,8 @@ const Index = () => {
   const showToast = useCallback(
     (message: string, type: "success" | "error", duration?: number) => {
       const id = Math.random().toString(36).substr(2, 9);
-      const autoDuration = duration ?? Math.min(6000, Math.max(2500, message.length * 60));
+      const autoDuration =
+        duration ?? Math.min(6000, Math.max(2500, message.length * 60));
       const newToast: Toast = { id, message, type, duration: autoDuration };
 
       setToasts((prev) => {
@@ -1458,8 +1458,14 @@ const Index = () => {
         } catch (userError) {
           console.error("❌ User creation failed:", userError);
           if (axios.isAxiosError(userError)) {
-            console.error("❌ User creation error status:", userError.response?.status);
-            console.error("❌ User creation error data:", userError.response?.data);
+            console.error(
+              "❌ User creation error status:",
+              userError.response?.status
+            );
+            console.error(
+              "❌ User creation error data:",
+              userError.response?.data
+            );
           }
 
           // Check if it's a 404 (endpoint doesn't exist) vs other errors
@@ -1496,8 +1502,14 @@ const Index = () => {
             } catch (fetchError) {
               console.error("❌ Could not fetch existing user:", fetchError);
               if (axios.isAxiosError(fetchError)) {
-                console.error("❌ User fetch error status:", fetchError.response?.status);
-                console.error("❌ User fetch error data:", fetchError.response?.data);
+                console.error(
+                  "❌ User fetch error status:",
+                  fetchError.response?.status
+                );
+                console.error(
+                  "❌ User fetch error data:",
+                  fetchError.response?.data
+                );
               }
               throw fetchError; // Re-throw to be caught by outer try-catch
             }
@@ -1525,23 +1537,34 @@ const Index = () => {
               },
             }
           );
+
           
           const fetchedProjects = projectsResponse.data;
           console.log("🔍 Fetched projects:", fetchedProjects);
           // Ensure we have an array of projects
           if (!Array.isArray(fetchedProjects)) {
-            console.error("❌ Projects response is not an array:", fetchedProjects);
-            
+            console.error(
+              "❌ Projects response is not an array:",
+              fetchedProjects
+            );
+
             // Check if we got a health response instead
-            if (fetchedProjects && typeof fetchedProjects === 'object' && 'message' in fetchedProjects) {
-              console.warn("❌ Received health response instead of projects data. Projects endpoint may not be available.");
+            if (
+              fetchedProjects &&
+              typeof fetchedProjects === "object" &&
+              "message" in fetchedProjects
+            ) {
+              console.warn(
+                "❌ Received health response instead of projects data. Projects endpoint may not be available."
+              );
             }
-            
+
             setProjects([]);
             return;
           }
-          
+
           // Filter out deleted projects on the client side
+
           const activeProjects = fetchedProjects.filter(project => project.status !== 'deleted');
           
           setProjects(activeProjects);
@@ -1553,28 +1576,37 @@ const Index = () => {
             const projectIds = activeProjects.map((p) => p.id);
             await fetchProjectSessions(projectIds);
           }
-                 } catch (projectError) {
-           console.error("❌ Project fetch error details:", projectError);
-           if (axios.isAxiosError(projectError)) {
-             console.error("❌ Response status:", projectError.response?.status);
-             console.error("❌ Response data:", projectError.response?.data);
-             console.error("❌ Request URL:", projectError.config?.url);
-             console.error("❌ Response headers:", projectError.response?.headers);
-           }
-           
-           // Check if it's a 404 (endpoint doesn't exist) or if we got a health response
-           if (
-             axios.isAxiosError(projectError) &&
-             (projectError.response?.status === 404 || 
-              projectError.response?.data?.message?.includes("Backend is running"))
-           ) {
-             console.warn("Projects endpoint not available, using empty projects list");
-             console.info("💡 This is expected if you're running a simplified backend version");
-             setProjects([]); // Set empty array as fallback
-           } else {
-             setProjects([]); // Set empty array as fallback for other errors
-           }
-         }
+        } catch (projectError) {
+          console.error("❌ Project fetch error details:", projectError);
+          if (axios.isAxiosError(projectError)) {
+            console.error("❌ Response status:", projectError.response?.status);
+            console.error("❌ Response data:", projectError.response?.data);
+            console.error("❌ Request URL:", projectError.config?.url);
+            console.error(
+              "❌ Response headers:",
+              projectError.response?.headers
+            );
+          }
+
+          // Check if it's a 404 (endpoint doesn't exist) or if we got a health response
+          if (
+            axios.isAxiosError(projectError) &&
+            (projectError.response?.status === 404 ||
+              projectError.response?.data?.message?.includes(
+                "Backend is running"
+              ))
+          ) {
+            console.warn(
+              "Projects endpoint not available, using empty projects list"
+            );
+            console.info(
+              "💡 This is expected if you're running a simplified backend version"
+            );
+            setProjects([]); // Set empty array as fallback
+          } else {
+            setProjects([]); // Set empty array as fallback for other errors
+          }
+        }
       } catch (error) {
         console.error("❌ Critical error in user sync:", error);
         // Show user-friendly error message
@@ -1623,12 +1655,18 @@ const Index = () => {
 
       const newProjectsRaw = resp.data;
       if (!Array.isArray(newProjectsRaw)) {
-        console.error("❌ Projects response is not an array for page", nextPage, newProjectsRaw);
+        console.error(
+          "❌ Projects response is not an array for page",
+          nextPage,
+          newProjectsRaw
+        );
         setHasMoreProjects(false);
         return;
       }
 
-      const newActive = newProjectsRaw.filter((p: any) => p.status !== 'deleted');
+      const newActive = newProjectsRaw.filter(
+        (p: any) => p.status !== "deleted"
+      );
 
       // Append unique by id
       setProjects((prev) => {
@@ -1651,7 +1689,15 @@ const Index = () => {
     } finally {
       setLoadingMoreProjects(false);
     }
-  }, [dbUser, page, getToken, hasMoreProjects, loadingMoreProjects, hasSessionSupport, fetchProjectSessions]);
+  }, [
+    dbUser,
+    page,
+    getToken,
+    hasMoreProjects,
+    loadingMoreProjects,
+    hasSessionSupport,
+    fetchProjectSessions,
+  ]);
 
   // Memoized project cards to prevent re-rendering on prompt change
   const memoizedProjectCards = useMemo(() => {
@@ -1811,15 +1857,20 @@ const Index = () => {
                 initial={{ opacity: 0, y: -10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -10, scale: 0.95 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 30, mass: 0.6 }}
+                transition={{
+                  type: "spring",
+                  stiffness: 500,
+                  damping: 30,
+                  mass: 0.6,
+                }}
                 layout
                 className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg ${
-                  toast.type === 'success'
-                    ? 'bg-green-50 border border-green-200 text-green-800'
-                    : 'bg-red-50 border border-red-200 text-red-800'
+                  toast.type === "success"
+                    ? "bg-green-50 border border-green-200 text-green-800"
+                    : "bg-red-50 border border-red-200 text-red-800"
                 }`}
               >
-                {toast.type === 'success' ? (
+                {toast.type === "success" ? (
                   <CheckCircle className="w-5 h-5 text-green-600" />
                 ) : (
                   <AlertCircle className="w-5 h-5 text-red-600" />
@@ -1828,7 +1879,9 @@ const Index = () => {
                 <button
                   onClick={() => removeToast(toast.id)}
                   className={`ml-2 p-1 rounded-full hover:bg-opacity-20 ${
-                    toast.type === 'success' ? 'hover:bg-green-200' : 'hover:bg-red-200'
+                    toast.type === "success"
+                      ? "hover:bg-green-200"
+                      : "hover:bg-red-200"
                   }`}
                 >
                   <X className="w-4 h-4" />
@@ -1935,11 +1988,9 @@ const Index = () => {
 
           <SignedOut>
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                              <SignInButton>
-                  <button className="btn-signin">
-                    Sign In
-                  </button>
-                </SignInButton>
+              <SignInButton>
+                <button className="btn-signin">Sign In</button>
+              </SignInButton>
             </motion.div>
           </SignedOut>
           <SignedIn>
@@ -1962,9 +2013,7 @@ const Index = () => {
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.8, delay: 0.4 }}
             className="absolute top-6 left-6 z-20"
-          >
-            
-          </motion.div>
+          ></motion.div>
         )}
 
         {/* Main Content Container */}
@@ -2058,7 +2107,7 @@ const Index = () => {
                             <Settings className="size-icon-medium text-blue-600" />
                             Design Process
                           </h3>
-                          
+
                         </div>
                       </div>
 
@@ -2226,7 +2275,9 @@ const Index = () => {
                         >
                           <div
                             className={`progress-dot ${
-                              displayStep === "ready" || readyToGenerate ? "progress-dot-active" : "progress-dot-default"
+                              displayStep === "ready" || readyToGenerate
+                                ? "progress-dot-active"
+                                : "progress-dot-default"
                             }`}
                           />
                           Generation Ready
@@ -2239,8 +2290,6 @@ const Index = () => {
             ) : (
               // Show either project type selector OR normal prompt input
               <>
-                
-
                 {/* Show Project Type Selector or Normal Prompt Input */}
                 <div className="form-section">
                   <motion.div
@@ -2263,69 +2312,13 @@ const Index = () => {
                       // Show Normal Prompt Input
                       <>
                         {/* Image upload section */}
-                        <div className="image-upload-section">
-                          <label className="image-upload-label">
-                            <ImageIcon className="size-icon-small inline mr-2" />
-                            Add reference images (optional)
-                          </label>
-                          <div className="relative">
-                            <input
-                              type="file"
-                              multiple
-                              accept="image/*"
-                              onChange={handleImageSelect}
-                              className="image-upload-input"
-                              id="image-upload"
-                              disabled={selectedProjectType === "fullstack" && !isConfigValid}
-                            />
-                            <label
-                              htmlFor="image-upload"
-                              className={`image-upload-area image-upload-area-enabled`}
-                            >
-                              <div className="image-upload-content">
-                                <Upload className="image-upload-icon" />
-                                <p className="image-upload-text">
-                                  {selectedImages.length > 0
-                                    ? `${selectedImages.length} image${
-                                        selectedImages.length > 1 ? "s" : ""
-                                      } selected`
-                                    : "Click to upload reference images"}
-                                </p>
-                                <p className="image-upload-hint">
-                                  PNG, JPG, GIF up to 3.75MB (max 5 images)
-                                </p>
-                              </div>
-                            </label>
-                          </div>
-
-                          {/* Selected images preview */}
-                          {selectedImages.length > 0 && (
-                            <div className="image-preview-container">
-                              {selectedImages.map((image, index) => (
-                                <div
-                                  key={index}
-                                  className="image-preview-item"
-                                >
-                                  <img
-                                    src={URL.createObjectURL(image)}
-                                    alt={`Preview ${index + 1}`}
-                                    className="w-full h-full object-cover rounded-lg"
-                                  />
-                                  <button
-                                    onClick={() =>
-                                      setSelectedImages((prev) =>
-                                        prev.filter((_, i) => i !== index)
-                                      )
-                                    }
-                                    className="image-preview-remove"
-                                  >
-                                    ×
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
+                        <ImageUploadSection
+                          selectedImages={selectedImages}
+                          setSelectedImages={setSelectedImages}
+                          selectedProjectType={selectedProjectType}
+                          isConfigValid={isConfigValid}
+                          showToast={showToast}
+                        />
 
                         <motion.textarea
                           whileFocus={{
@@ -2340,7 +2333,10 @@ const Index = () => {
                               if (
                                 !isLoading &&
                                 prompt.trim() &&
-                                !(selectedProjectType === "fullstack" && !isConfigValid)
+                                !(
+                                  selectedProjectType === "fullstack" &&
+                                  !isConfigValid
+                                )
                               ) {
                                 handleSubmit();
                               }
@@ -2353,7 +2349,10 @@ const Index = () => {
                               : "Describe your app idea in detail... (Enter to send, Shift+Enter for new line)"
                           }
                           className="textarea-main"
-                          disabled={selectedProjectType === "fullstack" && !isConfigValid}
+                          disabled={
+                            selectedProjectType === "fullstack" &&
+                            !isConfigValid
+                          }
                         />
 
                         <motion.button
@@ -2421,13 +2420,9 @@ const Index = () => {
                               !isConfigValid ? (
                               "Configure Backend First"
                             ) : workflowActive ? (
-                              <>
-                                Generate Design
-                              </>
+                              <>Generate Design</>
                             ) : (
-                              <>
-                                Generate
-                              </>
+                              <>Generate</>
                             )}
                           </motion.span>
                         </motion.button>
@@ -2450,9 +2445,7 @@ const Index = () => {
               className="projects-section"
             >
               <div className="projects-header">
-                <h2 className="projects-title">
-                  Your Projects
-                </h2>
+                <h2 className="projects-title">Your Projects</h2>
                 <div className="projects-stats">
                   <div className="projects-stats-main">
                     {projectStats.text}
@@ -2481,9 +2474,7 @@ const Index = () => {
                 </div>
               ) : projects.length > 0 ? (
                 <>
-                  <div className="projects-grid">
-                    {memoizedProjectCards}
-                  </div>
+                  <div className="projects-grid">{memoizedProjectCards}</div>
                   <div className="flex justify-center mt-4">
                     {hasMoreProjects ? (
                       <button
@@ -2491,11 +2482,13 @@ const Index = () => {
                         disabled={loadingMoreProjects}
                         className="btn hover:cursor-pointer text-primary-weak hover:text-blue-600"
                       >
-                        {loadingMoreProjects ? 'Loading...' : 'Load More'}
+                        {loadingMoreProjects ? "Loading..." : "Load More"}
                       </button>
                     ) : (
                       projects.length > 0 && (
-                        <span className="text-muted text-sm">No more projects</span>
+                        <span className="text-muted text-sm">
+                          No more projects
+                        </span>
                       )
                     )}
                   </div>
@@ -2523,9 +2516,7 @@ const Index = () => {
                   className="projects-empty"
                 >
                   <Code2 className="projects-empty-icon" />
-                  <h3 className="projects-empty-title">
-                    No projects yet
-                  </h3>
+                  <h3 className="projects-empty-title">No projects yet</h3>
                 </motion.div>
               )}
             </motion.div>
@@ -2551,9 +2542,7 @@ const Index = () => {
                 whileTap={{ scale: 0.95 }}
               >
                 <SignInButton>
-                  <button className="btn-signin">
-                    Get Started
-                  </button>
+                  <button className="btn-signin">Get Started</button>
                 </SignInButton>
               </motion.div>
             </motion.div>
