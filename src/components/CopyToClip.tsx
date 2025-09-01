@@ -8,7 +8,7 @@ const CopyLinkButton = ({ link }: { link: string }) => {
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
-      setTimeout(() => setCopied(false), 500); // Reset after 500ms
+      setTimeout(() => setCopied(false), 1000); // Reset after 500ms
     } catch (err) {
       console.error("Failed to copy: ", err);
     }
@@ -18,7 +18,7 @@ const CopyLinkButton = ({ link }: { link: string }) => {
     <div className="relative">
       <button
         onClick={handleCopy}
-        className="px-1 py-1 text-gray-800 rounded-lg hover:bg-gray-300 active:scale-95 transition text-xs"
+        className="px-1 py-1 text-gray-800 rounded-lg hover:bg-gray-300 active:scale-95 transition text-xs hover:cursor-pointer"
       >
         <Copy className="" />
       </button>

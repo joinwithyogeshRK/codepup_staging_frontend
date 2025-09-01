@@ -23,8 +23,6 @@ import {
   RefreshCw,
   AlertCircle,
   ExternalLink,
-  Activity,
-  Clock,
   FileText,
   Database,
   Palette,
@@ -32,6 +30,8 @@ import {
   Rocket, // Added for deploy button
   CheckCircle, // Added for success states
   Plus,
+  Image,
+  File,
 } from "lucide-react";
 import { StreamingCodeDisplay, FileCompletionTracker } from "./streaming";
 import { useAuth } from "@clerk/clerk-react";
@@ -279,7 +279,7 @@ handleClipboardKeyDown,
       const deployMessage = {
         id: uuidv4(),
         type: "assistant" as const,
-        content: `🚀 Starting deployment for project ${projectId}...`,
+        content: `Starting deployment for project.`,
         timestamp: new Date(),
         workflowStep: "Deployment",
       };
@@ -507,63 +507,7 @@ handleClipboardKeyDown,
                 CodePup
               </a>
             </div>
-            <div className="flex items-center gap-2">
-               {/* Deploy Button */}
-               <div className="relative">
-                 <button
-                   onClick={handleDeploy}
-                   disabled={!canDeploy || isDeploying}
-                   className={`btn p-1.5 ${
-                     canDeploy && !isDeploying
-                       ? "btn-success"
-                       : deploymentUrl
-                       ? "btn-soft-success"
-                       : "btn-disabled"
-                   }`}
-                   title={
-                     !projectId
-                       ? "No project available"
-                       : !canDeploy
-                       ? "Project not ready for deployment"
-                       : isDeploying
-                       ? "Deployment in progress..."
-                       : deploymentUrl
-                       ? "Already deployed"
-                       : "Deploy to production"
-                   }
-                 >
-                   {isDeploying ? (
-                     <>
-                       <Loader2 className="w-3 h-3 animate-spin" />
-                       Publish...
-                     </>
-                   ) : deploymentUrl ? (
-                     <>
-                       <CheckCircle className="w-3 h-3" />
-                       Live
-                     </>
-                   ) : (
-                     <>
-                       <Rocket className="w-3 h-3" />
-                       Publish
-                     </>
-                   )}
-                 </button>
-                 {/* Temporary Success Notification */}
-                 {deploymentUrl && (
-                   <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 z-20">
-                     <div className="bg-green-100 border border-green-300 rounded-lg px-3 py-2 shadow-lg animate-in fade-in-0 zoom-in-95 duration-300">
-                       <div className="flex items-center gap-2">
-                         <CheckCircle className="w-4 h-4 text-green-600" />
-                         <span className="text-sm font-medium text-green-800">
-                           Production Deployed
-                         </span>
-                       </div>
-                     </div>
-                   </div>
-                 )}
-               </div>
-               {shareAbleUrl && <CopyLinkButton link={shareAbleUrl} />}
+                         <div className="flex items-center gap-2">
               <button
                 onClick={clearConversation}
                 className="icon-btn"
@@ -571,18 +515,7 @@ handleClipboardKeyDown,
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
-              {/* Commented out Stop process button
-              {(isStreamingGeneration || isStreamingModification) && (
-                <button
-                  onClick={stopWorkflow}
-                  className="icon-btn-danger
-                  disabled={hasUserStopped}
-                  title="Stop process"
-                >
-                  <Activity className="w-4 h-4" />
-                </button>
-              )}
-              */}
+
               {isServerHealthy === false && (
                 <button
                   onClick={retryConnection}
@@ -714,130 +647,150 @@ handleClipboardKeyDown,
                          <>
               {messages
                 .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
-                .map((message) => (
-                  <div
-                    key={message.id}
-                    className={`${
-                      message.type === "user"
-                        ? "message-user ml-auto"
-                        : "message-assistant mr-auto"
-                    }`}
-                  >
-                    <div className="flex items-start gap-2">
-                      {message.workflowStep && (
-                        <div className="mt-1 flex-shrink-0">
-                          {message.workflowStep === "Design Generation" && (
-                            <Palette className="w-3 h-3 text-primary-weak" />
-                          )}
-                          {message.workflowStep === "Structure Planning" && (
-                            <FileText className="w-3 h-3 text-success-weak" />
-                          )}
-                          {message.workflowStep === "Backend Generation" && (
-                            <Database className="w-3 h-3 text-accent-purple" />
-                          )}
-                          {message.workflowStep === "Frontend Generation" && (
-                            <Monitor className="w-3 h-3 text-accent-orange" />
-                          )}
-                          {message.workflowStep === "Deployment" && (
-                            <Rocket className="w-3 h-3 text-success-weak" />
-                          )}
-                          {message.workflowStep === "Deployment Complete" && (
-                            <CheckCircle className="w-3 h-3 text-success-weak" />
-                          )}
-                          {message.workflowStep === "Deployment Error" && (
-                            <AlertCircle className="w-3 h-3 text-danger-weak" />
-                          )}
+                .map((message, index) => {
+                  // Check if this is an assistant message and if we should show the logo
+                  const shouldShowLogo = message.type === "assistant" && (
+                    index === 0 || 
+                    messages[index - 1]?.type !== "assistant"
+                  );
+                  
+                  return (
+                    <div
+                      key={message.id}
+                         className={`${
+                         message.type === "user"
+                           ? "message-user ml-auto"
+                           : "message-assistant"
+                       }`}
+                    >
+                      {/* Show Codepup logo and name only for first assistant message in a sequence */}
+                      {shouldShowLogo && (
+                        <div className="flex items-center gap-3 mb-2">
+                          <img 
+                            src="/favicon.ico" 
+                            alt="Codepup" 
+                            className="w-7 h-7 rounded-sm"
+                          />
+                          <span className="text-strong text-sm font-medium">Codepup</span>
                         </div>
                       )}
-                      <div className="text-strong text-sm flex-1 min-w-0 overflow-hidden">
-                        <div className="whitespace-pre-wrap break-words word-wrap-break-word overflow-wrap-anywhere">
-                          {/* Render message content as markdown with custom styling */}
-                          <ReactMarkdown
-                            remarkPlugins={[remarkGfm]}
-                            components={{
-                              // Links - blue with hover effect
-                              a: ({ children, ...props }) => (
-                                <a
-                                  {...props}
-                                  className="md-link"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  {children}
-                                </a>
-                              ),
-                              // Bold text - white and semibold
-                              strong: ({ children, ...props }) => (
-                                <strong {...props} className="md-strong">
-                                  {children}
-                                </strong>
-                              ),
-                              // Headers - white with proper spacing
-                              h1: ({ children, ...props }) => (
-                                <h1 {...props} className="md-h1">
-                                  {children}
-                                </h1>
-                              ),
-                              h2: ({ children, ...props }) => (
-                                <h2 {...props} className="md-h2">
-                                  {children}
-                                </h2>
-                              ),
-                              // Lists - bullet and numbered with spacing
-                              ul: ({ children, ...props }) => (
-                                <ul
-                                  {...props}
-                                  className="list-disc list-inside mb-2 space-y-1"
-                                >
-                                  {children}
-                                </ul>
-                              ),
-                              ol: ({ children, ...props }) => (
-                                <ol
-                                  {...props}
-                                  className="list-decimal list-inside mb-2 space-y-1"
-                                >
-                                  {children}
-                                </ol>
-                              ),
-                              // Code - inline and block with dark background
-                              code: ({ children, className, ...props }) => {
-                                const isInline = !className;
-                                return isInline ? (
-                                  <code {...props} className="code-inline">
+                      
+                      <div className="flex items-start gap-2">
+                        {message.workflowStep && (
+                          <div className="mt-1 flex-shrink-0">
+                            {message.workflowStep === "Design Generation" && (
+                              <Palette className="w-3 h-3 text-primary-weak" />
+                            )}
+                            {message.workflowStep === "Structure Planning" && (
+                              <FileText className="w-3 h-3 text-success-weak" />
+                            )}
+                            {message.workflowStep === "Backend Generation" && (
+                              <Database className="w-3 h-3 text-accent-purple" />
+                            )}
+                            {message.workflowStep === "Frontend Generation" && (
+                              <Monitor className="w-3 h-3 text-accent-orange" />
+                            )}
+                            {message.workflowStep === "Deployment" && (
+                              <Rocket className="w-3 h-3 text-success-weak" />
+                            )}
+                            {message.workflowStep === "Deployment Complete" && (
+                              <CheckCircle className="w-3 h-3 text-success-weak" />
+                            )}
+                            {message.workflowStep === "Deployment Error" && (
+                              <AlertCircle className="w-3 h-3 text-danger-weak" />
+                            )}
+                          </div>
+                        )}
+                        <div className="text-strong text-sm flex-1 min-w-0 overflow-hidden">
+                          <div className="whitespace-pre-wrap break-words word-wrap-break-word overflow-wrap-anywhere">
+                            {/* Render message content as markdown with custom styling */}
+                            <ReactMarkdown
+                              remarkPlugins={[remarkGfm]}
+                              components={{
+                                // Links - blue with hover effect
+                                a: ({ children, ...props }) => (
+                                  <a
+                                    {...props}
+                                    className="md-link"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
                                     {children}
-                                  </code>
-                                ) : (
-                                  <code {...props} className="code-block">
+                                  </a>
+                                ),
+                                // Bold text - white and semibold
+                                strong: ({ children, ...props }) => (
+                                  <strong {...props} className="md-strong">
                                     {children}
-                                  </code>
-                                );
-                              },
-                              // Blockquotes - left border with italic text
-                              blockquote: ({ children, ...props }) => (
-                                <blockquote {...props} className="blockquote">
-                                  {children}
-                                </blockquote>
-                              ),
-                            }}
-                          >
-                            {message.content}
-                          </ReactMarkdown>
+                                  </strong>
+                                ),
+                                // Headers - white with proper spacing
+                                h1: ({ children, ...props }) => (
+                                  <h1 {...props} className="md-h1">
+                                    {children}
+                                  </h1>
+                                ),
+                                h2: ({ children, ...props }) => (
+                                  <h2 {...props} className="md-h2">
+                                    {children}
+                                  </h2>
+                                ),
+                                // Lists - bullet and numbered with spacing
+                                ul: ({ children, ...props }) => (
+                                  <ul
+                                    {...props}
+                                    className="list-disc list-inside mb-2 space-y-1"
+                                  >
+                                    {children}
+                                  </ul>
+                                ),
+                                ol: ({ children, ...props }) => (
+                                  <ol
+                                    {...props}
+                                    className="list-decimal list-inside mb-2 space-y-1"
+                                  >
+                                    {children}
+                                  </ol>
+                                ),
+                                // Code - inline and block with dark background
+                                code: ({ children, className, ...props }) => {
+                                  const isInline = !className;
+                                  return isInline ? (
+                                    <code {...props} className="code-inline">
+                                      {children}
+                                    </code>
+                                  ) : (
+                                    <code {...props} className="code-block">
+                                      {children}
+                                    </code>
+                                  );
+                                },
+                                // Blockquotes - left border with italic text
+                                blockquote: ({ children, ...props }) => (
+                                  <blockquote {...props} className="blockquote">
+                                    {children}
+                                  </blockquote>
+                                ),
+                              }}
+                            >
+                              {message.content}
+                            </ReactMarkdown>
+                          </div>
+                          {message.isStreaming && (
+                            <span className="inline-block w-2 h-4 bg-primary ml-1 animate-pulse"></span>
+                          )}
                         </div>
                         {message.isStreaming && (
-                          <span className="inline-block w-2 h-4 bg-primary ml-1 animate-pulse"></span>
+                          <Loader2 className="w-3 h-3 text-muted animate-spin mt-0.5 flex-shrink-0" />
                         )}
                       </div>
-                      {message.isStreaming && (
-                        <Loader2 className="w-3 h-3 text-muted animate-spin mt-0.5 flex-shrink-0" />
-                      )}
+                      {/* Timestamp of the messages of the user and the assistant */}
+                      {/* <span className="text-xs text-muted mt-1 block">
+                        {message.timestamp.toLocaleTimeString()}
+                      </span> */}
                     </div>
-                    {/* Timestamp of the messages of the user and the assistant */}
-                    {/* <span className="text-xs text-muted mt-1 block">
-                      {message.timestamp.toLocaleTimeString()}
-                    </span> */}
-                  </div>
-                ))}
+                  );
+                })}
               <div ref={messagesEndRef} />
             </>
           )}
@@ -845,7 +798,7 @@ handleClipboardKeyDown,
 
         {/* Input Area */}
 
-        <div className="p-4 bg-surface-weak backdrop-blur-sm border-t border-default">
+        <div className="p-4 bg-[#f5f8fb]">
           {/* File Preview Area - Shows images or assets based on upload mode */}
           {((uploadMode === "images" && selectedImages.length > 0) ||
             (uploadMode === "assets" && selectedAssets.length > 0)) && (
@@ -1068,7 +1021,8 @@ handleClipboardKeyDown,
                              : 'hover:bg-slate-50 hover:text-slate-900'
                          }`}
                        >
-                         🖼️ <span>Images</span>
+                         <Image className="w-4 h-4" />
+                         <span>Images</span>
                          {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
                        </button>
                        <button
@@ -1108,7 +1062,8 @@ handleClipboardKeyDown,
                              : 'hover:bg-slate-50 hover:text-slate-900'
                          }`}
                        >
-                         📁 <span>Assets</span>
+                         <File className="w-4 h-4" />
+                         <span>Assets</span>
                          {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
                        </button>
                      </div>
@@ -1250,7 +1205,7 @@ handleClipboardKeyDown,
             </div>
             <div className="flex items-center gap-4">
               {/* GitHub Connect Button */}
-              <div>
+              {projectStatus === "ready" && (<div>
               <Dialog>
                 <DialogTrigger
                   aria-label="Connect GitHub"
@@ -1265,7 +1220,66 @@ handleClipboardKeyDown,
                   <GitHubModel projectId={projectId} clerkId={clerkId} />
                 </DialogContent>
               </Dialog>
+              </div>)}
+              
+              {/* Deploy Button */}
+              <div className="relative">
+                <button
+                  onClick={handleDeploy}
+                  disabled={!canDeploy || isDeploying}
+                  className={`btn p-1.5 ${
+                    canDeploy && !isDeploying
+                      ? "btn-success"
+                      : deploymentUrl
+                      ? "btn-soft-success"
+                      : "btn-disabled"
+                  }`}
+                  title={
+                    !projectId
+                      ? "No project available"
+                      : !canDeploy
+                      ? "Project not ready for deployment"
+                      : isDeploying
+                      ? "Deployment in progress..."
+                      : deploymentUrl
+                      ? "Already deployed"
+                      : "Deploy to production"
+                  }
+                >
+                  {isDeploying ? (
+                    <div className="hover:cursor-pointer flex items-center gap-2">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Publish...
+                    </div>
+                  ) : deploymentUrl ? (
+                    <div className="hover:cursor-pointer flex items-center gap-2">
+                      <CheckCircle className="w-3 h-3" />
+                      Live
+                    </div>
+                  ) : (
+                    <div className="hover:cursor-pointer flex items-center gap-2">
+                      <Rocket className="w-3 h-3" />
+                      Publish
+                    </div>
+                  )}
+                </button>
+                {/* Temporary Success Notification */}
+                {deploymentUrl && (
+                  <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 z-90">
+                    <div className="bg-green-100 border border-green-300 rounded-lg px-3 py-2 shadow-lg animate-in fade-in-0 zoom-in-95 duration-300">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle className="w-4 h-4 text-green-600" />
+                        <span className="text-sm font-medium text-green-800">
+                          Production Deployed
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
+              
+              <CopyLinkButton link={shareAbleUrl}/>
+              
               {previewUrl && (
                 <a
                   href={previewUrl}
