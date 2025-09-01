@@ -613,7 +613,7 @@
 
 /* Buttons */
 .btn {
-  @apply inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium transition-colors;
+  @apply inline-flex items-center gap-1 px-3 py-1 rounded text-base font-medium transition-colors;
 }
 .btn-primary {
   @apply bg-blue-600 hover:bg-blue-700 text-white;
@@ -657,10 +657,10 @@
 
 /* Message bubbles */
 .message-user {
-  @apply px-4 py-2 rounded-lg bg-slate-100 border border-slate-200 shadow-md max-w-sm;
+  @apply px-4 py-2 rounded-lg bg-slate-100 border border-slate-400 max-w-sm;
 }
 .message-assistant {
-  @apply px-4 py-2 rounded-lg bg-white border border-slate-200 shadow-sm max-w-sm;
+  @apply px-4 py-2 rounded-lg w-full;
 }
 
 /* Chat messages container with custom scrollbar */
@@ -1030,7 +1030,7 @@
 }
 
 .workflow-messages {
-  @apply space-y-4 max-h-96 overflow-y-auto p-4 bg-white border border-slate-200 shadow-sm;
+  @apply space-y-4 max-h-96 overflow-y-auto p-4 bg-white border border-slate-200;
 }
 
 .workflow-input-section {
@@ -2201,8 +2201,8 @@
 }
 
 .chat-button-stop {
-  background: #ef4444;
-  border-color: #ef4444;
+  background: grey;
+  border-color: grey;
   color: #fff;
 }
 
