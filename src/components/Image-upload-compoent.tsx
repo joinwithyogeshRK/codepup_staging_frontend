@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Upload, ImageIcon, FileText } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
+import PdfPreview from "./pdfpreview";
 
 // Use the most reliable CDN approach
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
@@ -133,20 +134,22 @@ const ImageUploadSection = ({
       let allImageFiles = [...imageFiles];
 
       // Process PDF files if any
-      if (pdfFiles.length > 0) {
-        showToast(`Processing ${pdfFiles.length} PDF file(s)...`, 'success');
-        
-        for (const pdfFile of pdfFiles) {
-          // Check file size (3.75MB limit)
-          if (pdfFile.size > 3.75 * 1024 * 1024) {
-            showToast(`PDF file "${pdfFile.name}" is too large. Maximum size is 3.75MB`, 'error');
-            continue;
-          }
+    // Process PDF files if any
+if (pdfFiles.length > 0) {
+  // For docs mode, keep PDFs as PDFs without extraction
+  showToast(`Added ${pdfFiles.length} PDF file(s)`, 'success');
+  
+  for (const pdfFile of pdfFiles) {
+    // Check file size (3.75MB limit)
+    if (pdfFile.size > 3.75 * 1024 * 1024) {
+      showToast(`PDF file "${pdfFile.name}" is too large. Maximum size is 3.75MB`, 'error');
+      continue;
+    }
 
-          const extractedImages = await extractImagesFromPdf(pdfFile as File);
-          allImageFiles = [...allImageFiles, ...extractedImages];
-        }
-      }
+    // Keep PDF as PDF file, don't extract images
+    allImageFiles.push(pdfFile as File);
+  }
+}
 
       // Validate image files
       const validImageFiles: File[] = [];
@@ -229,11 +232,11 @@ const ImageUploadSection = ({
                       } selected`
                     : "Click to upload images or PDFs"}
                 </p>
-                <p className="image-upload-hint">
-                  Images: PNG, JPG, GIF | PDFs: max 5 pages, converted to images
-                  <br />
-                  Up to 3.75MB each (max 5 images total)
-                </p>
+               <p className="image-upload-hint">
+  Images: PNG, JPG, GIF | PDFs: kept as documents
+  <br />
+  Up to 3.75MB each (max 5 files total)
+</p>
               </>
             )}
           </div>
@@ -241,37 +244,46 @@ const ImageUploadSection = ({
       </div>
 
       {/* Selected images preview */}
-      {selectedImages.length > 0 && (
-        <div className="image-preview-container">
-          {selectedImages.map((image: File, index: number) => (
-            <div key={index} className="image-preview-item">
-              <img
-                src={URL.createObjectURL(image)}
-                alt={`Preview ${index + 1}`}
-                className="w-full h-full object-cover rounded-lg"
-              />
-              <button
-                onClick={() =>
-                  setSelectedImages((prev: File[]) =>
-                    prev.filter((_: File, i: number) => i !== index)
-                  )
-                }
-                className="image-preview-remove"
-                disabled={isProcessingPdf}
-              >
-                ×
-              </button>
-              {/* Show if image was extracted from PDF */}
-              {image.name.includes('-page-') && (
-                <div className="absolute bottom-1 left-1 bg-blue-600 text-white text-xs px-1 rounded">
-                  <FileText className="inline w-3 h-3 mr-1" />
-                  PDF
-                </div>
-              )}
+     {/* Selected images preview */}
+{selectedImages.length > 0 && (
+  <div className="image-preview-container">
+    {selectedImages.map((image: File, index: number) => (
+      image.type === 'application/pdf' ? (
+        <PdfPreview 
+          key={index}
+          file={image} 
+          onRemove={() => setSelectedImages((prev: File[]) => prev.filter((_: File, i: number) => i !== index))}
+          size="medium"
+        />
+      ) : (
+        <div key={index} className="image-preview-item">
+          <img
+            src={URL.createObjectURL(image)}
+            alt={`Preview ${index + 1}`}
+            className="w-full h-full object-cover rounded-lg"
+          />
+          <button
+            onClick={() =>
+              setSelectedImages((prev: File[]) =>
+                prev.filter((_: File, i: number) => i !== index)
+              )
+            }
+            className="image-preview-remove"
+            disabled={isProcessingPdf}
+          >
+            ×
+          </button>
+          {image.name.includes('-page-') && (
+            <div className="absolute bottom-1 left-1 bg-blue-600 text-white text-xs px-1 rounded">
+              <FileText className="inline w-3 h-3 mr-1" />
+              PDF
             </div>
-          ))}
+          )}
         </div>
-      )}
+      )
+    ))}
+  </div>
+)}
     </div>
   );
 };

@@ -58,7 +58,7 @@ export const useChatPageState = () => {
   // NEW: Asset upload states
   const [selectedAssets, setSelectedAssets] = useState<File[]>([]);
   const assetInputRef = useRef<HTMLInputElement>(null);
-  const [uploadMode, setUploadMode] = useState<"images" | "assets">("images");
+const [uploadMode, setUploadMode] = useState<"images" | "assets" | "docs">("images");
 
   // NEW: Add clipboard image state
   const [clipboardImage, setClipboardImage] = useState<File | null>(null);
@@ -78,7 +78,7 @@ export const useChatPageState = () => {
     startTime: 0,
   });
   const [showStreamingDetails, setShowStreamingDetails] = useState(false);
-
+const [showDocsInput, setShowDocsInput] = useState(false);
   // Enhanced streaming code states
   const [streamingCodeContent, setStreamingCodeContent] = useState<string>("");
   const [generatedFiles, setGeneratedFiles] = useState<GeneratedFile[]>([]);
@@ -116,7 +116,8 @@ export const useChatPageState = () => {
     setIsRetrying,
     currentProject,
     setCurrentProject,
-
+showDocsInput,
+  setShowDocsInput,
     // NEW: Add project scope to return
     projectScope,
     setProjectScope,
@@ -373,165 +374,235 @@ export const useChatPageLogic = (
   // In hooks/useChatPage.ts
   // FIND your existing sendModificationRequest function and REPLACE it with this:
 
-  const sendModificationRequest = useCallback(
-    async (
-      modificationPrompt: string,
-      images: File[] = [],
-      assets: File[] = []
-    ) => {
-      if (!projectId || !modificationPrompt.trim()) return;
+const sendModificationRequest = useCallback(
+  async (
+    modificationPrompt: string,
+    images: File[] = [],
+    assets: File[] = []
+  ) => {
+    if (!projectId || !modificationPrompt.trim()) return;
 
-      setIsModifying(true);
-      setIsStreamingModification(true); // NEW
-      setStreamingData(null); // NEW
-      setError("");
+    setIsModifying(true);
+    setIsStreamingModification(true);
+    setStreamingData(null);
+    setError("");
 
-      try {
-        console.log("🚀 Starting streaming modification request");
-        console.log(getCurrentUserId());
-        // Create FormData to handle both text and images
-        // Create FormData to handle both text and files
-        const formData = new FormData();
-        formData.append("prompt", modificationPrompt);
-        formData.append("userId", getCurrentUserId().toString());
-        formData.append("deployedUrl", previewUrl);
-        formData.append("projectId", projectId.toString());
-        if (clerkId) {
-          formData.append("clerkId", clerkId);
-        }
+    try {
+      console.log("🚀 Starting streaming modification request");
+      console.log(getCurrentUserId());
+      
+      // Create FormData to handle both text and files
+      const formData = new FormData();
+      formData.append("prompt", modificationPrompt);
+      formData.append("userId", getCurrentUserId().toString());
+      formData.append("deployedUrl", previewUrl);
+      formData.append("projectId", projectId.toString());
+      if (clerkId) {
+        formData.append("clerkId", clerkId);
+      }
 
-        // Determine which endpoint to use and add appropriate files
-        let apiEndpoint = `${baseUrl}/api/modify/stream`;
-        if (assets && assets.length > 0) {
-          // Use asset endpoint for assets
-          apiEndpoint = `${baseUrl}/api/modify/assets/stream`;
-          assets.forEach((asset) => {
-            formData.append("assets", asset);
-          });
-        } else if (images && images.length > 0) {
-          // Use regular endpoint for images
-          images.forEach((image) => {
-            formData.append("images", image);
-          });
-        }
-
-        const token = await getToken();
-        const response = await fetch(apiEndpoint, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
+      // Determine which endpoint to use and add appropriate files
+      let apiEndpoint = `${baseUrl}/api/modify/stream`;
+      if (uploadMode === "assets" && assets && assets.length > 0) {
+        // Use asset endpoint for assets only
+        apiEndpoint = `${baseUrl}/api/modify/assets/stream`;
+        assets.forEach((asset) => {
+          formData.append("assets", asset);
         });
+      } else if ((uploadMode === "images" || uploadMode === "docs") && images && images.length > 0) {
+        // Use regular image endpoint for both images and docs
+        images.forEach((image) => {
+          formData.append("images", image);
+        });
+      }
 
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
+      const token = await getToken();
+      const response = await fetch(apiEndpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      });
 
-        const reader = response.body?.getReader();
-        if (!reader) {
-          throw new Error("No response body");
-        }
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
 
-        const decoder = new TextDecoder();
-        let buffer = "";
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error("No response body");
+      }
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
+      const decoder = new TextDecoder();
+      let buffer = "";
 
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() || "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
 
-          for (const line of lines) {
-            if (
-              line.startsWith("event: ") &&
-              lines[lines.indexOf(line) + 1]?.startsWith("data: ")
-            ) {
-              const eventType = line.slice(7).trim();
-              const dataLine = lines[lines.indexOf(line) + 1];
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
 
-              try {
-                const eventData = JSON.parse(dataLine.slice(6));
-                console.log(`📡 Streaming Event [${eventType}]:`, eventData);
+        for (const line of lines) {
+          if (
+            line.startsWith("event: ") &&
+            lines[lines.indexOf(line) + 1]?.startsWith("data: ")
+          ) {
+            const eventType = line.slice(7).trim();
+            const dataLine = lines[lines.indexOf(line) + 1];
 
-                // Update streaming data for display
-                setStreamingData({
-                  type: eventType,
-                  ...eventData,
-                  timestamp: new Date().toISOString(),
-                });
+            try {
+              const eventData = JSON.parse(dataLine.slice(6));
+              console.log(`📡 Streaming Event [${eventType}]:`, eventData);
 
-                // Handle different events
-                if (eventType === "complete") {
-                  setIsStreamingModification(false);
-                  setIsModifying(false);
+              // Update streaming data for display
+              setStreamingData({
+                type: eventType,
+                ...eventData,
+                timestamp: new Date().toISOString(),
+              });
 
-                  // Update preview URL if new one is provided - THIS IS KEY FOR NEW DEPLOYMENT URL
-                  if (
+              // Handle different event types
+              if (eventType === "personality_response") {
+                setIsStreamingModification(false);
+                setIsModifying(false);
+                
+                // Add personality response message to chat
+                const personalityMessage: Message = {
+                  id: `personality-${Date.now()}`,
+                  content: eventData.message,
+                  type: "assistant",
+                  timestamp: new Date(),
+                };
+                setMessages((prev) => [...prev, personalityMessage]);
+                
+              } else if (eventType === "clarification") {
+                setIsStreamingModification(false);
+                setIsModifying(false);
+                
+                // Add clarification message to chat
+                const clarificationMessage: Message = {
+                  id: `clarification-${Date.now()}`,
+                  content: eventData.question,
+                  type: "assistant",
+                  timestamp: new Date(),
+                };
+                setMessages((prev) => [...prev, clarificationMessage]);
+                
+              } else if (eventType === "conversation_response") {
+                setIsStreamingModification(false);
+                setIsModifying(false);
+                
+                // Add conversation response message to chat
+                const conversationMessage: Message = {
+                  id: `conversation-${Date.now()}`,
+                  content: eventData.message,
+                  type: "assistant",
+                  timestamp: new Date(),
+                };
+                setMessages((prev) => [...prev, conversationMessage]);
+                
+              } else if (eventType === "multiple_changes") {
+                setIsStreamingModification(false);
+                setIsModifying(false);
+                
+                // Add multiple changes guidance message to chat
+                const guidanceMessage: Message = {
+                  id: `guidance-${Date.now()}`,
+                  content: eventData.message,
+                  type: "assistant",
+                  timestamp: new Date(),
+                };
+                setMessages((prev) => [...prev, guidanceMessage]);
+                
+              } else if (eventType === "complete") {
+                setIsStreamingModification(false);
+                setIsModifying(false);
+
+                // Update preview URL if new one is provided - THIS IS KEY FOR NEW DEPLOYMENT URL
+                if (
+                  eventData.data?.newDeploymentUrl ||
+                  eventData.data?.previewUrl
+                ) {
+                  const newUrl =
+                    eventData.data.newDeploymentUrl ||
+                    eventData.data.previewUrl;
+                  setPreviewUrl(newUrl);
+                  console.log("🆕 NEW DEPLOYMENT URL:", newUrl);
+                }
+
+                // Use the LLM-generated completion message if available, otherwise fallback to detailed message
+                let completionContent;
+                if (eventData.data?.completionMessage) {
+                  completionContent = eventData.data.completionMessage;
+                } else {
+                  // Fallback to the detailed format from the first version
+                  completionContent = `✅ **Modification Complete!**\n\n🌐 **New Deployment**: [${
                     eventData.data?.newDeploymentUrl ||
                     eventData.data?.previewUrl
-                  ) {
-                    const newUrl =
-                      eventData.data.newDeploymentUrl ||
-                      eventData.data.previewUrl;
-                    setPreviewUrl(newUrl);
-                    console.log("🆕 NEW DEPLOYMENT URL:", newUrl);
-                  }
-
-                  // Add success message
-                  const successMessage: Message = {
-                    id: `mod-success-${Date.now()}`,
-                    content: `✅ **Modification Complete!**\n\n🌐 **New Deployment**: [${
-                      eventData.data?.newDeploymentUrl ||
-                      eventData.data?.previewUrl
-                    }](${
-                      eventData.data?.newDeploymentUrl ||
-                      eventData.data?.previewUrl
-                    })\n\n📊 **Files Modified**: ${
-                      eventData.data?.totalModifiedFiles || 0
-                    }\n📁 **Files Added**: ${
-                      eventData.data?.totalAddedFiles || 0
-                    }`,
-                    type: "assistant",
-                    timestamp: new Date(),
-                  };
-                  setMessages((prev) => [...prev, successMessage]);
-                } else if (eventType === "error") {
-                  setIsStreamingModification(false);
-                  setIsModifying(false);
-                  setError(eventData.error || "Modification failed");
+                  }](${
+                    eventData.data?.newDeploymentUrl ||
+                    eventData.data?.previewUrl
+                  })\n\n📊 **Files Modified**: ${
+                    eventData.data?.totalModifiedFiles || 0
+                  }\n📁 **Files Added**: ${
+                    eventData.data?.totalAddedFiles || 0
+                  }`;
                 }
-              } catch (e) {
-                console.warn("Error parsing streaming data:", e);
+
+                const successMessage: Message = {
+                  id: `mod-success-${Date.now()}`,
+                  content: completionContent,
+                  type: "assistant",
+                  timestamp: new Date(),
+                };
+                setMessages((prev) => [...prev, successMessage]);
+
+                // Optional: Log the modification details for debugging
+                if (eventData.data?.modificationDetails) {
+                  console.log("🔧 Modification Details:", {
+                    approach: eventData.data.modificationDetails.approach,
+                    filesModified: eventData.data.modificationDetails.filesModified,
+                    newRoutes: eventData.data.modificationDetails.newRoutes,
+                    reasoning: eventData.data.modificationDetails.reasoning
+                  });
+                }
+                
+              } else if (eventType === "error") {
+                setIsStreamingModification(false);
+                setIsModifying(false);
+                setError(eventData.error || "Modification failed");
               }
+            } catch (e) {
+              console.warn("Error parsing streaming data:", e);
             }
           }
         }
-      } catch (error) {
-        console.error("❌ Streaming modification failed:", error);
-        setError("Failed to apply modification");
-        setIsStreamingModification(false);
-        setIsModifying(false);
       }
-    },
-    [
-      projectId,
-      baseUrl,
-      getCurrentUserId,
-      previewUrl,
-      clerkId,
-      setIsModifying,
-      setIsStreamingModification, // NEW DEPENDENCY
-      setStreamingData,
-      selectedImages, // NEW DEPENDENCY
-      setError,
-      selectedAssets,
-      setPreviewUrl,
-      setMessages,
-    ]
-  );
+    } catch (error) {
+      console.error("❌ Streaming modification failed:", error);
+      setError("Failed to apply modification");
+      setIsStreamingModification(false);
+      setIsModifying(false);
+    }
+  },
+  [
+    projectId,
+    baseUrl,
+    getCurrentUserId,
+    previewUrl,
+    clerkId,
+    uploadMode, // Added uploadMode dependency
+    setIsModifying,
+    setIsStreamingModification,
+    setStreamingData,
+    setError,
+    setPreviewUrl,
+    setMessages,
+  ]
+);
   // ENHANCED: Add function to control code stream visibility
   const toggleCodeStreamVisibility = useCallback(
     (forceShow?: boolean) => {
@@ -783,8 +854,8 @@ export const useChatPageLogic = (
     setClipboardImage(null);
   }, [setShowUploadMenu, setClipboardImage]);
 
-  const selectUploadMode = useCallback(
-    (mode: "images" | "assets", skipClear: boolean = false) => {
+const selectUploadMode = useCallback(
+  (mode: "images" | "assets" | "docs", skipClear: boolean = false)  => {
       setUploadMode(mode);
       setShowUploadMenu(false);
       // Only clear current selections when switching modes (unless skipClear is true)
@@ -2309,8 +2380,9 @@ export const useChatPageLogic = (
       setMessages((prev) => [...prev, userMessage]);
 
       const currentPrompt = prompt;
-      const currentImages = uploadMode === "images" ? [...selectedImages] : [];
-      const currentAssets = uploadMode === "assets" ? [...selectedAssets] : [];
+   // For docs mode, we want to use the image endpoint, so treat docs files as images
+const currentImages = (uploadMode === "images" || uploadMode === "docs") ? [...selectedImages] : [];
+const currentAssets = uploadMode === "assets" ? [...selectedAssets] : [];
 
       // Clear prompt and files immediately
       setPrompt("");
@@ -2390,7 +2462,7 @@ export const useChatPageLogic = (
 
 
   // Handle clipboard paste - detect images and show upload options
-  const handlePaste = useCallback(
+const handlePaste = useCallback(
     (e: React.ClipboardEvent) => {
       console.log("📋 Paste event triggered");
       const items = Array.from(e.clipboardData.items);
@@ -2399,14 +2471,20 @@ export const useChatPageLogic = (
         items.map((item) => ({ type: item.type, kind: item.kind }))
       );
 
+      // Look for image items first
       const imageItem = items.find((item) => item.type.startsWith("image/"));
+      
+      // Look for file items (which could include PDFs)
+      const fileItem = items.find((item) => item.kind === "file" && item.type === "application/pdf");
 
-      if (imageItem) {
-        console.log("📋 Image item found:", imageItem.type);
+      const clipboardItem = imageItem || fileItem;
+
+      if (clipboardItem) {
+        console.log("📋 Item found:", clipboardItem.type);
         e.preventDefault(); // Prevent default text paste
 
         // Convert clipboard item to file
-        const file = imageItem.getAsFile();
+        const file = clipboardItem.getAsFile();
         if (file) {
           console.log(
             "📋 File created from clipboard:",
@@ -2415,39 +2493,42 @@ export const useChatPageLogic = (
             file.size
           );
 
-          // Clear any existing selections and clipboard image when pasting new image
+          // Clear any existing selections and clipboard image when pasting new item
           setSelectedImages([]);
           setSelectedAssets([]);
           setClipboardImage(null);
 
-          // Store the new clipboard image temporarily
-          const clipboardImageFile = new File(
+          // Store the new clipboard file temporarily
+          const clipboardFile = new File(
             [file],
-            `clipboard-${Date.now()}.png`,
+            file.type === "application/pdf" 
+              ? `clipboard-${Date.now()}.pdf`
+              : `clipboard-${Date.now()}.png`,
             {
-              type: imageItem.type,
+              type: clipboardItem.type,
             }
           );
 
           console.log(
-            "📋 Clipboard image file created:",
-            clipboardImageFile.name
+            "📋 Clipboard file created:",
+            clipboardFile.name,
+            clipboardFile.type
           );
 
-          // Store the clipboard image in state
-          setClipboardImage(clipboardImageFile);
+          // Store the clipboard file in state
+          setClipboardImage(clipboardFile);
 
-          // Show category selection for clipboard image
+          // Show category selection for clipboard file
           setShowUploadMenu(true);
 
-          console.log("📋 Clipboard image state set and menu opened");
+          console.log("📋 Clipboard file state set and menu opened");
         } else {
           console.log("❌ Failed to get file from clipboard item");
         }
       } else {
-        console.log("📋 No image item found in clipboard");
+        console.log("📋 No image or PDF item found in clipboard");
       }
-      // For non-image content, let the default paste behavior happen
+      // For non-image/PDF content, let the default paste behavior happen
     },
     [setClipboardImage, setShowUploadMenu, setSelectedImages, setSelectedAssets]
   );
