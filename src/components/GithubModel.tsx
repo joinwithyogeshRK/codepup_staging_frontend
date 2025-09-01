@@ -104,6 +104,8 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
       }
       
       const data: { githubRepourl?: string } = await res.json();
+      console.log("PROJECT GITHUB URL -->", data);
+      
       if (data.githubRepourl) {
         setRepoUrl(data.githubRepourl);
         setProjectConnected(true);
@@ -395,7 +397,7 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
                     <button
                       onClick={() => handleProjectSubmit(false)}
                       disabled={isConnectingProject || !githubConnected}
-                      className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition ${
+                      className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition hover:cursor-pointer ${
                         !githubConnected || isConnectingProject
                           ? 'bg-gray-400 cursor-not-allowed text-white'
                           : 'bg-gray-900 text-white hover:bg-black'

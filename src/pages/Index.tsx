@@ -1527,6 +1527,7 @@ const Index = () => {
           );
           
           const fetchedProjects = projectsResponse.data;
+          console.log("🔍 Fetched projects:", fetchedProjects);
           // Ensure we have an array of projects
           if (!Array.isArray(fetchedProjects)) {
             console.error("❌ Projects response is not an array:", fetchedProjects);
@@ -2057,12 +2058,7 @@ const Index = () => {
                             <Settings className="size-icon-medium text-blue-600" />
                             Design Process
                           </h3>
-                          <div className="flex items-center gap-2">
-                            <div className="text-sm text-slate-600">
-                              Step: {currentStep}
-                            </div>
-                            
-                          </div>
+                          
                         </div>
                       </div>
 
