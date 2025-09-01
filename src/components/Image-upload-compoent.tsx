@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Upload, ImageIcon, FileText } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
+import PdfPreview from "./pdfpreview";
 
 // Use the most reliable CDN approach
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
@@ -21,6 +22,7 @@ const ImageUploadSection = ({
   showToast
 }: ImageUploadSectionProps) => {
   const [isProcessingPdf, setIsProcessingPdf] = useState(false);
+  const [pdfGroups, setPdfGroups] = useState<{[key: string]: File[]}>({});
 
   // Function to extract images from PDF
   const extractImagesFromPdf = async (pdfFile: File) => {
@@ -78,11 +80,17 @@ const ImageUploadSection = ({
 
         console.log(`✅ Page ${pageNum} converted to blob, size:`, blob.size);
 
-        // Create a File object from the blob
+        // Create a File object from the blob with PDF metadata
         const imageFile = new File([blob], `${pdfFile.name}-page-${pageNum}.png`, {
           type: 'image/png',
           lastModified: Date.now()
         });
+        
+        // Add custom property to identify this as a PDF-derived image
+        (imageFile as any).originalPdfName = pdfFile.name;
+        (imageFile as any).pageNumber = pageNum;
+        (imageFile as any).totalPages = pdf.numPages;
+        
         extractedImages.push(imageFile);
         console.log(`✅ Page ${pageNum} added as image file`);
       }
@@ -132,10 +140,8 @@ const ImageUploadSection = ({
 
       let allImageFiles = [...imageFiles];
 
-      // Process PDF files if any
+      // Process PDF files if any - CONVERT TO IMAGES
       if (pdfFiles.length > 0) {
-        showToast(`Processing ${pdfFiles.length} PDF file(s)...`, 'success');
-        
         for (const pdfFile of pdfFiles) {
           // Check file size (3.75MB limit)
           if (pdfFile.size > 3.75 * 1024 * 1024) {
@@ -143,8 +149,17 @@ const ImageUploadSection = ({
             continue;
           }
 
-          const extractedImages = await extractImagesFromPdf(pdfFile as File);
-          allImageFiles = [...allImageFiles, ...extractedImages];
+          // Extract images from PDF
+          const extractedImages = await extractImagesFromPdf(pdfFile);
+          if (extractedImages.length > 0) {
+            // Group the images by PDF name for preview purposes
+            setPdfGroups(prev => ({
+              ...prev,
+              [pdfFile.name]: extractedImages
+            }));
+            
+            allImageFiles.push(...extractedImages);
+          }
         }
       }
 
@@ -188,6 +203,43 @@ const ImageUploadSection = ({
     [setSelectedImages, showToast]
   );
 
+  // Helper function to group images by their original PDF
+  const getImageGroups = () => {
+    const groups: {[key: string]: File[]} = {};
+    const standaloneImages: File[] = [];
+
+    selectedImages.forEach(image => {
+      const originalPdfName = (image as any).originalPdfName;
+      if (originalPdfName) {
+        if (!groups[originalPdfName]) {
+          groups[originalPdfName] = [];
+        }
+        groups[originalPdfName].push(image);
+      } else {
+        standaloneImages.push(image);
+      }
+    });
+
+    return { groups, standaloneImages };
+  };
+
+  const removePdfGroup = (pdfName: string) => {
+    setSelectedImages(prev => 
+      prev.filter(image => (image as any).originalPdfName !== pdfName)
+    );
+    setPdfGroups(prev => {
+      const updated = { ...prev };
+      delete updated[pdfName];
+      return updated;
+    });
+  };
+
+  const removeStandaloneImage = (index: number) => {
+    const { standaloneImages } = getImageGroups();
+    const imageToRemove = standaloneImages[index];
+    setSelectedImages(prev => prev.filter(img => img !== imageToRemove));
+  };
+
   return (
     <div className="image-upload-section">
       <label className="image-upload-label">
@@ -230,9 +282,9 @@ const ImageUploadSection = ({
                     : "Click to upload images or PDFs"}
                 </p>
                 <p className="image-upload-hint">
-                  Images: PNG, JPG, GIF | PDFs: max 5 pages, converted to images
+                  Images: PNG, JPG, GIF | PDFs: converted to images
                   <br />
-                  Up to 3.75MB each (max 5 images total)
+                  Up to 3.75MB each (max 5 files total)
                 </p>
               </>
             )}
@@ -243,33 +295,46 @@ const ImageUploadSection = ({
       {/* Selected images preview */}
       {selectedImages.length > 0 && (
         <div className="image-preview-container">
-          {selectedImages.map((image: File, index: number) => (
-            <div key={index} className="image-preview-item">
-              <img
-                src={URL.createObjectURL(image)}
-                alt={`Preview ${index + 1}`}
-                className="w-full h-full object-cover rounded-lg"
-              />
-              <button
-                onClick={() =>
-                  setSelectedImages((prev: File[]) =>
-                    prev.filter((_: File, i: number) => i !== index)
-                  )
-                }
-                className="image-preview-remove"
-                disabled={isProcessingPdf}
-              >
-                ×
-              </button>
-              {/* Show if image was extracted from PDF */}
-              {image.name.includes('-page-') && (
-                <div className="absolute bottom-1 left-1 bg-blue-600 text-white text-xs px-1 rounded">
-                  <FileText className="inline w-3 h-3 mr-1" />
-                  PDF
-                </div>
-              )}
-            </div>
-          ))}
+          {(() => {
+            const { groups, standaloneImages } = getImageGroups();
+            
+            return (
+              <>
+                {/* Show PDF groups using your existing PdfPreview component */}
+                {Object.entries(groups).map(([pdfName, images]) => {
+                  // Create a mock PDF file object for the PdfPreview component
+                  const mockPdfFile = new File([], pdfName, { type: 'application/pdf' });
+                  
+                  return (
+                    <PdfPreview 
+                      key={pdfName}
+                      file={mockPdfFile} 
+                      onRemove={() => removePdfGroup(pdfName)}
+                      size="medium"
+                    />
+                  );
+                })}
+                
+                {/* Show standalone images normally */}
+                {standaloneImages.map((image: File, index: number) => (
+                  <div key={`standalone-${index}`} className="image-preview-item">
+                    <img
+                      src={URL.createObjectURL(image)}
+                      alt={`Preview ${index + 1}`}
+                      className="w-full h-full object-cover rounded-lg"
+                    />
+                    <button
+                      onClick={() => removeStandaloneImage(index)}
+                      className="image-preview-remove"
+                      disabled={isProcessingPdf}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </>
+            );
+          })()}
         </div>
       )}
     </div>
