@@ -1239,7 +1239,31 @@ const selectUploadMode = useCallback(
         }
 
         console.log(`📂 Processed project:`, project);
-        console.log(`🔗 Deployment URL:`, deploymentUrl);
+        console.log(`🔗 Initial deployment URL (container/object):`, deploymentUrl);
+
+        // Try to prefer latest deploymentUrl from canonical project endpoint if available
+        let preferredDeploymentUrl = deploymentUrl?.trim() || "";
+        try {
+          const token2 = await getToken();
+          const detailsResp = await axios.get(`${baseUrl}/api/projects/${projId}`, {
+            headers: { Authorization: `Bearer ${token2}` },
+          });
+          const details = detailsResp?.data;
+          const latestUrl = (details && typeof details === 'object' && details.deploymentUrl) ? String(details.deploymentUrl).trim() : "";
+          if (latestUrl) {
+            preferredDeploymentUrl = latestUrl;
+            // Merge additional details into project object if missing
+            project = {
+              ...project,
+              ...details,
+              deploymentUrl: latestUrl,
+            } as Project;
+            console.log("🔄 Updated project from details endpoint with latest deploymentUrl:", latestUrl);
+          }
+        } catch (e) {
+          // Non-fatal: keep initial URL
+          console.log("ℹ️ Could not fetch project details; using initial URL.");
+        }
 
         setCurrentProject(project);
         setCurrentProjectInfo({
@@ -1248,15 +1272,14 @@ const selectUploadMode = useCallback(
           isVerified: true,
         });
 
-        if (deploymentUrl && deploymentUrl.trim().length > 0) {
-          const trimmedUrl = deploymentUrl.trim();
-          console.log("✅ Setting preview URL:", trimmedUrl);
-          setPreviewUrl(trimmedUrl);
+        if (preferredDeploymentUrl && preferredDeploymentUrl.length > 0) {
+          console.log("✅ Setting preview URL (preferred):", preferredDeploymentUrl);
+          setPreviewUrl(preferredDeploymentUrl);
           setProjectStatus("ready");
           setCanModify(true);
           console.log(
             "🔧 ✅ Setting canModify to TRUE for project with URL:",
-            trimmedUrl
+            preferredDeploymentUrl
           );
         } else {
           setProjectStatus("idle");

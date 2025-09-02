@@ -2433,7 +2433,8 @@ const Index = () => {
               </>
             )}
 
-            {/* Projects Section */}
+            {/* Projects Section - hidden when a project type is selected */}
+            {selectedProjectType === null && (    
             <motion.div
               initial={{ y: 50, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -2519,7 +2520,7 @@ const Index = () => {
                   <h3 className="projects-empty-title">No projects yet</h3>
                 </motion.div>
               )}
-            </motion.div>
+            </motion.div>)}
           </SignedIn>
 
           {/* Message for signed out users */}
