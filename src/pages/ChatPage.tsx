@@ -680,9 +680,9 @@ return (
                         <img 
                           src="/favicon.ico" 
                           alt="Codepup" 
-                          className="w-7 h-7 rounded-sm"
+                          className="w-4 h-4 rounded-sm block"
                         />
-                        <span className="text-strong text-sm font-medium">Codepup</span>
+                        <span className="text-strong text-sm font-medium leading-none -mb-0.5">Codepup</span>
                       </div>
                     )}
                     
@@ -806,7 +806,7 @@ return (
         )}
       </div>
       {/* Input Area */}
-      <div className="p-4 bg-[#f5f8fb]">
+      <div className="chat-input-area">
         {((uploadMode === "images" && selectedImages.length > 0) ||
           (uploadMode === "docs" && selectedImages.length > 0) ||
           (uploadMode === "assets" && selectedAssets.length > 0)) && (

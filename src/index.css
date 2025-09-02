@@ -2105,6 +2105,11 @@
   position: relative;
 }
 
+.chat-input-area {
+  padding: 1rem; 
+  background: #f5f8fb;
+}
+
 .chat-input-field-section {
   padding: 0.25rem 0.75rem 0rem 0.75rem;
 }
@@ -2246,4 +2251,3 @@
     margin-right: auto;
   }
 }
-
