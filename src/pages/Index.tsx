@@ -1419,17 +1419,8 @@ const Index = () => {
           try {
             // Check if there's an active session for this project
             const token = await getToken();
-            const response = await axios.get(
-              `${BASE_URL}/api/conversation/project-status?projectId=${projectId}`,
-              {
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                },
-              }
-            );
             return {
-              projectId,
-              sessionInfo: response.data as SessionInfo,
+              projectId
             };
           } catch (error) {
             // If no session exists for this project, that's okay
