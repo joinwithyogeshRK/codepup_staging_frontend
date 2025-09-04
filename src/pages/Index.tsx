@@ -15,6 +15,8 @@ import {
   UserButton,
   useAuth,
 } from "@clerk/clerk-react";
+import Credit from "../components/Credit";
+import RewardModal from "../components/RewardModal";
 import ProjectTypeSelector from "../components/options";
 import ExpandableDesignPreview from "./design-preview";
 import { motion, AnimatePresence } from "motion/react";
@@ -759,6 +761,15 @@ const Index = () => {
   const { user: clerkUser, isLoaded } = useUser();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { getToken } = useAuth();
+  const [credits, setCredits] = useState<number | null>(null);
+  const [rewardQueue, setRewardQueue] = useState<React.ReactNode[]>([]);
+  const [activeReward, setActiveReward] = useState<React.ReactNode | null>(null);
+  const [creditsPayload, setCreditsPayload] = useState<any | null>(null);
+  const [userPayload, setUserPayload] = useState<any | null>(null);
+  const [rewardsEvaluated, setRewardsEvaluated] = useState<boolean>(false);
+  const [didSyncUser, setDidSyncUser] = useState<boolean>(false);
+  const [creditsRetryCount, setCreditsRetryCount] = useState<number>(0);
+  const MAX_CREDITS_RETRIES = 5;
   // Load Supabase config from localStorage on mount
   useEffect(() => {
     const stored = localStorage.getItem("supabaseConfig");
@@ -816,6 +827,31 @@ const Index = () => {
       setBackendStatus("limited");
     }
   }, []);
+
+  // Fetch credits for navbar on start and expose total
+  const fetchCredits = useCallback(async () => {
+    try {
+      if (!clerkUser) return;
+      const token = await getToken();
+      const resp = await fetch(`${BASE_URL}/api/credits/getUserCredits`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ clerkId: clerkUser.id }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const total = typeof data === 'object' && data !== null ? (data.total as number | undefined) : undefined;
+      const value = typeof total === 'number' ? total : 0;
+      console.log("💳 Credits (Index) fetched:", data, "=> total:", value);
+      setCredits(value);
+      setCreditsPayload(data);
+    } catch (e) {
+      // keep silent in UI
+    }
+  }, [clerkUser, getToken]);
 
   // Handle image selection
   const handleImageSelect = useCallback(
@@ -1446,6 +1482,8 @@ const Index = () => {
             "✅ User created/updated successfully:",
             userResponse.data
           );
+          // Store raw response data for reward evaluation (UI only)
+          setUserPayload((userResponse as any).data);
         } catch (userError) {
           console.error("❌ User creation failed:", userError);
           if (axios.isAxiosError(userError)) {
@@ -1476,6 +1514,8 @@ const Index = () => {
                 name: userData.name,
                 phoneNumber: userData.phoneNumber,
                 profileImage: userData.profileImage,
+                newUser: false,
+                updatedAt: new Date().toISOString(),
               },
             };
           } else {
@@ -1490,6 +1530,7 @@ const Index = () => {
                   },
                 }
               );
+              setUserPayload((userResponse as any).data);
             } catch (fetchError) {
               console.error("❌ Could not fetch existing user:", fetchError);
               if (axios.isAxiosError(fetchError)) {
@@ -1511,6 +1552,7 @@ const Index = () => {
           ...userResponse.data,
           profileImage: userResponse.data.profileImage || undefined,
         });
+        setDidSyncUser(true);
 
 
         // Fetch user's projects
@@ -1616,6 +1658,88 @@ const Index = () => {
   useEffect(() => {
     checkBackendCapabilities();
   }, [checkBackendCapabilities]);
+
+  // Fetch credits on entry
+  useEffect(() => {
+    if (isLoaded && clerkUser) {
+      fetchCredits();
+    }
+  }, [isLoaded, clerkUser, fetchCredits]);
+
+  // Evaluate rewards only after user sync is completed and credits payload is available
+  useEffect(() => {
+    if (rewardsEvaluated) return;
+    if (!didSyncUser) return;
+    if (!userPayload || !creditsPayload) return;
+
+    const u: any = userPayload;
+    const c: any = creditsPayload;
+
+    // Guard: if user is new and credits.signup not yet reflected, poll credits before showing modal
+    if (u?.newUser && typeof c?.signup === 'number' && c.signup <= 0 && creditsRetryCount < MAX_CREDITS_RETRIES) {
+      setTimeout(() => {
+        fetchCredits();
+        setCreditsRetryCount((prev) => prev + 1);
+      }, 800);
+      return; // do NOT mark evaluated yet
+    }
+
+    const queue: React.ReactNode[] = [];
+    if (u && typeof u === 'object') {
+      if (u.newUser) {
+        if (c && typeof c === 'object' && typeof c.signup === 'number') {
+          queue.push(
+            <>
+              🎉 Welcome to <span className="font-semibold text-blue-600">CodePup AI</span>!<br />
+              Congrats! You’ve received {" "}
+              <span className="font-bold text-green-600">{c.signup} tokens</span> as signup bonus.
+            </>
+          );
+        }
+        if (c && typeof c === 'object' && typeof c.daily === 'number' && c.daily > 0) {
+          queue.push(
+            <>
+              ✨ Congratulations! You are awarded {" "}
+              <span className="font-bold text-green-600">{c.daily} tokens</span> as your daily login bonus.
+            </>
+          );
+        }
+      } else if (u.updatedAt) {
+        const updatedAtUtc = new Date(u.updatedAt);
+        const nowUtc = new Date();
+        const d1 = Date.UTC(updatedAtUtc.getUTCFullYear(), updatedAtUtc.getUTCMonth(), updatedAtUtc.getUTCDate());
+        const d2 = Date.UTC(nowUtc.getUTCFullYear(), nowUtc.getUTCMonth(), nowUtc.getUTCDate());
+        if (d1 !== d2 && c && typeof c === 'object' && typeof c.daily === 'number' && c.daily > 0) {
+          queue.push(
+            <>
+              ✨ Congratulations! You are awarded {" "}
+              <span className="font-bold text-green-600">{c.daily} tokens</span> as your daily login bonus.
+            </>
+          );
+        }
+      }
+    }
+    if (queue.length > 0) {
+      setRewardQueue(queue);
+      setActiveReward(queue[0]);
+    }
+    setRewardsEvaluated(true);
+  }, [userPayload, creditsPayload, rewardsEvaluated, didSyncUser, creditsRetryCount, fetchCredits]);
+
+  // Separate polling: after user sync, if brand-new user and credits not ready (total === 0) try a few times to refresh top-right credits
+  useEffect(() => {
+    if (!didSyncUser) return;
+    if (!userPayload?.newUser) return; // only for new users
+    if (creditsRetryCount >= MAX_CREDITS_RETRIES) return;
+    const total = typeof credits === 'number' ? credits : null;
+    if (total === 0) {
+      const t = setTimeout(() => {
+        fetchCredits();
+        setCreditsRetryCount((prev) => prev + 1);
+      }, 800);
+      return () => clearTimeout(t);
+    }
+  }, [didSyncUser, userPayload?.newUser, credits, creditsRetryCount, fetchCredits]);
 
   // Refresh session data periodically (only if session support is available)
   useEffect(() => {
@@ -1985,6 +2109,10 @@ const Index = () => {
             </motion.div>
           </SignedOut>
           <SignedIn>
+            {/* Credits before account menu */}
+            <div className="mr-2">
+              <Credit value={credits} />
+            </div>
             <UserButton
               appearance={{
                 elements: {
@@ -2549,6 +2677,20 @@ const Index = () => {
         onSubmit={handleSupabaseConfigSubmit}
         initialConfig={supabaseConfig || {}}
       />
+
+      {/* Reward Modal Queue */}
+      {activeReward && (
+        <RewardModal
+          message={activeReward}
+          onClose={() => {
+            setRewardQueue((prev) => {
+              const [, ...rest] = prev;
+              setActiveReward(rest[0] || null);
+              return rest;
+            });
+          }}
+        />
+      )}
 
       {/* Expandable Design Preview Modal */}
       <ExpandableDesignPreview

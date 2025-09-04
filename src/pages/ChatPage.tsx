@@ -36,13 +36,15 @@ import {
   File
 } from "lucide-react";
 import { StreamingCodeDisplay, FileCompletionTracker } from "./streaming";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth, UserButton } from "@clerk/clerk-react";
 import { useChatPageState, useChatPageLogic } from "../hooks/chatpage_hooks";
 import { v4 as uuidv4 } from "uuid";
 import CopyLinkButton from "../components/CopyToClip";
 import type { ContextValue } from "../types/index";
 import { WorkflowStateManager } from "../utils/workflowStateManager";
 import GitHubModel from "../components/GithubModel";
+import Credit from "../components/Credit";
+import RewardModal from "../components/RewardModal";
 // Close upload menu when clicking outside
 
 const ChatPage: React.FC = () => {
@@ -77,6 +79,11 @@ const ChatPage: React.FC = () => {
   // Hover state for clipboard menu synchronization
   const [hoveredOption, setHoveredOption] = useState<'images' | 'assets' | null>(null);
 
+  // Insufficient credits modal state
+  const [insufficientOpen, setInsufficientOpen] = useState(false);
+  const [insufficientMessage, setInsufficientMessage] = useState<React.ReactNode | null>(null);
+  const lastGenInsufficientIdRef = useRef<string | null>(null);
+
   const {
     // State
     messages,
@@ -84,6 +91,7 @@ const ChatPage: React.FC = () => {
     isLoading,
     previewUrl,
     error,
+    credits,
     projectStatus,
     isStreamingResponse,
     isServerHealthy,
@@ -204,6 +212,83 @@ handleClipboardKeyDown,
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [showUploadMenu, setShowUploadMenu, clipboardImage, setClipboardImage, setClipboardSelectedOption, setHoveredOption]);
+
+  // Watch streaming events for insufficient credits (modification path)
+  useEffect(() => {
+    if (streamingData?.type === "error") {
+      const details = (streamingData as any)?.details as string | undefined;
+      if (typeof details === "string" && details.toLowerCase().includes("insufficient credits")) {
+        // Try to extract have/need numbers
+        const needMatch = details.match(/need\s+(\d+)/i);
+        const haveMatch = details.match(/have\s+(\d+)/i);
+        const need = needMatch ? Number(needMatch[1]) : undefined;
+        const have = haveMatch ? Number(haveMatch[1]) : undefined;
+
+        const msg = (
+          <>
+            ⚠️ <span className="font-semibold text-red-600">Insufficient credits</span><br />
+            {typeof have === 'number' && typeof need === 'number' ? (
+              <>
+                You have {" "}
+                <span className="font-bold text-slate-900">{have}</span> tokens, need {" "}
+                <span className="font-bold text-slate-900">{need}</span> tokens.
+              </>
+            ) : (
+              <>You do not have enough tokens to perform this action.</>
+            )}
+            <div className="mt-3 text-sm text-slate-700 leading-relaxed">
+              Oops! you are out of balance! You can come back tomorrow to avail your daily credits or reach out to us at {" "}
+              <span className="font-medium text-blue-600 hover:underline">ask@codepup.ai</span>.
+            </div>
+          </>
+        );
+        setInsufficientMessage(msg);
+        setInsufficientOpen(true);
+      }
+    }
+  }, [streamingData]);
+
+  // Watch assistant messages for generation failure phrasing (no explicit error event)
+  useEffect(() => {
+    if (!messages || messages.length === 0) return;
+    const last = messages[messages.length - 1];
+    if (last?.type !== "assistant") return;
+    if (lastGenInsufficientIdRef.current === last.id) return;
+
+    const content = String(last.content || "");
+    if (
+      content.includes("Frontend Generation") &&
+      content.toLowerCase().includes("insufficient credits")
+    ) {
+      // Parse have/need
+      const needMatch = content.match(/need\s+(\d+)/i);
+      const haveMatch = content.match(/have\s+(\d+)/i);
+      const need = needMatch ? Number(needMatch[1]) : undefined;
+      const have = haveMatch ? Number(haveMatch[1]) : undefined;
+
+      const msg = (
+        <>
+          ⚠️ <span className="font-semibold text-red-600">Insufficient credits</span><br />
+          {typeof have === 'number' && typeof need === 'number' ? (
+            <>
+              You have {" "}
+              <span className="font-bold text-slate-900">{have}</span> tokens, need {" "}
+              <span className="font-bold text-slate-900">{need}</span> tokens.
+            </>
+          ) : (
+            <>You do not have enough tokens to perform this action.</>
+          )}
+          <div className="mt-3 text-sm text-slate-700 leading-relaxed">
+            Oops! you are out of balance! You can come back tomorrow to avail your daily credits or reach out to us at {" "}
+            <span className="font-medium text-blue-600 hover:underline">ask@codepup.ai</span>.
+          </div>
+        </>
+      );
+      setInsufficientMessage(msg);
+      setInsufficientOpen(true);
+      lastGenInsufficientIdRef.current = last.id;
+    }
+  }, [messages]);
 
   // Add keyboard listener when clipboard menu is open
   useEffect(() => {
@@ -499,50 +584,53 @@ useEffect(() => {
     isServerHealthy !== false;
 
 return (
-  <div className="w-full bg-app chat-layout">
-    {/* Chat Section - 25% width */}
-    <div className="sidebar">
-      <div className="header-bar">
-        <div className="flex items-center justify-between w-full">
-          <div>
-            <a
-              href="/"
-              className="text-xl font-semibold text-strong flex items-center gap-2"
-            >
-              <img
-                src="/favicon.ico"
-                alt="CodePup Logo"
-                className="w-8 h-8 object-contain"
-              />
-              CodePup
-            </a>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={clearConversation}
-                className="icon-btn"
-                title="Clear conversation"
-              >
-                <RefreshCw className="w-4 h-4" />
-              </button>
-
-              {isServerHealthy === false && (
-                <button
-                  onClick={retryConnection}
-                  disabled={isRetrying}
-                  className="icon-btn-danger"
-                  title="Retry connection"
+  <>
+    <div className="w-full bg-app chat-layout">
+            {/* Chat Section - 25% width */}
+        <div className="sidebar">
+          <div className="header-bar">
+            <div className="flex items-center justify-between w-full">
+              <div>
+                <a
+                  href="/"
+                  className="text-xl font-semibold text-strong flex items-center gap-2"
                 >
-                  {isRetrying ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
+                  <img
+                    src="/favicon.ico"
+                    alt="CodePup Logo"
+                    className="w-8 h-8 object-contain"
+                  />
+                  CodePup
+                </a>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={clearConversation}
+                    className="icon-btn"
+                    title="Clear conversation"
+                  >
                     <RefreshCw className="w-4 h-4" />
+                  </button>
+
+                  {isServerHealthy === false && (
+                    <button
+                      onClick={retryConnection}
+                      disabled={isRetrying}
+                      className="icon-btn-danger"
+                      title="Retry connection"
+                    >
+                      {isRetrying ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-4 h-4" />
+                      )}
+                    </button>
                   )}
-                </button>
-              )}
-            </div>
-          </div>
+                </div>
+                
+                
+              </div>
 
           {/* Deployment Status Bar */}
           {deployError && (
@@ -1292,14 +1380,14 @@ return (
               </button>
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             {/* GitHub Connect Button */}
             {projectStatus === "ready" && (
-              <div>
+              <div className="flex items-center">
                 <Dialog>
                   <DialogTrigger
                     aria-label="Connect GitHub"
-                    className="text-gray-800 hover:text-gray-900 transition-transform duration-200 hover:cursor-pointer hover:scale-105"
+                    className="flex items-center justify-center text-gray-800 hover:text-gray-900 transition-transform duration-200 hover:cursor-pointer hover:scale-105 rounded-md "
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="60" height="60" viewBox="0 0 72 72" className="w-13 h-13 fill-current">
                       <path d="M 36 12 C 22.745 12 12 22.745 12 36 C 12 49.255 22.745 60 36 60 C 49.255 60 60 49.255 60 36 C 60 22.745 49.255 12 36 12 z M 36 20 C 44.837 20 52 27.163 52 36 C 52 43.284178 47.128298 49.420174 40.46875 51.355469 C 40.198559 51.103128 39.941627 50.74363 39.953125 50.285156 C 39.980125 49.233156 39.953125 46.778953 39.953125 45.876953 C 39.953125 44.328953 38.972656 43.230469 38.972656 43.230469 C 38.972656 43.230469 46.654297 43.316141 46.654297 35.119141 C 46.654297 31.957141 45.003906 30.310547 45.003906 30.310547 C 45.003906 30.310547 45.872125 26.933953 44.703125 25.501953 C 43.393125 25.359953 41.046922 26.753297 40.044922 27.404297 C 40.044922 27.404297 38.457406 26.753906 35.816406 26.753906 C 33.175406 26.753906 31.587891 27.404297 31.587891 27.404297 C 30.586891 26.753297 28.239687 25.360953 26.929688 25.501953 C 25.760688 26.933953 26.628906 30.310547 26.628906 30.310547 C 26.628906 30.310547 24.974609 31.956141 24.974609 35.119141 C 24.974609 43.316141 32.65625 43.230469 32.65625 43.230469 C 32.65625 43.230469 31.782197 44.226723 31.693359 45.652344 C 31.180078 45.833418 30.48023 46.048828 29.8125 46.048828 C 28.2025 46.048828 26.978297 44.483766 26.529297 43.759766 C 26.086297 43.045766 25.178031 42.447266 24.332031 42.447266 C 23.775031 42.447266 23.503906 42.726922 23.503906 43.044922 C 23.503906 43.362922 24.285781 43.585781 24.800781 44.175781 C 25.887781 45.420781 25.866281 48.21875 29.738281 48.21875 C 30.196553 48.21875 31.021102 48.11542 31.677734 48.025391 C 31.674106 48.90409 31.663893 49.74536 31.677734 50.285156 C 31.688158 50.700354 31.476914 51.032045 31.236328 51.279297 C 24.726159 49.25177 20 43.177886 20 36 C 20 27.163 27.163 20 36 20 z"></path>
@@ -1314,11 +1402,11 @@ return (
             )}
             
             {/* Deploy Button */}
-            <div className="relative">
+            <div className="relative flex items-center">
               <button
                 onClick={handleDeploy}
                 disabled={!canDeploy || isDeploying}
-                className={`btn p-1.5 ${
+                className={`btn p-1.5 h-8 flex items-center justify-center ${
                   canDeploy && !isDeploying
                     ? "btn-success"
                     : deploymentUrl
@@ -1338,19 +1426,19 @@ return (
                 }
               >
                 {isDeploying ? (
-                  <div className="hover:cursor-pointer flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <Loader2 className="w-3 h-3 animate-spin" />
-                    Publish...
+                    <span className="text-xs">Publish...</span>
                   </div>
                 ) : deploymentUrl ? (
-                  <div className="hover:cursor-pointer flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <CheckCircle className="w-3 h-3" />
-                    Live
+                    <span className="text-xs">Live</span>
                   </div>
                 ) : (
-                  <div className="hover:cursor-pointer flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <Rocket className="w-3 h-3" />
-                    Publish
+                    <span className="text-xs">Publish</span>
                   </div>
                 )}
               </button>
@@ -1369,19 +1457,45 @@ return (
               )}
             </div>
             
-            <CopyLinkButton link={shareAbleUrl}/>
-            
-            {previewUrl && (
-              <a
-                href={previewUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs md-link transition-colors flex items-center gap-1"
-              >
-                <ExternalLink className="w-3 h-3" />
-                Open in new tab
-              </a>
+            {/* Copy Link Button */}
+            {shareAbleUrl && (
+              <div className="flex items-center">
+                <CopyLinkButton link={shareAbleUrl}/>
+              </div>
             )}
+            
+            {/* Open in New Tab Link */}
+            {previewUrl && (
+              <div className="flex items-center">
+                <a
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center w-8 h-8 text-primary hover:text-primary-dark transition-colors rounded-md hover:bg-primary-subtle"
+                  title="Open in new tab"
+                >
+                  <ExternalLink className="w-5 h-5 text-primary hover:scale-105 transition-transform duration-200" />
+                </a>
+              </div>
+            )}
+            
+            {/* Credits Indicator */}
+            <div className="flex items-center">
+              <Credit value={credits} />
+            </div>
+            
+            {/* Account Menu - Top Right */}
+            <div className="flex items-center">
+              <UserButton
+                appearance={{
+                  elements: {
+                    avatarBox: "w-8 h-8",
+                    userButtonPopoverCard: "bg-white border-slate-300",
+                    userButtonPopoverText: "text-slate-800",
+                  },
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -1699,6 +1813,18 @@ return (
       </div>
     </div>
   </div>
+    {/* Insufficient credits modal */}
+    {insufficientOpen && (
+      <RewardModal
+        message={insufficientMessage || (
+          <>
+            ⚠️ <span className="font-semibold text-red-600">Insufficient credits</span>
+          </>
+        )}
+        onClose={() => setInsufficientOpen(false)}
+      />
+    )}
+  </>
 );
 };
 

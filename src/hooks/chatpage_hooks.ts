@@ -94,6 +94,10 @@ const [showDocsInput, setShowDocsInput] = useState(false);
     isVerified: false,
   });
 
+  // Credits state - centralized place to store user's credits
+  // NOTE: Real API wiring is done in useChatPageLogic via fetchCredits().
+  const [credits, setCredits] = useState<number | null>(null);
+
   return {
     // Basic states
     messages,
@@ -116,6 +120,9 @@ const [showDocsInput, setShowDocsInput] = useState(false);
     setIsRetrying,
     currentProject,
     setCurrentProject,
+    // Credits
+    credits,
+    setCredits,
 showDocsInput,
   setShowDocsInput,
     // NEW: Add project scope to return
@@ -268,6 +275,8 @@ export const useChatPageLogic = (
     setHasUserStopped,
     clipboardSelectedOption,
     setClipboardSelectedOption,
+    // credits
+    setCredits,
   } = state;
 
   // Refs
@@ -297,6 +306,31 @@ export const useChatPageLogic = (
   } = (location.state as LocationState) || {};
 
   const baseUrl = import.meta.env.VITE_BASE_URL;
+  
+  // Centralized credits fetcher
+  // NOTE: Replace the endpoint/shape with your real API.
+  // Current dummy endpoint: GET `${BASE_URL}/api/credit` with Bearer auth
+  const fetchCredits = useCallback(async () => {
+    try {
+      const token = await getToken();
+      const resp = await fetch(`${baseUrl}/api/credits/getUserCredits`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ clerkId }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const total = typeof data === 'object' && data !== null ? (data.total as number | undefined) : undefined;
+      const creditsValue = typeof total === 'number' ? total : 0;
+      console.log("💳 Credits fetched (hooks):", data, "=> total:", creditsValue);
+      setCredits(creditsValue);
+    } catch (e) {
+      console.warn("Failed to fetch credits");
+    }
+  }, [baseUrl, getToken, setCredits, clerkId]);
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, []);
@@ -381,6 +415,9 @@ const sendModificationRequest = useCallback(
     assets: File[] = []
   ) => {
     if (!projectId || !modificationPrompt.trim()) return;
+
+    // Credits: refresh/authorize before modification
+    fetchCredits();
 
     setIsModifying(true);
     setIsStreamingModification(true);
@@ -560,6 +597,9 @@ const sendModificationRequest = useCallback(
                 };
                 setMessages((prev) => [...prev, successMessage]);
 
+                // Refresh credits after successful modification
+                fetchCredits();
+
                 // Optional: Log the modification details for debugging
                 if (eventData.data?.modificationDetails) {
                   console.log("🔧 Modification Details:", {
@@ -574,6 +614,8 @@ const sendModificationRequest = useCallback(
                 setIsStreamingModification(false);
                 setIsModifying(false);
                 setError(eventData.error || "Modification failed");
+                // Refresh credits after failed modification
+                fetchCredits();
               }
             } catch (e) {
               console.warn("Error parsing streaming data:", e);
@@ -586,6 +628,8 @@ const sendModificationRequest = useCallback(
       setError("Failed to apply modification");
       setIsStreamingModification(false);
       setIsModifying(false);
+      // Refresh credits after modification failure
+      fetchCredits();
     }
   },
   [
@@ -601,6 +645,7 @@ const sendModificationRequest = useCallback(
     setError,
     setPreviewUrl,
     setMessages,
+    fetchCredits,
   ]
 );
   // ENHANCED: Add function to control code stream visibility
@@ -1028,6 +1073,8 @@ const selectUploadMode = useCallback(
             ...prev,
             endTime: Date.now(),
           }));
+          // Refresh credits after generation completes
+          fetchCredits();
           break;
 
         case "result":
@@ -1095,6 +1142,9 @@ const selectUploadMode = useCallback(
                 setShowCodeStream(false);
               }
             }, 3000);
+
+            // Refresh credits after successful generation result
+            fetchCredits();
           }
           break;
 
@@ -1118,6 +1168,8 @@ const selectUploadMode = useCallback(
             isComplete: true,
             error: data.error || "Unknown error",
           });
+          // Refresh credits after failed generation
+          fetchCredits();
           break;
       }
     },
@@ -1145,6 +1197,7 @@ const selectUploadMode = useCallback(
       setCanModify,
       currentWorkflowStep,
       projectScope,
+      fetchCredits,
     ]
   );
 
@@ -1358,6 +1411,8 @@ const selectUploadMode = useCallback(
   const startStreamingFrontendGeneration = useCallback(
     async (projId: number) => {
       console.log(`🎨 Starting streaming ${projectScope} generation...`);
+      // Credits: refresh/authorize before starting generation
+      fetchCredits();
 
       setIsStreamingGeneration(true);
       setStreamingProgress(0);
@@ -1531,6 +1586,7 @@ const selectUploadMode = useCallback(
       setCurrentGeneratingFile,
       setShowCodeStream,
       projectScope,
+      fetchCredits,
     ] // 🔥 ADD projectScope to dependencies
   );
 
@@ -1541,6 +1597,8 @@ const selectUploadMode = useCallback(
       console.log(
         `🚀 Starting ${projectScope} workflow for project ${projId} with prompt: "${userPrompt}"`
       );
+      // Credits: refresh/authorize on workflow start
+      fetchCredits();
 
       // **CRITICAL FIX**: Check existing workflow state before starting
       const existingState = WorkflowStateManager.load(projId);
@@ -1999,6 +2057,7 @@ const selectUploadMode = useCallback(
       startStreamingFrontendGeneration,
       getWorkflowSteps,
       loadProject,
+      fetchCredits,
     ]
   );
 
@@ -2674,6 +2733,8 @@ const handlePaste = useCallback(
     hasInitialized.current = true;
 
     const initialize = async () => {
+      // Credits: fetch once on first entry to ChatPage
+      fetchCredits();
       console.log("🚀 ChatPage initialization started");
       console.log("🔍 Navigation state:", {
         fromWorkflow,
