@@ -60,17 +60,17 @@ const Credit: React.FC<CreditProps> = ({ value, className }) => {
   return (
     <div
       className={
-        `flex items-center gap-2 px-3 h-8 rounded-md border border-default bg-white/80 text-strong shadow-sm hover:bg-white transition-colors ${
+        `flex items-center gap-2 px-3 h-8 rounded-md bg-green-50 text-strong  transition-colors ${
           className || ""
         }`
       }
       title={error || "Available credits"}
     >
-      <Coins className="w-4 h-4 text-primary" />
+      <Coins className="w-5 h-5 text-yellow-500 " />
       {isLoading ? (
         <span className="text-xs text-muted">Loading...</span>
       ) : (
-        <span className="text-xs font-medium">{localValue ?? 0} credits</span>
+        <span className="text-xl font-medium ">{localValue ?? 0} </span>
       )}
     </div>
   );
