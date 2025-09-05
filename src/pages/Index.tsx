@@ -131,8 +131,6 @@ const BASE_URL = import.meta.env.VITE_BASE_URL;
 
 // Helper function to extract colors from design choices
 const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
-
-
   // Try to get colors from different possible sources
   const colors = {
     primary: designChoices.colorScheme?.primary,
@@ -147,7 +145,6 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
     designChoices.recommendedColors &&
     designChoices.recommendedColors.length > 0
   ) {
-
     colors.primary = colors.primary || designChoices.recommendedColors[0];
     colors.secondary = colors.secondary || designChoices.recommendedColors[1];
     colors.accent = colors.accent || designChoices.recommendedColors[2];
@@ -159,12 +156,10 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
     designChoices.allColorOptions &&
     designChoices.allColorOptions.length > 0
   ) {
-
     colors.primary = designChoices.allColorOptions[0];
     colors.secondary = designChoices.allColorOptions[1];
     colors.accent = designChoices.allColorOptions[2];
   }
-
 
   return colors;
 };
@@ -355,41 +350,32 @@ const ProjectCard = React.memo(
     const designChoices = useMemo(() => {
       try {
         if (project.description) {
-
           // Try to parse as JSON first
           try {
             const parsed = JSON.parse(project.description);
-
 
             // Check different possible structures
             let choices = null;
 
             if (parsed.structure?.designChoices) {
               choices = parsed.structure.designChoices;
-
             } else if (parsed.designChoices) {
               choices = parsed.designChoices;
-
             } else if (parsed.businessType || parsed.recommendedColors) {
               // Direct structure match
               choices = parsed;
-
             }
 
             if (choices) {
-
               return choices;
             }
-          } catch (parseError) {
-
-          }
+          } catch (parseError) {}
 
           // If JSON parsing fails, try to extract from text
           if (
             project.description.includes("businessType") ||
             project.description.includes("recommendedColors")
           ) {
-
             // Could add more sophisticated text parsing here if needed
           }
         }
@@ -763,7 +749,9 @@ const Index = () => {
   const { getToken } = useAuth();
   const [credits, setCredits] = useState<number | null>(null);
   const [rewardQueue, setRewardQueue] = useState<React.ReactNode[]>([]);
-  const [activeReward, setActiveReward] = useState<React.ReactNode | null>(null);
+  const [activeReward, setActiveReward] = useState<React.ReactNode | null>(
+    null
+  );
   const [creditsPayload, setCreditsPayload] = useState<any | null>(null);
   const [userPayload, setUserPayload] = useState<any | null>(null);
   const [rewardsEvaluated, setRewardsEvaluated] = useState<boolean>(false);
@@ -843,8 +831,11 @@ const Index = () => {
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
-      const total = typeof data === 'object' && data !== null ? (data.total as number | undefined) : undefined;
-      const value = typeof total === 'number' ? total : 0;
+      const total =
+        typeof data === "object" && data !== null
+          ? (data.total as number | undefined)
+          : undefined;
+      const value = typeof total === "number" ? total : 0;
       console.log("💳 Credits (Index) fetched:", data, "=> total:", value);
       setCredits(value);
       setCreditsPayload(data);
@@ -934,7 +925,7 @@ const Index = () => {
 
       try {
         const token = await getToken();
-        
+
         const updateResponse = await axios.put(
           `${BASE_URL}/api/projects/${projectId}`,
           {
@@ -994,7 +985,7 @@ const Index = () => {
             selectedProjectType ||
             "frontend"
         );
-        
+
         // Add project name for LLM processing
         const currentProject = projects.find((p) => p.id === projectId);
         if (currentProject?.name) {
@@ -1019,24 +1010,24 @@ const Index = () => {
 
         if (analyzeResponse.data.success) {
           let processedDesignChoices = analyzeResponse.data.designChoices;
-
+          console.log(processedDesignChoices);
           if (processedDesignChoices && !processedDesignChoices.colorScheme) {
             const extractedColors = extractColorsFromDesignChoices(
               processedDesignChoices
             );
             processedDesignChoices.colorScheme = extractedColors;
           }
-          
+
           // Update project name if LLM returned a new one, or use businessName as fallback
           let newProjectName = processedDesignChoices?.projectName;
-          
+
           if (!newProjectName && processedDesignChoices?.businessName) {
             // Convert businessName to lowercase with hyphens as fallback
             newProjectName = processedDesignChoices.businessName
               .toLowerCase()
-              .replace(/\s+/g, '-');
+              .replace(/\s+/g, "-");
           }
-          
+
           if (newProjectName && newProjectName !== currentProject?.name) {
             await updateProjectName(projectId, newProjectName);
           }
@@ -1284,8 +1275,6 @@ const Index = () => {
     [dbUser, supabaseConfig]
   );
 
-
-
   // Handle feedback submission
   const handleFeedbackSubmit = useCallback(
     async (feedback: string) => {
@@ -1306,7 +1295,7 @@ const Index = () => {
         const token = await getToken();
         // Get current project name for LLM processing
         const currentProject = projects.find((p) => p.id === currentProjectId);
-        
+
         const feedbackResponse = await axios.post(
           `${BASE_URL}/api/design/feedback`,
           {
@@ -1322,8 +1311,6 @@ const Index = () => {
           }
         );
 
-
-
         if (feedbackResponse.data.success) {
           // Process the design choices from the response
           let processedDesignChoices = feedbackResponse.data.designChoices;
@@ -1338,14 +1325,14 @@ const Index = () => {
 
           // Update project name if LLM returned a new one, or use businessName as fallback
           let newProjectName = processedDesignChoices?.projectName;
-          
+
           if (!newProjectName && processedDesignChoices?.businessName) {
             // Convert businessName to lowercase with hyphens as fallback
             newProjectName = processedDesignChoices.businessName
               .toLowerCase()
-              .replace(/\s+/g, '-');
+              .replace(/\s+/g, "-");
           }
-          
+
           if (newProjectName && newProjectName !== currentProject?.name) {
             await updateProjectName(currentProjectId, newProjectName);
           }
@@ -1420,7 +1407,7 @@ const Index = () => {
             // Check if there's an active session for this project
             const token = await getToken();
             return {
-              projectId
+              projectId,
             };
           } catch (error) {
             // If no session exists for this project, that's okay
@@ -1554,7 +1541,6 @@ const Index = () => {
         });
         setDidSyncUser(true);
 
-
         // Fetch user's projects
         setLoadingProjects(true);
         try {
@@ -1571,7 +1557,6 @@ const Index = () => {
             }
           );
 
-          
           const fetchedProjects = projectsResponse.data;
           console.log("🔍 Fetched projects:", fetchedProjects);
           // Ensure we have an array of projects
@@ -1598,8 +1583,10 @@ const Index = () => {
 
           // Filter out deleted projects on the client side
 
-          const activeProjects = fetchedProjects.filter(project => project.status !== 'deleted');
-          
+          const activeProjects = fetchedProjects.filter(
+            (project) => project.status !== "deleted"
+          );
+
           setProjects(activeProjects);
           setPage(1);
           setHasMoreProjects(activeProjects.length === 4);
@@ -1676,7 +1663,12 @@ const Index = () => {
     const c: any = creditsPayload;
 
     // Guard: if user is new and credits.signup not yet reflected, poll credits before showing modal
-    if (u?.newUser && typeof c?.signup === 'number' && c.signup <= 0 && creditsRetryCount < MAX_CREDITS_RETRIES) {
+    if (
+      u?.newUser &&
+      typeof c?.signup === "number" &&
+      c.signup <= 0 &&
+      creditsRetryCount < MAX_CREDITS_RETRIES
+    ) {
       setTimeout(() => {
         fetchCredits();
         setCreditsRetryCount((prev) => prev + 1);
@@ -1685,35 +1677,61 @@ const Index = () => {
     }
 
     const queue: React.ReactNode[] = [];
-    if (u && typeof u === 'object') {
+    if (u && typeof u === "object") {
       if (u.newUser) {
-        if (c && typeof c === 'object' && typeof c.signup === 'number') {
+        if (c && typeof c === "object" && typeof c.signup === "number") {
           queue.push(
             <>
-              🎉 Welcome to <span className="font-semibold text-blue-600">CodePup AI</span>!<br />
-              Congrats! You’ve received {" "}
-              <span className="font-bold text-green-600">{c.signup} tokens</span> as signup bonus.
+              🎉 Welcome to{" "}
+              <span className="font-semibold text-blue-600">CodePup AI</span>!
+              <br />
+              Congrats! You’ve received{" "}
+              <span className="font-bold text-green-600">
+                {c.signup} tokens
+              </span>{" "}
+              as signup bonus.
             </>
           );
         }
-        if (c && typeof c === 'object' && typeof c.daily === 'number' && c.daily > 0) {
+        if (
+          c &&
+          typeof c === "object" &&
+          typeof c.daily === "number" &&
+          c.daily > 0
+        ) {
           queue.push(
             <>
-              ✨ Congratulations! You are awarded {" "}
-              <span className="font-bold text-green-600">{c.daily} tokens</span> as your daily login bonus.
+              ✨ Congratulations! You are awarded{" "}
+              <span className="font-bold text-green-600">{c.daily} tokens</span>{" "}
+              as your daily login bonus.
             </>
           );
         }
       } else if (u.updatedAt) {
         const updatedAtUtc = new Date(u.updatedAt);
         const nowUtc = new Date();
-        const d1 = Date.UTC(updatedAtUtc.getUTCFullYear(), updatedAtUtc.getUTCMonth(), updatedAtUtc.getUTCDate());
-        const d2 = Date.UTC(nowUtc.getUTCFullYear(), nowUtc.getUTCMonth(), nowUtc.getUTCDate());
-        if (d1 !== d2 && c && typeof c === 'object' && typeof c.daily === 'number' && c.daily > 0) {
+        const d1 = Date.UTC(
+          updatedAtUtc.getUTCFullYear(),
+          updatedAtUtc.getUTCMonth(),
+          updatedAtUtc.getUTCDate()
+        );
+        const d2 = Date.UTC(
+          nowUtc.getUTCFullYear(),
+          nowUtc.getUTCMonth(),
+          nowUtc.getUTCDate()
+        );
+        if (
+          d1 !== d2 &&
+          c &&
+          typeof c === "object" &&
+          typeof c.daily === "number" &&
+          c.daily > 0
+        ) {
           queue.push(
             <>
-              ✨ Congratulations! You are awarded {" "}
-              <span className="font-bold text-green-600">{c.daily} tokens</span> as your daily login bonus.
+              ✨ Congratulations! You are awarded{" "}
+              <span className="font-bold text-green-600">{c.daily} tokens</span>{" "}
+              as your daily login bonus.
             </>
           );
         }
@@ -1724,14 +1742,21 @@ const Index = () => {
       setActiveReward(queue[0]);
     }
     setRewardsEvaluated(true);
-  }, [userPayload, creditsPayload, rewardsEvaluated, didSyncUser, creditsRetryCount, fetchCredits]);
+  }, [
+    userPayload,
+    creditsPayload,
+    rewardsEvaluated,
+    didSyncUser,
+    creditsRetryCount,
+    fetchCredits,
+  ]);
 
   // Separate polling: after user sync, if brand-new user and credits not ready (total === 0) try a few times to refresh top-right credits
   useEffect(() => {
     if (!didSyncUser) return;
     if (!userPayload?.newUser) return; // only for new users
     if (creditsRetryCount >= MAX_CREDITS_RETRIES) return;
-    const total = typeof credits === 'number' ? credits : null;
+    const total = typeof credits === "number" ? credits : null;
     if (total === 0) {
       const t = setTimeout(() => {
         fetchCredits();
@@ -1739,7 +1764,13 @@ const Index = () => {
       }, 800);
       return () => clearTimeout(t);
     }
-  }, [didSyncUser, userPayload?.newUser, credits, creditsRetryCount, fetchCredits]);
+  }, [
+    didSyncUser,
+    userPayload?.newUser,
+    credits,
+    creditsRetryCount,
+    fetchCredits,
+  ]);
 
   // Refresh session data periodically (only if session support is available)
   useEffect(() => {
@@ -1875,7 +1906,6 @@ const Index = () => {
           sessionInfo={projectSessions[project.id]}
           hasSessionSupport={hasSessionSupport}
           onPreviewDesign={(designChoices) => {
-            
             setSelectedDesignForPreview(designChoices);
             setShowDesignPreview(true);
           }}
@@ -2226,7 +2256,6 @@ const Index = () => {
                             <Settings className="size-icon-medium text-blue-600" />
                             Design Process
                           </h3>
-
                         </div>
                       </div>
 
@@ -2321,7 +2350,6 @@ const Index = () => {
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={() => {
-                            
                             setSelectedDesignForPreview(designChoices);
                             setShowDesignPreview(true);
                           }}
@@ -2553,93 +2581,94 @@ const Index = () => {
             )}
 
             {/* Projects Section - hidden when a project type is selected */}
-            {selectedProjectType === null && (    
-            <motion.div
-              initial={{ y: 50, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{
-                duration: 1,
-                ease: "easeOut",
-                delay: 1.8,
-              }}
-              className="projects-section"
-            >
-              <div className="projects-header">
-                <h2 className="projects-title">Your Projects</h2>
-                <div className="projects-stats">
-                  <div className="projects-stats-main">
-                    {projectStats.text}
-                    {projectStats.chatsText}
-                  </div>
-                  {projectStats.totalMessages > 0 && (
-                    <div className="projects-stats-sub">
-                      {projectStats.totalMessages} total messages
-                      {!hasSessionSupport && " (legacy)"}
+            {selectedProjectType === null && (
+              <motion.div
+                initial={{ y: 50, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{
+                  duration: 1,
+                  ease: "easeOut",
+                  delay: 1.8,
+                }}
+                className="projects-section"
+              >
+                <div className="projects-header">
+                  <h2 className="projects-title">Your Projects</h2>
+                  <div className="projects-stats">
+                    <div className="projects-stats-main">
+                      {projectStats.text}
+                      {projectStats.chatsText}
                     </div>
-                  )}
-                </div>
-              </div>
-
-              {loadingProjects ? (
-                <div className="projects-loading">
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{
-                      duration: 1,
-                      repeat: Infinity,
-                      ease: "linear",
-                    }}
-                    className="projects-loading-icon"
-                  />
-                </div>
-              ) : projects.length > 0 ? (
-                <>
-                  <div className="projects-grid">{memoizedProjectCards}</div>
-                  <div className="flex justify-center mt-4">
-                    {hasMoreProjects ? (
-                      <button
-                        onClick={handleLoadMoreProjects}
-                        disabled={loadingMoreProjects}
-                        className="btn hover:cursor-pointer text-primary-weak hover:text-blue-600"
-                      >
-                        {loadingMoreProjects ? "Loading..." : "Load More"}
-                      </button>
-                    ) : (
-                      projects.length > 0 && (
-                        <span className="text-muted text-sm">
-                          No more projects
-                        </span>
-                      )
+                    {projectStats.totalMessages > 0 && (
+                      <div className="projects-stats-sub">
+                        {projectStats.totalMessages} total messages
+                        {!hasSessionSupport && " (legacy)"}
+                      </div>
                     )}
                   </div>
-                  {hasSessionSupport && loadingSessions && (
-                    <div className="projects-sessions-loading">
-                      <motion.div
-                        animate={{ rotate: 360 }}
-                        transition={{
-                          duration: 1,
-                          repeat: Infinity,
-                          ease: "linear",
-                        }}
-                        className="projects-sessions-loading-icon"
-                      />
-                      <span className="projects-sessions-loading-text">
-                        Loading chat sessions...
-                      </span>
+                </div>
+
+                {loadingProjects ? (
+                  <div className="projects-loading">
+                    <motion.div
+                      animate={{ rotate: 360 }}
+                      transition={{
+                        duration: 1,
+                        repeat: Infinity,
+                        ease: "linear",
+                      }}
+                      className="projects-loading-icon"
+                    />
+                  </div>
+                ) : projects.length > 0 ? (
+                  <>
+                    <div className="projects-grid">{memoizedProjectCards}</div>
+                    <div className="flex justify-center mt-4">
+                      {hasMoreProjects ? (
+                        <button
+                          onClick={handleLoadMoreProjects}
+                          disabled={loadingMoreProjects}
+                          className="btn hover:cursor-pointer text-primary-weak hover:text-blue-600"
+                        >
+                          {loadingMoreProjects ? "Loading..." : "Load More"}
+                        </button>
+                      ) : (
+                        projects.length > 0 && (
+                          <span className="text-muted text-sm">
+                            No more projects
+                          </span>
+                        )
+                      )}
                     </div>
-                  )}
-                </>
-              ) : (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="projects-empty"
-                >
-                  <Code2 className="projects-empty-icon" />
-                  <h3 className="projects-empty-title">No projects yet</h3>
-                </motion.div>
-              )}
-            </motion.div>)}
+                    {hasSessionSupport && loadingSessions && (
+                      <div className="projects-sessions-loading">
+                        <motion.div
+                          animate={{ rotate: 360 }}
+                          transition={{
+                            duration: 1,
+                            repeat: Infinity,
+                            ease: "linear",
+                          }}
+                          className="projects-sessions-loading-icon"
+                        />
+                        <span className="projects-sessions-loading-text">
+                          Loading chat sessions...
+                        </span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="projects-empty"
+                  >
+                    <Code2 className="projects-empty-icon" />
+                    <h3 className="projects-empty-title">No projects yet</h3>
+                  </motion.div>
+                )}
+              </motion.div>
+            )}
           </SignedIn>
 
           {/* Message for signed out users */}
