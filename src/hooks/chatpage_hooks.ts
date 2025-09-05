@@ -1352,17 +1352,7 @@ const selectUploadMode = useCallback(
         setProjectStatus("error");
 
 
-
       }
-    } catch (error) {
-      console.error(❌ Failed to load project ${projId}:, error);
-      if (axios.isAxiosError(error) && error.response?.status === 404) {
-        setError(Project with ID ${projId} not found.);
-      } else {
-        setError("Failed to load project");
-      }
-      setProjectStatus("error");
-    }
   },
   [
     baseUrl,
