@@ -1240,6 +1240,7 @@ const selectUploadMode = useCallback(
 
   // Load project
   const loadProject = useCallback(
+
     async (projId: number) => {
       if (currentProjectId.current === projId && projectStatus !== "idle") {
         return;
@@ -1349,19 +1350,31 @@ const selectUploadMode = useCallback(
           setError("Failed to load project");
         }
         setProjectStatus("error");
+
+
+
       }
-    },
-    [
-      baseUrl,
-      projectStatus,
-      setError,
-      setProjectStatus,
-      setCurrentProject,
-      setCurrentProjectInfo,
-      setPreviewUrl,
-      setCanModify,
-    ]
-  );
+    } catch (error) {
+      console.error(❌ Failed to load project ${projId}:, error);
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        setError(Project with ID ${projId} not found.);
+      } else {
+        setError("Failed to load project");
+      }
+      setProjectStatus("error");
+    }
+  },
+  [
+    baseUrl,
+    projectStatus,
+    setError,
+    setProjectStatus,
+    setCurrentProject,
+    setCurrentProjectInfo,
+    setPreviewUrl,
+    setCanModify,
+  ]
+);
 
   // Load project messages
   const loadProjectMessages = useCallback(
@@ -3020,4 +3033,5 @@ const handlePaste = useCallback(
     selectUploadMode,
     handleClipboardKeyDown,
   };
+
 };
