@@ -1244,16 +1244,18 @@ const selectUploadMode = useCallback(
       if (currentProjectId.current === projId && projectStatus !== "idle") {
         return;
       }
-
+  
       console.log(`📂 Loading project ${projId}...`);
       setError("");
       setProjectStatus("fetching");
       currentProjectId.current = projId;
-
+  
       try {
         const token = await getToken();
+        
+        // Primary call: Use /api/projects/{projectId} as main endpoint
         const res = await axios.get(
-          `${baseUrl}/api/projects/container/${projId}`,
+          `${baseUrl}/api/projects/${projId}`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -1261,20 +1263,19 @@ const selectUploadMode = useCallback(
           }
         );
         const responseData = res.data;
-
+  
         console.log(`📂 Project ${projId} response:`, responseData);
         console.log("🔍 DEBUG - Response type:", typeof responseData);
-        console.log("🔍 DEBUG - Is string:", typeof responseData === "string");
-
+  
         let project: Project;
         let deploymentUrl: string;
-
+  
         // Handle different response formats
         if (typeof responseData === "string") {
           // Backend returns just the URL string
           console.log("✅ Backend returned URL string directly");
           deploymentUrl = responseData.trim();
-
+  
           // Create a project object
           project = {
             id: projId,
@@ -1283,50 +1284,52 @@ const selectUploadMode = useCallback(
             status: "ready",
           };
         } else if (responseData && typeof responseData === "object") {
-          // Backend returns an object
+          // Backend returns an object (most common case)
           console.log("✅ Backend returned project object");
           project = responseData;
           deploymentUrl = project.deploymentUrl || "";
         } else {
           throw new Error("Invalid response format from backend");
         }
-
+  
         console.log(`📂 Processed project:`, project);
-        console.log(`🔗 Initial deployment URL (container/object):`, deploymentUrl);
-
-        // Try to prefer latest deploymentUrl from canonical project endpoint if available
+        console.log(`🔗 Deployment URL from main endpoint:`, deploymentUrl);
+  
+        // Optional fallback: Try container endpoint if main endpoint doesn't have deploymentUrl
         let preferredDeploymentUrl = deploymentUrl?.trim() || "";
-        try {
-          const token2 = await getToken();
-          const detailsResp = await axios.get(`${baseUrl}/api/projects/${projId}`, {
-            headers: { Authorization: `Bearer ${token2}` },
-          });
-          const details = detailsResp?.data;
-          const latestUrl = (details && typeof details === 'object' && details.deploymentUrl) ? String(details.deploymentUrl).trim() : "";
-          if (latestUrl) {
-            preferredDeploymentUrl = latestUrl;
-            // Merge additional details into project object if missing
-            project = {
-              ...project,
-              ...details,
-              deploymentUrl: latestUrl,
-            } as Project;
-            console.log("🔄 Updated project from details endpoint with latest deploymentUrl:", latestUrl);
+        
+        if (!preferredDeploymentUrl) {
+          try {
+            console.log("🔄 No deployment URL from main endpoint, trying container endpoint as fallback...");
+            const containerResp = await axios.get(`${baseUrl}/api/projects/container/${projId}`, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            
+            const containerData = containerResp?.data;
+            if (typeof containerData === 'string' && containerData.trim()) {
+              preferredDeploymentUrl = containerData.trim();
+              console.log("🔄 Got deployment URL from container endpoint:", preferredDeploymentUrl);
+              
+              // Update project object with container URL
+              project = {
+                ...project,
+                deploymentUrl: preferredDeploymentUrl,
+              } as Project;
+            }
+          } catch (e) {
+            console.log("ℹ️ Could not fetch from container endpoint; using main endpoint data.");
           }
-        } catch (e) {
-          // Non-fatal: keep initial URL
-          console.log("ℹ️ Could not fetch project details; using initial URL.");
         }
-
+  
         setCurrentProject(project);
         setCurrentProjectInfo({
           id: projId,
           name: project.name || `Project ${projId}`,
           isVerified: true,
         });
-
+  
         if (preferredDeploymentUrl && preferredDeploymentUrl.length > 0) {
-          console.log("✅ Setting preview URL (preferred):", preferredDeploymentUrl);
+          console.log("✅ Setting preview URL:", preferredDeploymentUrl);
           setPreviewUrl(preferredDeploymentUrl);
           setProjectStatus("ready");
           setCanModify(true);
