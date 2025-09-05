@@ -657,7 +657,7 @@
 
 /* Message bubbles */
 .message-user {
-  @apply px-4 py-2 rounded-lg bg-slate-100 border border-slate-400 max-w-sm;
+  @apply px-4 py-2 rounded-lg bg-[#ebebeb] max-w-sm;
 }
 .message-assistant {
   @apply px-4 py-2 rounded-lg w-full;

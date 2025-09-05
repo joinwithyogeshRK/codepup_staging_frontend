@@ -84,6 +84,77 @@ const ChatPage: React.FC = () => {
   const [insufficientMessage, setInsufficientMessage] = useState<React.ReactNode | null>(null);
   const lastGenInsufficientIdRef = useRef<string | null>(null);
 
+  // Resizable split state (left chat %)
+  const [leftWidthPct, setLeftWidthPct] = useState<number>(25);
+  const isResizingRef = useRef(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isResizing, setIsResizing] = useState(false);
+
+  // Constraints
+  const MIN_LEFT_WIDTH = 20;
+  const MAX_LEFT_WIDTH = 40;
+
+  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    isResizingRef.current = true;
+    setIsResizing(true);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none"; // Prevent text selection during drag
+  }, []);
+
+  useEffect(() => {
+    const handleMove = (e: MouseEvent) => {
+      if (!isResizingRef.current) return;
+      
+      const container = containerRef.current;
+      if (!container) return;
+      
+      // Get the container's bounding rectangle
+      const rect = container.getBoundingClientRect();
+      
+      // Calculate mouse position relative to container
+      const x = e.clientX - rect.left;
+      
+      // Calculate percentage based on container width
+      const rawPct = (x / rect.width) * 100;
+      
+      // Apply min/max constraints
+      const clampedPct = Math.max(MIN_LEFT_WIDTH, Math.min(MAX_LEFT_WIDTH, rawPct));
+      
+      // Only update if the value actually changed (reduces unnecessary re-renders)
+      setLeftWidthPct(prev => {
+        const rounded = Math.round(clampedPct * 100) / 100; // Round to 2 decimal places
+        return Math.abs(prev - rounded) > 0.1 ? rounded : prev;
+      });
+    };
+  
+    const handleUp = () => {
+      if (!isResizingRef.current) return;
+      
+      isResizingRef.current = false;
+      setIsResizing(false);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = ""; // Restore text selection
+    };
+  
+    // Add event listeners to document for better capture
+    document.addEventListener("mousemove", handleMove, { passive: false });
+    document.addEventListener("mouseup", handleUp, { passive: false });
+    
+    // Also listen for mouse leave to handle edge cases
+    document.addEventListener("mouseleave", handleUp);
+  
+    return () => {
+      document.removeEventListener("mousemove", handleMove);
+      document.removeEventListener("mouseup", handleUp);
+      document.removeEventListener("mouseleave", handleUp);
+      // Cleanup styles in case component unmounts during resize
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+  }, []);
+
   const {
     // State
     messages,
@@ -583,11 +654,35 @@ useEffect(() => {
     !isStreamingModification &&
     isServerHealthy !== false;
 
+// Keyboard shortcuts for quick resize
+useEffect(() => {
+  const handleKeyDown = (e: KeyboardEvent) => {
+    // Ctrl/Cmd + [ for narrower chat
+    if ((e.ctrlKey || e.metaKey) && e.key === '[') {
+      e.preventDefault();
+      setLeftWidthPct(prev => Math.max(MIN_LEFT_WIDTH, prev - 5));
+    }
+    // Ctrl/Cmd + ] for wider chat
+    if ((e.ctrlKey || e.metaKey) && e.key === ']') {
+      e.preventDefault();
+      setLeftWidthPct(prev => Math.min(MAX_LEFT_WIDTH, prev + 5));
+    }
+    // Ctrl/Cmd + \ to reset to default
+    if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
+      e.preventDefault();
+      setLeftWidthPct(25);
+    }
+  };
+
+  document.addEventListener('keydown', handleKeyDown);
+  return () => document.removeEventListener('keydown', handleKeyDown);
+}, []);
+
 return (
   <>
-    <div className="w-full bg-app chat-layout">
-            {/* Chat Section - 25% width */}
-        <div className="sidebar">
+    <div ref={containerRef} className="w-full bg-app chat-layout flex h-screen" style={{width: "100%"}}>
+        {/* Chat Section - resizable */}
+        <div className="sidebar transition-[width] duration-150 ease-out flex flex-col" style={{ width: `${leftWidthPct}%` }}>
           <div className="header-bar">
             <div className="flex items-center justify-between w-full">
               <div>
@@ -1344,8 +1439,18 @@ return (
         </div>
       </div>
     </div>
-    {/* Preview Section - 75% width */}
-    <div className="w-3/4 flex flex-col bg-subtle-50 h-screen">
+      {/* Vertical divider for resizing */}
+      <div
+        onMouseDown={handleResizeStart}
+        title="Drag to resize"
+        className={`relative z-40 flex-shrink-0 cursor-col-resize hover:bg-blue-200 transition-colors`}
+        style={{ width: 6, cursor: "col-resize" }}
+      >
+        <div className="h-full w-[2px] bg-slate-300 mx-auto" />
+      </div>
+
+    {/* Preview Section - resizable */}
+    <div className="flex flex-col bg-subtle-50 h-screen transition-[width] duration-150 ease-out" style={{ width: `${100 - leftWidthPct}%` }}>
       {/* Preview Header */}
       <div className="header-bar shadow-sm">
         <div className="flex justify-between w-full">
@@ -1406,7 +1511,7 @@ return (
               <button
                 onClick={handleDeploy}
                 disabled={!canDeploy || isDeploying}
-                className={`btn p-1.5 h-8 flex items-center justify-center ${
+                className={`btn p-1.5 h-8 flex items-center justify-center hover:cursor-pointer ${
                   canDeploy && !isDeploying
                     ? "btn-success"
                     : deploymentUrl
@@ -1566,7 +1671,7 @@ return (
                 /* Preview not available message */
                 <div className="w-full h-full flex flex-col items-center justify-center bg-placeholder">
                   <div className="text-center max-w-md px-4">
-                    <div className="w-16 h-16 bg-neutral-tile rounded-lg mx-auto mb-4 flex items-center justify-center puppy-bounce">
+                    <div className={`w-16 h-16 bg-neutral-tile rounded-lg mx-auto mb-4 flex items-center justify-center ${isWorkflowActive ? "puppy-bounce" : ""}`}>
                       <img
                         src="/main.png"
                         alt="CodePup Logo"
@@ -1582,7 +1687,7 @@ return (
                     </p>
                     
                     {/* Countdown Timer */}
-                    {!previewUrl && countdownTime > 0 && (
+                    {isWorkflowActive && !previewUrl && countdownTime > 0 && (
                       <div className="text-center">
                         {/* Timer label */}
                         <div className="text-muted text-sm mb-3 uppercase tracking-wide">Time Remaining</div>
