@@ -213,7 +213,7 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
     }
 
     try {
-      const requestBody = { zipUrl, reponame: repoName.trim(), clerkId };
+      const requestBody = { zipUrl, reponame: repoName.trim(), clerkId, projectId };
 
       const response = await fetch(ENDPOINTS.queueSubmit, {
         method: "POST",
