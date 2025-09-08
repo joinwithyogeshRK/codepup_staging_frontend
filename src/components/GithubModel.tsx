@@ -104,7 +104,6 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
       }
       
       const data: { githubRepourl?: string } = await res.json();
-      console.log("PROJECT GITHUB URL -->", data);
       
       if (data.githubRepourl) {
         setRepoUrl(data.githubRepourl);

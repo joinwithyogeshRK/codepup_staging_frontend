@@ -1,10 +1,10 @@
 import "./App.css";
 import Index from "./pages/Index";
 import ChatPage from "./pages/ChatPage";
+import Hackathon from "./pages/Hackathon";
 
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
-console.log(import.meta.env.VITE_DATABASE_URL);
 function App() {
   return (
     <>
@@ -12,6 +12,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/chatPage" element={<ChatPage />} />
+          <Route path="/hackathon" element={<Hackathon />} />
         </Routes>
       </BrowserRouter>
     </>

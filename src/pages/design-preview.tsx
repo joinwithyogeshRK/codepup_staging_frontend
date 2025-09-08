@@ -56,7 +56,6 @@ interface ExpandableDesignPreviewProps {
 
 // Helper function to extract colors from design choices (same as in Index.tsx)
 const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
-  // console.log('🎨 ExpandableDesignPreview - Extracting colors from:', designChoices);
   
   // Try to get colors from different possible sources
   const colors = {
@@ -69,7 +68,6 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
 
   // If colorScheme is empty, try to use recommendedColors
   if (designChoices.recommendedColors && designChoices.recommendedColors.length > 0) {
-    // console.log('🎨 ExpandableDesignPreview - Using recommendedColors:', designChoices.recommendedColors);
     colors.primary = colors.primary || designChoices.recommendedColors[0];
     colors.secondary = colors.secondary || designChoices.recommendedColors[1];
     colors.accent = colors.accent || designChoices.recommendedColors[2];
@@ -79,7 +77,6 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
 
   // If still no colors, try allColorOptions
   if (!colors.primary && designChoices.allColorOptions && designChoices.allColorOptions.length > 0) {
-    // console.log('🎨 ExpandableDesignPreview - Using allColorOptions:', designChoices.allColorOptions);
     colors.primary = designChoices.allColorOptions[0];
     colors.secondary = designChoices.allColorOptions[1];
     colors.accent = designChoices.allColorOptions[2];
@@ -87,7 +84,6 @@ const extractColorsFromDesignChoices = (designChoices: DesignChoices) => {
     colors.text = designChoices.allColorOptions[4];
   }
 
-  // console.log('🎨 ExpandableDesignPreview - Final extracted colors:', colors);
   return colors;
 };
 
@@ -168,14 +164,6 @@ const DevicePreview = React.memo(({
   const accentColor = extractedColors.accent || '#F59E0B';
   const backgroundColor = extractedColors.background || '#F8FAFC';
   const textColor = extractedColors.text || '#1F2937';
-
-  // console.log('🖼️ DevicePreview using colors:', {
-  //   primary: primaryColor,
-  //   secondary: secondaryColor,
-  //   accent: accentColor,
-  //   background: backgroundColor,
-  //   text: textColor
-  // });
 
   const getDeviceClasses = () => {
     switch (device) {
@@ -340,8 +328,6 @@ const ExpandableDesignPreview: React.FC<ExpandableDesignPreviewProps> = ({
         pairs.push([`option-${index + 1}`, color]);
       });
     }
-    
-    // console.log('🎨 ExpandableDesignPreview - Color pairs:', pairs);
     return pairs;
   }, [designChoices]);
 

@@ -314,14 +314,12 @@ export const StreamingCodeDisplay: React.FC<{
     
     // Use useCallback to ensure stable function references
     const handleClick = useCallback((e: React.MouseEvent) => {
-      console.log('Click detected on:', path, 'isFolder:', isFolder);
       e.preventDefault();
       e.stopPropagation();
       
       // Use requestAnimationFrame to ensure DOM is ready
       requestAnimationFrame(() => {
         if (isFolder) {
-          console.log('Calling toggleFolder');
           const newExpanded = new Set(expandedFolders);
           if (isExpanded) {
             newExpanded.delete(path);
@@ -330,7 +328,6 @@ export const StreamingCodeDisplay: React.FC<{
           }
           setExpandedFolders(newExpanded);
         } else {
-          console.log('Calling selectFile');
           setSelectedFile(path);
         }
       });
@@ -672,15 +669,9 @@ export class StreamingCodeParser {
             }
           }
         });
-
-        if (files.length > 0) {
-          console.log(
-            `✅ LLMCodeParser JSON Strategy: Found ${files.length} files`
-          );
-        }
       }
     } catch (e) {
-      console.log(
+      console.error(
         "LLMCodeParser JSON parsing failed, trying fallback methods:",
         e
       );
@@ -704,19 +695,16 @@ export class StreamingCodeParser {
               files.push(...parsedFiles);
 
               if (parsedFiles.length > 0) {
-                console.log(
-                  `✅ JSON Strategy: Found ${parsedFiles.length} files`
-                );
                 break;
               }
             } catch (e) {
-              console.log("JSON parse attempt failed:", e);
+              console.error("JSON parse attempt failed:", e);
             }
           }
           if (files.length > 0) break;
         }
       } catch (e) {
-        console.log("JSON parsing failed, trying fallback methods:", e);
+        console.error("JSON parsing failed, trying fallback methods:", e);
       }
     }
 
@@ -751,12 +739,11 @@ export class StreamingCodeParser {
             }
           }
           if (files.length > 0) {
-            console.log(`✅ Direct Pattern: Found ${files.length} files`);
             break;
           }
         }
       } catch (e) {
-        console.log("Direct pattern parsing failed:", e);
+        console.error("Direct pattern parsing failed:", e);
       }
     }
 
@@ -787,7 +774,6 @@ export class StreamingCodeParser {
           }
         }
         if (files.length > 0) {
-          console.log(`✅ Markdown Pattern: Found ${files.length} files`);
           break;
         }
       }
@@ -820,7 +806,6 @@ export class StreamingCodeParser {
           }
         }
         if (files.length > 0) {
-          console.log(`✅ Header Pattern: Found ${files.length} files`);
           break;
         }
       }
@@ -863,23 +848,6 @@ export class StreamingCodeParser {
       if (firstKey !== undefined) {
         this.parseCache.delete(firstKey);
       }
-    }
-
-    // Debug logging
-    console.log(
-      `🔍 Parser found ${
-        uniqueFiles.length
-      } files, progress: ${progress.toFixed(1)}%`
-    );
-    if (currentFile) {
-      console.log(`📝 Currently generating: ${currentFile}`);
-    }
-    if (uniqueFiles.length > 0) {
-      console.log(
-        `📁 Files: ${uniqueFiles
-          .map((f) => `${f.filename} (${f.size}b)`)
-          .join(", ")}`
-      );
     }
 
     return result;

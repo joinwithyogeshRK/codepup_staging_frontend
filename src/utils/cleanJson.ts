@@ -154,7 +154,7 @@ function parseLLMResponseAdvanced(responseText: string): ParseResult {
         strategy: i + 1,
       };
     } catch (error) {
-      console.log(
+      console.error(
         `Strategy ${i + 1} failed:`,
         error instanceof Error ? error.message : "Unknown error"
       );
@@ -190,7 +190,6 @@ function filterExistingFiles(
 }
 
 // Usage examples:
-console.log("=== Example Usage ===");
 
 // Example 1: Clean JSON response
 const cleanResponse = `{
@@ -201,7 +200,6 @@ const cleanResponse = `{
     "notes": "Look for bg-white class and replace with bg-pink-500 or similar pink shade"
   }`;
 
-console.log("Clean response:", parseLLMResponse(cleanResponse));
 
 // Example 2: Response with markdown and extra text
 const messyResponse = `Here's the analysis for your navbar color change:
@@ -218,11 +216,9 @@ const messyResponse = `Here's the analysis for your navbar color change:
   
   This should handle your color change requirement.`;
 
-console.log("Messy response:", parseLLMResponse(messyResponse));
 
 // Example 3: Using advanced parser
 const advancedResult = parseLLMResponseAdvanced(messyResponse);
-console.log("Advanced parser result:", advancedResult);
 
 // Example 4: Integration with your existing code
 function handleLLMResponse(
