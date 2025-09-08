@@ -1561,6 +1561,49 @@
   @apply hover:border-emerald-500/60 hover:shadow-emerald-500/30;
 }
 
+/* Disabled state */
+.project-type-card-disabled {
+  @apply opacity-70 cursor-not-allowed relative;
+}
+
+/* Ribbon styling */
+/* wrapper positions the ribbon in the card */
+.coming-soon-wrapper {
+  position: absolute;
+  top: 6rem;
+  right: -3rem;
+  width: 160px;   /* diagonal length */
+  height: 40px;   /* band thickness */
+  pointer-events: none;
+  z-index: 30;
+  overflow: visible;
+}
+
+.coming-soon-ribbon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 200px;
+  height: 40px;
+  background: linear-gradient(90deg, #059669, #10b981);
+  box-shadow: 0 4px 10px rgba(2, 6, 23, 0.15);
+  transform: rotate(45deg);
+  transform-origin: top right; /* rotate around the card corner */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.coming-soon-text {
+  color: white;
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+
 /* Hover gradient overlay */
 .project-type-card-hover-gradient {
   @apply absolute inset-0 bg-gradient-to-br from-blue-500/10 via-indigo-500/5 to-transparent opacity-0 transition-all duration-300;

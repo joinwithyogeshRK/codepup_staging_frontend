@@ -19,7 +19,6 @@ export const WorkflowStateManager = {
         WorkflowStateManager.getKey(state.projectId),
         JSON.stringify({ ...state, lastUpdated: Date.now() })
       );
-      console.log("💾 Workflow state saved:", state);
     } catch (e) {
       console.warn("Failed to save workflow state:", e);
     }
@@ -40,7 +39,6 @@ export const WorkflowStateManager = {
         return null;
       }
 
-      console.log("📁 Workflow state loaded:", state);
       return state;
     } catch (e) {
       console.warn("Failed to load workflow state:", e);
@@ -51,7 +49,6 @@ export const WorkflowStateManager = {
   clear: (projectId: number) => {
     try {
       localStorage.removeItem(WorkflowStateManager.getKey(projectId));
-      console.log("🗑️ Workflow state cleared for project:", projectId);
     } catch (e) {
       console.warn("Failed to clear workflow state:", e);
     }
@@ -69,7 +66,6 @@ export const WorkflowStateManager = {
       state.status = "completed";
       state.progress = progress;
       WorkflowStateManager.save(state);
-      console.log(`✅ Stage marked as completed: ${stage}`);
     }
   },
 
@@ -98,7 +94,6 @@ export const WorkflowStateManager = {
       state.progress = progress;
     }
     WorkflowStateManager.save(state);
-    console.log(`🔄 Current stage set: ${stage} (${status})`);
   },
 
   isStageCompleted: (projectId: number, stage: string): boolean => {

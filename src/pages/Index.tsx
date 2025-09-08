@@ -20,7 +20,7 @@ import RewardModal from "../components/RewardModal";
 import ProjectTypeSelector from "../components/options";
 import ExpandableDesignPreview from "./design-preview";
 import { motion, AnimatePresence } from "motion/react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import {
   Calendar,
   Code2,
@@ -41,6 +41,7 @@ import {
   Upload,
   Image as ImageIcon,
   X,
+  Trophy,
 } from "lucide-react";
 import SupabaseConfigForm from "./form"; // Import the form component
 import ImageUploadSection from "@/components/Image-upload-compoent";
@@ -777,31 +778,22 @@ const Index = () => {
     setSupabaseConfig(config);
     setIsConfigValid(true);
     localStorage.setItem("supabaseConfig", JSON.stringify(config));
-    console.log("Supabase configuration saved:", {
-      url: config.supabaseUrl,
-      hasAnonKey: !!config.supabaseAnonKey,
-      hasToken: !!config.supabaseToken,
-      hasDbUrl: !!config.databaseUrl,
-    });
   }, []);
 
   // Check backend capabilities
   const checkBackendCapabilities = useCallback(async () => {
     try {
-      console.log("🔍 Checking backend health at:", `${BASE_URL}/health`);
       const response = await axios.get(`${BASE_URL}/health`);
-      console.log("🏥 Backend health response:", response.data);
       const features = response.data.features || [];
 
       if (
         features.includes("Redis stateless sessions") ||
         features.includes("Session-based conversations")
       ) {
-        console.log("✅ Session support available");
         setHasSessionSupport(true);
         setBackendStatus("available");
       } else {
-        console.log("⚠️ Session support not available, using limited mode");
+        console.warn("⚠️ Session support not available, using limited mode");
         setHasSessionSupport(false);
         setBackendStatus("limited");
       }
@@ -836,7 +828,6 @@ const Index = () => {
           ? (data.total as number | undefined)
           : undefined;
       const value = typeof total === "number" ? total : 0;
-      console.log("💳 Credits (Index) fetched:", data, "=> total:", value);
       setCredits(value);
       setCreditsPayload(data);
     } catch (e) {
@@ -1010,7 +1001,6 @@ const Index = () => {
 
         if (analyzeResponse.data.success) {
           let processedDesignChoices = analyzeResponse.data.designChoices;
-          console.log(processedDesignChoices);
           if (processedDesignChoices && !processedDesignChoices.colorScheme) {
             const extractedColors = extractColorsFromDesignChoices(
               processedDesignChoices
@@ -1180,7 +1170,6 @@ const Index = () => {
 
     // If we have a project created but workflow not active yet, activate it and start analyze
     if (currentProjectId && !workflowActive && prompt.trim()) {
-      console.log("🚀 Activating workflow and starting analyze...");
       setWorkflowActive(true);
       setWorkflowMessages([]);
       setDesignChoices(null);
@@ -1465,10 +1454,7 @@ const Index = () => {
               },
             }
           );
-          console.log(
-            "✅ User created/updated successfully:",
-            userResponse.data
-          );
+          
           // Store raw response data for reward evaluation (UI only)
           setUserPayload((userResponse as any).data);
         } catch (userError) {
@@ -1558,7 +1544,6 @@ const Index = () => {
           );
 
           const fetchedProjects = projectsResponse.data;
-          console.log("🔍 Fetched projects:", fetchedProjects);
           // Ensure we have an array of projects
           if (!Array.isArray(fetchedProjects)) {
             console.error(
@@ -2139,6 +2124,14 @@ const Index = () => {
             </motion.div>
           </SignedOut>
           <SignedIn>
+            <Link
+              to="/hackathon"
+              className="hidden md:flex items-center gap-2 px-3 py-2 rounded-lg text-slate-800 hover:bg-slate-100 transition-colors"
+              title="Hackathon"
+            >
+              <Trophy className="w-5 h-5 text-blue-600" />
+              <span className="font-medium">Hackathon</span>
+            </Link>
             {/* Credits before account menu */}
             <div className="mr-2">
               <Credit value={credits} />

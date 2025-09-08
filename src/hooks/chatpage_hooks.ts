@@ -325,7 +325,6 @@ export const useChatPageLogic = (
       const data = await resp.json();
       const total = typeof data === 'object' && data !== null ? (data.total as number | undefined) : undefined;
       const creditsValue = typeof total === 'number' ? total : 0;
-      console.log("💳 Credits fetched (hooks):", data, "=> total:", creditsValue);
       setCredits(creditsValue);
     } catch (e) {
       console.warn("Failed to fetch credits");
@@ -379,7 +378,6 @@ export const useChatPageLogic = (
   // ADD this useEffect to set scope on initialization
   useEffect(() => {
     if (scope && scope !== projectScope) {
-      console.log(`🎯 Setting project scope to: ${scope}`);
       setProjectScope(scope);
     }
   }, [scope, projectScope, setProjectScope]);
@@ -425,8 +423,6 @@ const sendModificationRequest = useCallback(
     setError("");
 
     try {
-      console.log("🚀 Starting streaming modification request");
-      console.log(getCurrentUserId());
       
       // Create FormData to handle both text and files
       const formData = new FormData();
@@ -492,7 +488,6 @@ const sendModificationRequest = useCallback(
 
             try {
               const eventData = JSON.parse(dataLine.slice(6));
-              console.log(`📡 Streaming Event [${eventType}]:`, eventData);
 
               // Update streaming data for display
               setStreamingData({
@@ -567,7 +562,6 @@ const sendModificationRequest = useCallback(
                     eventData.data.newDeploymentUrl ||
                     eventData.data.previewUrl;
                   setPreviewUrl(newUrl);
-                  console.log("🆕 NEW DEPLOYMENT URL:", newUrl);
                 }
 
                 // Use the LLM-generated completion message if available, otherwise fallback to detailed message
@@ -599,16 +593,6 @@ const sendModificationRequest = useCallback(
 
                 // Refresh credits after successful modification
                 fetchCredits();
-
-                // Optional: Log the modification details for debugging
-                if (eventData.data?.modificationDetails) {
-                  console.log("🔧 Modification Details:", {
-                    approach: eventData.data.modificationDetails.approach,
-                    filesModified: eventData.data.modificationDetails.filesModified,
-                    newRoutes: eventData.data.modificationDetails.newRoutes,
-                    reasoning: eventData.data.modificationDetails.reasoning
-                  });
-                }
                 
               } else if (eventType === "error") {
                 setIsStreamingModification(false);
@@ -838,7 +822,6 @@ const sendModificationRequest = useCallback(
 
         // Check file type
         if (!validTypes.includes(file.type)) {
-          console.log(`🚫 Invalid asset type: ${file.name} (${file.type})`);
           setError(
             `Invalid asset type: ${file.name} (${file.type}). Check supported formats.`
           );
@@ -851,7 +834,6 @@ const sendModificationRequest = useCallback(
           return false;
         }
 
-        console.log(`✅ Valid asset: ${file.name} (${file.type})`);
         return true;
       });
 
@@ -965,7 +947,6 @@ const selectUploadMode = useCallback(
   // ENHANCED: Streaming data handler with prominent code display
   const handleStreamingData = useCallback(
     (data: StreamingProgressData, projId: number) => {
-      console.log("📡 Streaming data received:", data.type, data.message);
 
       switch (data.type) {
         case "progress":
@@ -994,12 +975,9 @@ const selectUploadMode = useCallback(
             data.phase === "parsing" ||
             data.phase === "generating"
           ) {
-            console.log("🎨 Starting prominent code stream display");
             setShowCodeStream(true);
           } else if (data.phase === "complete") {
-            console.log(
-              "✅ Generation complete, keeping stream visible for review"
-            );
+            
             setTimeout(() => {
               if (data.result?.previewUrl) {
                 setShowCodeStream(false);
@@ -1022,12 +1000,6 @@ const selectUploadMode = useCallback(
 
         case "chunk":
           if (data.chunk) {
-            console.log(
-              "📦 Processing chunk:",
-              data.chunk.length,
-              "characters"
-            );
-
             setShowCodeStream(true);
 
             const now = Date.now();
@@ -1059,7 +1031,6 @@ const selectUploadMode = useCallback(
             data.message || "Application creation completed!"
           );
 
-          console.log("🎉 Generation complete - showing final result");
 
           setTimeout(() => {
             if (data.result?.previewUrl) {
@@ -1102,7 +1073,6 @@ const selectUploadMode = useCallback(
                 type: "file",
               }));
               setGeneratedFiles(finalFiles);
-              console.log("📁 Final files set:", finalFiles.length, "files");
             }
 
             setCanModify(true);
@@ -1246,7 +1216,6 @@ const selectUploadMode = useCallback(
         return;
       }
   
-      console.log(`📂 Loading project ${projId}...`);
       setError("");
       setProjectStatus("fetching");
       currentProjectId.current = projId;
@@ -1265,8 +1234,6 @@ const selectUploadMode = useCallback(
         );
         const responseData = res.data;
   
-        console.log(`📂 Project ${projId} response:`, responseData);
-        console.log("🔍 DEBUG - Response type:", typeof responseData);
   
         let project: Project;
         let deploymentUrl: string;
@@ -1274,7 +1241,6 @@ const selectUploadMode = useCallback(
         // Handle different response formats
         if (typeof responseData === "string") {
           // Backend returns just the URL string
-          console.log("✅ Backend returned URL string directly");
           deploymentUrl = responseData.trim();
   
           // Create a project object
@@ -1286,22 +1252,18 @@ const selectUploadMode = useCallback(
           };
         } else if (responseData && typeof responseData === "object") {
           // Backend returns an object (most common case)
-          console.log("✅ Backend returned project object");
           project = responseData;
           deploymentUrl = project.deploymentUrl || "";
         } else {
           throw new Error("Invalid response format from backend");
         }
   
-        console.log(`📂 Processed project:`, project);
-        console.log(`🔗 Deployment URL from main endpoint:`, deploymentUrl);
   
         // Optional fallback: Try container endpoint if main endpoint doesn't have deploymentUrl
         let preferredDeploymentUrl = deploymentUrl?.trim() || "";
         
         if (!preferredDeploymentUrl) {
           try {
-            console.log("🔄 No deployment URL from main endpoint, trying container endpoint as fallback...");
             const containerResp = await axios.get(`${baseUrl}/api/projects/container/${projId}`, {
               headers: { Authorization: `Bearer ${token}` },
             });
@@ -1309,7 +1271,6 @@ const selectUploadMode = useCallback(
             const containerData = containerResp?.data;
             if (typeof containerData === 'string' && containerData.trim()) {
               preferredDeploymentUrl = containerData.trim();
-              console.log("🔄 Got deployment URL from container endpoint:", preferredDeploymentUrl);
               
               // Update project object with container URL
               project = {
@@ -1318,7 +1279,6 @@ const selectUploadMode = useCallback(
               } as Project;
             }
           } catch (e) {
-            console.log("ℹ️ Could not fetch from container endpoint; using main endpoint data.");
           }
         }
   
@@ -1330,17 +1290,11 @@ const selectUploadMode = useCallback(
         });
   
         if (preferredDeploymentUrl && preferredDeploymentUrl.length > 0) {
-          console.log("✅ Setting preview URL:", preferredDeploymentUrl);
           setPreviewUrl(preferredDeploymentUrl);
           setProjectStatus("ready");
           setCanModify(true);
-          console.log(
-            "🔧 ✅ Setting canModify to TRUE for project with URL:",
-            preferredDeploymentUrl
-          );
         } else {
           setProjectStatus("idle");
-          console.log("🔧 ❌ NOT setting canModify - no valid URL found");
         }
       } catch (error) {
         console.error(`❌ Failed to load project ${projId}:`, error);
@@ -1373,7 +1327,6 @@ const selectUploadMode = useCallback(
         return;
       }
 
-      console.log(`📨 Loading messages for project ${projectId}...`);
       try {
         const token = await getToken();
         const response = await axios.get(
@@ -1395,9 +1348,6 @@ const selectUploadMode = useCallback(
           }));
 
           setMessages(formattedMessages);
-          console.log(
-            `📨 Loaded ${formattedMessages.length} messages for project ${projectId}`
-          );
         } else {
           setMessages([]);
         }
@@ -1416,7 +1366,6 @@ const selectUploadMode = useCallback(
 
   const startStreamingFrontendGeneration = useCallback(
     async (projId: number) => {
-      console.log(`🎨 Starting streaming ${projectScope} generation...`);
       // Credits: refresh/authorize before starting generation
       fetchCredits();
 
@@ -1440,10 +1389,6 @@ const selectUploadMode = useCallback(
       });
 
       try {
-        console.log(
-          `🎨 Starting streaming generation for project ${projId} with scope: ${projectScope}`
-        );
-
         if (projectScope === 'fullstack' && !supabaseConfig) {
           throw new Error("Supabase configuration is missing");
         }
@@ -1453,10 +1398,6 @@ const selectUploadMode = useCallback(
           projectScope === "frontend"
             ? "/api/design/generateFrontendOnly" // Frontend-only route
             : "/api/design/generate-frontend"; // Fullstack route (main + admin)
-
-        console.log(
-          `🎯 Using API route: ${apiRoute} for scope: ${projectScope}`
-        );
 
         // Only require supabaseConfig for fullstack projects
       if (projectScope === 'fullstack' && !supabaseConfig) {
@@ -1479,8 +1420,6 @@ const selectUploadMode = useCallback(
           databaseUrl: supabaseConfig.databaseUrl,
         });
       }
-
-      console.log("Request body prepared:", Object.keys(requestBody));
 
         const token = await getToken();
         const response = await fetch(`${baseUrl}${apiRoute}`, {
@@ -1550,8 +1489,6 @@ const selectUploadMode = useCallback(
             await new Promise((resolve) => setTimeout(resolve, 10));
           }
         }
-
-        console.log(`✅ Streaming ${projectScope} generation completed`);
       } catch (error) {
         console.error(`❌ Streaming ${projectScope} generation failed:`, error);
         const errorMessage =
@@ -1600,9 +1537,6 @@ const selectUploadMode = useCallback(
 
   const startCompleteWorkflow = useCallback(
     async (userPrompt: string, projId: number) => {
-      console.log(
-        `🚀 Starting ${projectScope} workflow for project ${projId} with prompt: "${userPrompt}"`
-      );
       // Credits: refresh/authorize on workflow start
       fetchCredits();
 
@@ -1610,11 +1544,9 @@ const selectUploadMode = useCallback(
       const existingState = WorkflowStateManager.load(projId);
 
       if (existingState) {
-        console.log("📋 Found existing workflow state:", existingState);
 
         // If workflow is already completed, don't restart
         if (existingState.status === "completed") {
-          console.log("✅ Workflow already completed, loading final state");
           setProjectStatus("ready");
           setIsWorkflowActive(false);
           setWorkflowProgress(100);
@@ -1629,9 +1561,6 @@ const selectUploadMode = useCallback(
           existingState.status === "running" ||
           existingState.status === "failed"
         ) {
-          console.log(
-            `🔄 Resuming workflow from stage: ${existingState.currentStage}`
-          );
           setCurrentWorkflowStep(existingState.currentStage);
 
           // Restore completed steps
@@ -1648,7 +1577,6 @@ const selectUploadMode = useCallback(
       }
 
       if (isWorkflowActive || isGenerating.current) {
-        console.log("🔄 Workflow already in progress, skipping...");
         return;
       }
 
@@ -1679,13 +1607,6 @@ const selectUploadMode = useCallback(
       try {
         // Get workflow steps based on scope
         const workflowStepsForScope = getWorkflowSteps(projectScope);
-        // const totalSteps = workflowStepsForScope.length;
-        // console.log("total step:", totalSteps);
-
-        // console.log(
-        //   `📋 ${projectScope} workflow has ${totalSteps} steps:`,
-        //   workflowStepsForScope.map((s) => s.name)
-        // );
 
         // Initialize workflow state if not exists
         if (!existingState) {
@@ -1717,7 +1638,6 @@ const selectUploadMode = useCallback(
 
           // Step 1: Design Generation (50% progress)
           if (shouldRunDesignGeneration) {
-            console.log("🎨 Running Design Generation...");
             WorkflowStateManager.setCurrentStage(
               projId,
               "Design Generation",
@@ -1774,13 +1694,11 @@ const selectUploadMode = useCallback(
 
             await new Promise((resolve) => setTimeout(resolve, 1000));
           } else {
-            console.log("⏭️ Skipping Design Generation (already completed)");
             setWorkflowProgress(50);
           }
 
           // Step 2: Frontend Generation (streaming) - 100% progress
           if (shouldRunFrontendGeneration) {
-            console.log("⚛️ Running Frontend Generation...");
             WorkflowStateManager.setCurrentStage(
               projId,
               "Frontend Generation",
@@ -1799,7 +1717,6 @@ const selectUploadMode = useCallback(
 
             // Note: Completion will be marked in handleStreamingData when "result" is received
           } else {
-            console.log("⏭️ Skipping Frontend Generation (already completed)");
             setProjectStatus("ready");
             setIsWorkflowActive(false);
             setWorkflowProgress(100);
@@ -1809,7 +1726,6 @@ const selectUploadMode = useCallback(
 
           // Step 1: Design Generation (25% progress)
           if (shouldRunDesignGeneration) {
-            console.log("🎨 Running Design Generation...");
             WorkflowStateManager.setCurrentStage(
               projId,
               "Design Generation",
@@ -1865,13 +1781,11 @@ const selectUploadMode = useCallback(
 
             await new Promise((resolve) => setTimeout(resolve, 1000));
           } else {
-            console.log("⏭️ Skipping Design Generation (already completed)");
             setWorkflowProgress(40);
           }
 
           // Step 2: Structure Planning (50% progress)
           if (shouldRunStructurePlanning) {
-            console.log("📋 Running Structure Planning...");
             WorkflowStateManager.setCurrentStage(
               projId,
               "Structure Planning",
@@ -1923,13 +1837,11 @@ const selectUploadMode = useCallback(
 
             await new Promise((resolve) => setTimeout(resolve, 1000));
           } else {
-            console.log("⏭️ Skipping Structure Planning (already completed)");
             setWorkflowProgress(60);
           }
 
           // Step 3: Backend Generation (75% progress)
           if (shouldRunBackendGeneration) {
-            console.log("🔧 Running Backend Generation...");
             WorkflowStateManager.setCurrentStage(
               projId,
               "Backend Generation",
@@ -1984,13 +1896,11 @@ const selectUploadMode = useCallback(
 
             await new Promise((resolve) => setTimeout(resolve, 1000));
           } else {
-            console.log("⏭️ Skipping Backend Generation (already completed)");
             setWorkflowProgress(80);
           }
 
           // Step 4: Frontend Generation (streaming) - 100% progress
           if (shouldRunFrontendGeneration) {
-            console.log("⚛️ Running Frontend Generation...");
             WorkflowStateManager.setCurrentStage(
               projId,
               "Frontend Generation",
@@ -2009,7 +1919,6 @@ const selectUploadMode = useCallback(
 
             // Note: Completion will be marked in handleStreamingData when "result" is received
           } else {
-            console.log("⏭️ Skipping Frontend Generation (already completed)");
             setProjectStatus("ready");
             setIsWorkflowActive(false);
             setWorkflowProgress(100);
@@ -2111,11 +2020,9 @@ const selectUploadMode = useCallback(
 
   const stopWorkflow = useCallback(async () => {
     if (isStoppingRef.current) {
-      console.log("🛑 Already stopping, ignoring duplicate request");
       return;
     }
     isStoppingRef.current = true;
-    console.log("USER MANUALLY STOPPED WORKFLOW");
 
     try {
       // Set stop flag immediately
@@ -2155,12 +2062,8 @@ const selectUploadMode = useCallback(
         if (!stopResponse.ok) {
           throw new Error(`HTTP ${stopResponse.status}`);
         }
-        
         const data = await stopResponse.json();
-        console.log("🛑 Backend stop response:", data);
-        
         if (data.success) {
-          console.log("✅ Backend generation stopped successfully");
         } else {
           console.warn("⚠️ Backend reported no active generation to stop");
         }
@@ -2215,10 +2118,6 @@ const selectUploadMode = useCallback(
     },
     [setPrompt]
   );
-  // Add this useEffect near the end of your useChatPageLogic hook, before the return statement
-
-  // Add this useEffect in your ChatPage component, after the existing useEffects
-  // Corrected useEffects - Place these near the end of your useChatPageLogic hook
 
   // 1. Handle page refresh/close (KEEP generation stopping only on actual page unload)
   useEffect(() => {
@@ -2235,8 +2134,6 @@ const selectUploadMode = useCallback(
             type: "application/json",
           })
         );
-
-        console.log("🛑 Generation stopped due to page unload");
       }
     };
 
@@ -2292,12 +2189,8 @@ const selectUploadMode = useCallback(
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        console.log(
-          "📋 Tab switched away - keeping generation running in background"
-        );
         // DO NOT stop generation - just log for debugging
       } else {
-        console.log("👁️ Tab back in focus - generation continues");
         // Optionally refresh UI state or check progress when user returns
       }
     };
@@ -2312,13 +2205,11 @@ const selectUploadMode = useCallback(
   // 3. Optional: Handle focus/blur for additional awareness (without stopping)
   useEffect(() => {
     const handleWindowFocus = () => {
-      console.log("🎯 Window focused - checking generation status");
       // Optionally ping server to check if generation is still running
       // or refresh the UI state when user returns
     };
 
     const handleWindowBlur = () => {
-      console.log("😴 Window blurred - generation continues in background");
       // Just log, don't stop anything
     };
 
@@ -2336,11 +2227,7 @@ const selectUploadMode = useCallback(
     return () => {
       // Only stop generation if the entire component is being unmounted
       // This happens when navigating to a completely different page
-      console.log(
-        "🔄 Component unmounting - deciding whether to stop generation"
-      );
-
-      // You can add logic here to determine if you should stop
+      
       // For example, only stop if navigating away from the app entirely
       const shouldStopOnUnmount = false; // Set this based on your needs
 
@@ -2379,15 +2266,11 @@ const selectUploadMode = useCallback(
     const handleBeforeUnload = () => {
       // Only clear workflow state if navigating away from the app entirely
       // Don't clear on refresh - we want to restore state
-      console.log("🔄 Page unloading - keeping workflow state for restore");
     };
 
     const handlePageHide = (event: PageTransitionEvent) => {
       // Only clear if page is not being cached (true navigation away)
       if (!event.persisted && projectId) {
-        console.log(
-          "🗑️ True navigation away - keeping workflow state for potential restore"
-        );
         // Don't clear here either - let the state expire naturally after 24h
       }
     };
@@ -2413,10 +2296,6 @@ const selectUploadMode = useCallback(
       const existingState = WorkflowStateManager.load(projectId);
       
       if (existingState && existingState.status !== "completed") {
-        console.log(
-          "🗑️ Clearing stale non-completed workflow state for existing project from Index"
-
-        );
         WorkflowStateManager.clear(projectId);
       }
     }
@@ -2435,17 +2314,10 @@ const selectUploadMode = useCallback(
     // RESET stop flag when user submits new prompt
     setHasUserStopped(false);
 
-    console.log("🔍 DEBUG handleSubmit - canModify:", canModify);
-    console.log(
-      "🖼️ DEBUG handleSubmit - selectedImages:",
-      selectedImages.length
-    );
     // Reset any error states
     setError("");
 
     if (canModify && !isWorkflowActive && !isStreamingGeneration) {
-      console.log("✅ Using MODIFICATION path");
-      console.log("🔍 Upload mode:", uploadMode);
 
       // Create user message that includes file info based on upload mode
       let fileInfo = "";
@@ -2485,8 +2357,6 @@ const currentAssets = uploadMode === "assets" ? [...selectedAssets] : [];
       return;
     }
 
-    console.log("⚠️ Using WORKFLOW path");
-    console.log("📝 User submitted prompt:", prompt);
     setIsLoading(true);
     setError("");
 
@@ -2549,59 +2419,27 @@ const currentAssets = uploadMode === "assets" ? [...selectedAssets] : [];
   ]);
 
 
-  // Handle clipboard paste - detect images and show upload options
+  // Handle clipboard paste - detect images only and show upload options
 const handlePaste = useCallback(
     (e: React.ClipboardEvent) => {
-      console.log("📋 Paste event triggered");
       const items = Array.from(e.clipboardData.items);
-      console.log(
-        "📋 Clipboard items:",
-        items.map((item) => ({ type: item.type, kind: item.kind }))
-      );
 
-      // Look for image items first
-      const imageItem = items.find((item) => item.type.startsWith("image/"));
-      
-      // Look for file items (which could include PDFs)
-      const fileItem = items.find((item) => item.kind === "file" && item.type === "application/pdf");
-
-      const clipboardItem = imageItem || fileItem;
+      // Only accept image clipboard items
+      const clipboardItem = items.find((item) => item.type.startsWith("image/"));
 
       if (clipboardItem) {
-        console.log("📋 Item found:", clipboardItem.type);
         e.preventDefault(); // Prevent default text paste
 
         // Convert clipboard item to file
         const file = clipboardItem.getAsFile();
         if (file) {
-          console.log(
-            "📋 File created from clipboard:",
-            file.name,
-            file.type,
-            file.size
-          );
-
           // Clear any existing selections and clipboard image when pasting new item
           setSelectedImages([]);
           setSelectedAssets([]);
           setClipboardImage(null);
 
           // Store the new clipboard file temporarily
-          const clipboardFile = new File(
-            [file],
-            file.type === "application/pdf" 
-              ? `clipboard-${Date.now()}.pdf`
-              : `clipboard-${Date.now()}.png`,
-            {
-              type: clipboardItem.type,
-            }
-          );
-
-          console.log(
-            "📋 Clipboard file created:",
-            clipboardFile.name,
-            clipboardFile.type
-          );
+          const clipboardFile = new File([file], `clipboard-${Date.now()}.png`, { type: clipboardItem.type });
 
           // Store the clipboard file in state
           setClipboardImage(clipboardFile);
@@ -2609,14 +2447,12 @@ const handlePaste = useCallback(
           // Show category selection for clipboard file
           setShowUploadMenu(true);
 
-          console.log("📋 Clipboard file state set and menu opened");
         } else {
-          console.log("❌ Failed to get file from clipboard item");
+          console.error("❌ Failed to get file from clipboard item");
         }
       } else {
-        console.log("📋 No image or PDF item found in clipboard");
+        // Not an image: allow default paste and don't open upload menu
       }
-      // For non-image/PDF content, let the default paste behavior happen
     },
     [setClipboardImage, setShowUploadMenu, setSelectedImages, setSelectedAssets]
   );
@@ -2741,14 +2577,6 @@ const handlePaste = useCallback(
     const initialize = async () => {
       // Credits: fetch once on first entry to ChatPage
       fetchCredits();
-      console.log("🚀 ChatPage initialization started");
-      console.log("🔍 Navigation state:", {
-        fromWorkflow,
-        navPrompt,
-        projectId,
-        existingProject,
-      });
-
       if (fromWorkflow || navPrompt) {
         setIsNavigating(true);
       }
@@ -2762,7 +2590,6 @@ const handlePaste = useCallback(
 
       try {
         if (fromWorkflow && projectId) {
-          console.log("🎨 AUTO-STARTING WORKFLOW FROM INDEX PAGE");
 
           // **CRITICAL FIX**: Load the project first AND check workflow state
           await loadProject(projectId);
@@ -2771,15 +2598,7 @@ const handlePaste = useCallback(
           const existingWorkflowState = WorkflowStateManager.load(projectId);
 
           if (existingWorkflowState) {
-            console.log(
-              "📋 Found existing workflow state:",
-              existingWorkflowState
-            );
-
             if (existingWorkflowState.status === "completed") {
-              console.log(
-                "✅ Project workflow already completed, showing final state"
-              );
               setProjectStatus("ready");
               setIsNavigating(false);
               setWorkflowProgress(100);
@@ -2788,9 +2607,6 @@ const handlePaste = useCallback(
             }
 
             if (existingWorkflowState.status === "running") {
-              console.log(
-                "🔄 Workflow is running, will resume in startCompleteWorkflow"
-              );
               // Don't return here - let startCompleteWorkflow handle the resume logic
             }
           }
@@ -2807,7 +2623,6 @@ const handlePaste = useCallback(
 
             // Small delay to let the UI update, then start workflow
             setTimeout(async () => {
-              console.log("🚀 STARTING COMPLETE WORKFLOW AUTOMATICALLY");
               await startCompleteWorkflow(navPrompt, projectId);
             }, 500);
           } else {
@@ -2824,30 +2639,25 @@ const handlePaste = useCallback(
             setMessages([userMessage]);
 
             setTimeout(async () => {
-              console.log("🚀 STARTING WORKFLOW WITH GENERIC PROMPT");
               await startCompleteWorkflow(genericPrompt, projectId);
             }, 500);
           }
         } else if (existingProject && projectId) {
-          console.log("📂 EXISTING PROJECT: Loading project and messages");
 
 
           // **FIX**: Only clear stale workflow state for non-completed projects
           const existingState = WorkflowStateManager.load(projectId);
           if (existingState && existingState.status !== "completed") {
             WorkflowStateManager.clear(projectId);
-            console.log("🗑️ Cleared stale non-completed workflow state for existing project");
           }
 
 
           await loadProject(projectId);
           await loadProjectMessages(projectId);
         } else if (projectId) {
-          console.log("🔍 PROJECT ID ONLY: Loading project details");
           await loadProject(projectId);
           await loadProjectMessages(projectId);
         } else {
-          console.log("⭐ NO PROJECT: Ready for user input");
           setProjectStatus("idle");
         }
       } catch (error) {
@@ -2858,7 +2668,6 @@ const handlePaste = useCallback(
         setIsNavigating(false);
       }
 
-      console.log("✅ ChatPage initialization complete");
     };
 
     // Small delay to prevent blocking UI
@@ -2872,7 +2681,6 @@ const handlePaste = useCallback(
 
     // PREVENT AUTO-RESTART if user manually stopped
     if (hasUserStopped) {
-      console.log("🚫 Workflow auto-restart prevented - user manually stopped");
       return;
     }
 
@@ -2882,13 +2690,10 @@ const handlePaste = useCallback(
       !isWorkflowActive &&
       !isStreamingGeneration
     ) {
-      console.log(
-        "🔄 fromWorkflow detected after initialization, checking if workflow should start"
-      );
+      
 
       // Check if we haven't started a workflow yet
       if (workflowSteps.length === 0 && !isLoading) {
-        console.log("🚀 Starting delayed workflow from fromWorkflow state");
 
         const genericPrompt =
           "Complete the application generation based on the design choices.";
@@ -2932,26 +2737,6 @@ const handlePaste = useCallback(
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [showUploadMenu, setShowUploadMenu]);
-  // DEBUGGING: Add this useEffect to log state changes
-  useEffect(() => {
-    console.log("🔍 ChatPage State Update:", {
-      fromWorkflow,
-      projectId,
-      isWorkflowActive,
-      isStreamingGeneration,
-      workflowStepsCount: workflowSteps.length,
-      hasInitialized: hasInitialized.current,
-      projectStatus,
-      currentProjectId: currentProjectId.current, // ✅ Fixed
-    });
-  }, [
-    fromWorkflow,
-    projectId,
-    isWorkflowActive,
-    isStreamingGeneration,
-    workflowSteps.length,
-    projectStatus,
-  ]); // Empty dependency array - only run once on mount
 
   // Cleanup effect
   useEffect(() => {

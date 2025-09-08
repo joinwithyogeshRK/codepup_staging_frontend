@@ -102,22 +102,33 @@ const ProjectTypeSelector: React.FC<ProjectTypeSelectorProps> = ({
             >
               <motion.button
                 onClick={() => handleTypeSelect(type.id)}
-                disabled={isLoading}
+                disabled={isLoading || type.id === "fullstack"} // disable fullstack
                 className={`group project-type-card-button ${
-                  type.id === 'frontend' 
-                    ? 'project-type-card-button-frontend' 
-                    : 'project-type-card-button-fullstack'
+                  type.id === "frontend"
+                    ? "project-type-card-button-frontend"
+                    : "project-type-card-button-fullstack"
                 } ${
-                  isSelected ? 'project-type-card-button-selected' : ''
+                  isSelected ? "project-type-card-button-selected" : ""
                 } ${
-                  isLoading ? 'project-type-card-button-loading' : `project-type-card-button-interactive ${
-                    type.id === 'frontend' 
-                      ? 'project-type-card-button-frontend-interactive' 
-                      : 'project-type-card-button-fullstack-interactive'
-                  }`
-                }`}
+                  isLoading
+                    ? "project-type-card-button-loading"
+                    : `project-type-card-button-interactive ${
+                        type.id === "frontend"
+                          ? "project-type-card-button-frontend-interactive"
+                          : "project-type-card-button-fullstack-interactive"
+                      }`
+                } ${type.id === "fullstack" ? "project-type-card-disabled" : ""}`} // custom class for coming soon
                 whileTap={!isLoading ? { scale: 0.98 } : {}}
               >
+                {/* Coming Soon Ribbon */}
+                {type.id === "fullstack" && (
+                  <div className="coming-soon-wrapper">
+                    <div className="coming-soon-ribbon">
+                      <span className="coming-soon-text">Coming Soon</span>
+                    </div>
+                  </div>
+                )}
+
                 {/* Subtle hover gradient */}
                 <div className="project-type-card-hover-gradient group-hover:opacity-100" />
                 

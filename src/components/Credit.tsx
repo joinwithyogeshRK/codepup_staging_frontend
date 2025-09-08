@@ -35,7 +35,6 @@ const Credit: React.FC<CreditProps> = ({ value, className }) => {
         const data = await resp.json();
         const total = typeof data === "object" && data !== null ? (data.total as number | undefined) : undefined;
         if (isMounted) {
-          console.log("💳 Credits (navbar/header) fetched:", data);
           setLocalValue(typeof total === "number" ? total : 0);
         }
       } catch (e) {

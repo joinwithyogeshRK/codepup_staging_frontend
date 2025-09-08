@@ -36,14 +36,11 @@ const UnifiedFileUploadSection = forwardRef<UnifiedFileUploadRef, UnifiedFileUpl
   // Function to extract images from PDF (copied from ImageUploadSection)
   const extractImagesFromPdf = async (pdfFile: File) => {
     try {
-      console.log('🔄 Starting PDF processing for:', pdfFile.name);
       setIsProcessingPdf(true);
       
       const arrayBuffer = await pdfFile.arrayBuffer();
-      console.log('✅ ArrayBuffer created, size:', arrayBuffer.byteLength);
       
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-      console.log('✅ PDF loaded, pages:', pdf.numPages);
       
       // Check page limit
       if (pdf.numPages > 5) {
@@ -54,7 +51,6 @@ const UnifiedFileUploadSection = forwardRef<UnifiedFileUploadRef, UnifiedFileUpl
       const extractedImages = [];
 
       for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-        console.log(`🔄 Processing page ${pageNum}...`);
         
         const page = await pdf.getPage(pageNum);
         const viewport = page.getViewport({ scale: 1.5 });
@@ -65,7 +61,6 @@ const UnifiedFileUploadSection = forwardRef<UnifiedFileUploadRef, UnifiedFileUpl
         canvas.height = viewport.height;
         canvas.width = viewport.width;
 
-        console.log(`📐 Canvas created: ${canvas.width}x${canvas.height}`);
 
         // Render page to canvas
         await page.render({
@@ -74,7 +69,6 @@ const UnifiedFileUploadSection = forwardRef<UnifiedFileUploadRef, UnifiedFileUpl
           canvas: canvas
         }).promise;
 
-        console.log(`✅ Page ${pageNum} rendered to canvas`);
 
         // Convert canvas to blob with better error handling
         const blob = await new Promise<Blob>((resolve, reject) => {
@@ -87,7 +81,6 @@ const UnifiedFileUploadSection = forwardRef<UnifiedFileUploadRef, UnifiedFileUpl
           }, 'image/png', 0.9);
         });
 
-        console.log(`✅ Page ${pageNum} converted to blob, size:`, blob.size);
 
         // Create a File object from the blob
         const imageFile = new File([blob], `${pdfFile.name}-page-${pageNum}.png`, {
@@ -95,10 +88,8 @@ const UnifiedFileUploadSection = forwardRef<UnifiedFileUploadRef, UnifiedFileUpl
           lastModified: Date.now()
         });
         extractedImages.push(imageFile);
-        console.log(`✅ Page ${pageNum} added as image file`);
       }
 
-      console.log(`🎉 Successfully extracted ${extractedImages.length} images from PDF`);
       showToast(`Successfully extracted ${extractedImages.length} images from PDF`, 'success');
       return extractedImages;
       
@@ -131,7 +122,6 @@ const UnifiedFileUploadSection = forwardRef<UnifiedFileUploadRef, UnifiedFileUpl
       const newFiles = Array.from(e.target.files || []);
       if (newFiles.length === 0) return;
 
-      console.log('📁 Files selected in UnifiedFileUploadSection:', newFiles);
 
       try {
         // Separate PDFs and images

@@ -45,6 +45,7 @@ import { WorkflowStateManager } from "../utils/workflowStateManager";
 import GitHubModel from "../components/GithubModel";
 import Credit from "../components/Credit";
 import RewardModal from "../components/RewardModal";
+import BlankApp from "../components/BlankApp";
 // Close upload menu when clicking outside
 
 const ChatPage: React.FC = () => {
@@ -83,6 +84,9 @@ const ChatPage: React.FC = () => {
   const [insufficientOpen, setInsufficientOpen] = useState(false);
   const [insufficientMessage, setInsufficientMessage] = useState<React.ReactNode | null>(null);
   const lastGenInsufficientIdRef = useRef<string | null>(null);
+
+  // Container status check
+  const [isContainerOnline, setIsContainerOnline] = useState<boolean | null>(null);
 
   // Resizable split state (left chat %)
   const [leftWidthPct, setLeftWidthPct] = useState<number>(25);
@@ -211,19 +215,11 @@ const ChatPage: React.FC = () => {
 
   // Auto-switch to Preview tab when generation is complete and preview is available
   useEffect(() => {
-    console.log("🔄 Auto-switch effect triggered:", {
-      previewUrl,
-      isStreamingGeneration,
-      activeTab,
-      shouldSwitch: previewUrl && !isStreamingGeneration && activeTab === 'code'
-    });
-    
     // Auto-switch to preview when:
     // 1. Preview URL is available
     // 2. Generation is not streaming
     // 3. User is currently on code tab
     if (previewUrl && !isStreamingGeneration && activeTab === 'code') {
-      console.log("✅ Auto-switching to preview tab");
       setActiveTab('preview');
     }
     
@@ -391,21 +387,6 @@ handleClipboardKeyDown,
     }
   }, [showUploadMenu, setHoveredOption]);
 
-  // Debug effect for selectedAssets
-  useEffect(() => {
-    console.log("📁 selectedAssets state changed:", selectedAssets);
-  }, [selectedAssets]);
-
-  // Debug effect for previewUrl changes
-  useEffect(() => {
-    console.log('🔗 previewUrl changed:', previewUrl);
-  }, [previewUrl]);
-
-  // Debug effect for streaming generation state
-  useEffect(() => {
-    console.log('🔄 isStreamingGeneration changed:', isStreamingGeneration);
-  }, [isStreamingGeneration]);
-
   // Ensure iframe refreshes when previewUrl changes (new preview or deploy)
   useEffect(() => {
     if (previewUrl) {
@@ -413,6 +394,28 @@ handleClipboardKeyDown,
       setLastRefreshTime(Date.now());
     }
   }, [previewUrl]);
+
+  // HEAD check for container status
+  useEffect(() => {
+    let isCancelled = false;
+    const checkStatus = async () => {
+      try {
+        if (!previewUrl) {
+          setIsContainerOnline(null);
+          return;
+        }
+        const res = await fetch(previewUrl, { method: "HEAD" });
+        if (isCancelled) return;
+        setIsContainerOnline(res.status === 200);
+      } catch {
+        if (!isCancelled) setIsContainerOnline(false);
+      }
+    };
+    checkStatus();
+    return () => {
+      isCancelled = true;
+    };
+  }, [previewUrl, lastRefreshTime]);
 
   // Ensure iframe refreshes after a modification completes even if the URL stays identical
   useEffect(() => {
@@ -433,8 +436,6 @@ handleClipboardKeyDown,
     setDeploymentUrl(null);
 
     try {
-      console.log(`🚀 Starting deployment for project: ${projectId}`);
-
       // Add deployment message to chat
       const deployMessage = {
         id: uuidv4(),
@@ -530,7 +531,6 @@ handleClipboardKeyDown,
   // Multiple iframe refresh techniques
   const forceIframeRefresh = useCallback(
     async (method: "key" | "src" | "location" | "all" = "all") => {
-      console.log("🔄 Forcing iframe refresh with method:", method);
       setIsIframeLoading(true);
 
       if (!previewUrl) {
@@ -565,7 +565,7 @@ handleClipboardKeyDown,
               iframe.contentWindow.location.href = cacheBustedUrl;
             }
           } catch (e) {
-            console.log("Cross-origin iframe, using src method only");
+            console.error("Cross-origin iframe, using src method only");
           }
         }
 
@@ -1222,20 +1222,16 @@ return (
                     
                     <button
                       onClick={() => {
-                        console.log('🖼️ Images button clicked, clipboardImage:', clipboardImage);
                         if (clipboardImage) {
                           // Add clipboard image to images (replace existing selection)
-                          console.log('🖼️ Adding clipboard image to selectedImages');
                           setSelectedImages([clipboardImage]); // Only one image allowed
                           // Switch to images mode to show the preview
                           selectUploadMode('images', true); // Skip clearing to keep the image
                           setClipboardImage(null); // Clear clipboard image
                           setShowUploadMenu(false);
                           setClipboardSelectedOption('images');
-                          console.log('🖼️ Clipboard image added to Images category');
                         } else {
                           // Regular file upload
-                          console.log('🖼️ Regular file upload for Images');
                           selectUploadMode('images');
                           fileInputRef.current?.click();
                         }
@@ -1263,20 +1259,16 @@ return (
                     
                     <button
                       onClick={() => {
-                        console.log('📁 Assets button clicked, clipboardImage:', clipboardImage);
                         if (clipboardImage) {
                           // Add clipboard image to assets (replace existing selection)
-                          console.log('📁 Adding clipboard image to selectedAssets');
                           setSelectedAssets([clipboardImage]); // Only one asset allowed
                           // Switch to assets mode to show the preview
                           selectUploadMode('assets', true); // Skip clearing to keep the asset
                           setClipboardImage(null); // Clear clipboard image
                           setShowUploadMenu(false);
                           setClipboardSelectedOption('assets');
-                          console.log('📁 Clipboard image added to Assets category');
                         } else {
                           // Regular file upload
-                          console.log('📁 Regular file upload for Assets');
                           selectUploadMode('assets');
                           assetInputRef.current?.click();
                         }
@@ -1301,18 +1293,9 @@ return (
                       📁 <span>Assets</span>
                       {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
                     </button>
-
-                    <button
-                      onClick={() => {
-                        console.log('📄 Docs button clicked, clipboardImage:', clipboardImage);
-                        if (clipboardImage) {
-                          setSelectedImages([clipboardImage]);
-                          selectUploadMode('docs', true);
-                          setClipboardImage(null);
-                          setShowUploadMenu(false);
-                          setClipboardSelectedOption('images');
-                          console.log('📄 Clipboard image added to Docs category');
-                        } else {
+                    {!clipboardImage && (
+                      <button
+                        onClick={() => {
                           selectUploadMode('docs');
                           setShowUploadMenu(false);
                           // Show the docs input section
@@ -1321,22 +1304,12 @@ return (
                           setTimeout(() => {
                             docsInputRef.current?.click();
                           }, 100);
-                        }
-                      }}
-                      onMouseEnter={() => {
-                        if (clipboardImage) {
-                          setHoveredOption('assets');
-                          setClipboardSelectedOption('assets');
-                        }
-                      }}
-                      onMouseLeave={() => {
-                        setHoveredOption(null);
-                      }}
-                      className={`menu-item transition-all duration-150 hover:bg-slate-50 hover:text-slate-900`}
-                    >
-                      📄 <span>Docs</span>
-                      {clipboardImage && <span className="text-xs text-primary-weak">(Add clipboard)</span>}
-                    </button>
+                        }}
+                        className={`menu-item transition-all duration-150 hover:bg-slate-50 hover:text-slate-900`}
+                      >
+                        📄 <span>Docs</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -1459,7 +1432,6 @@ return (
             <div className="flex bg-subtle rounded-lg p-1 border border-default">
               <button
                 onClick={() => {
-                  console.log("🖱️ Preview tab clicked, current activeTab:", activeTab);
                   setActiveTab('preview');
                 }}
                 className={`px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
@@ -1472,7 +1444,6 @@ return (
               </button>
               <button
                 onClick={() => {
-                  console.log("🖱️ Code tab clicked, current activeTab:", activeTab);
                   setActiveTab('code');
                 }}
                 className={`px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
@@ -1645,7 +1616,7 @@ return (
             /* Preview Tab Content */
             <>
               {/* Preview iframe with enhanced refresh capabilities */}
-              {previewUrl ? (
+              {previewUrl && isContainerOnline === true ? (
                 <iframe
                   ref={iframeRef}
                   key={iframeKey} // Force remount when key changes
@@ -1654,9 +1625,6 @@ return (
                   title="Live Preview"
                   sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
                   onLoad={() => {
-                    console.log(
-                      "📱 Iframe loaded successfully with cache busting"
-                    );
                     setIsIframeLoading(false);
                   }}
                   onError={(e) => {
@@ -1667,6 +1635,8 @@ return (
                     );
                   }}
                 />
+              ) : isContainerOnline === false ? (
+                <BlankApp projectId={projectId} />
               ) : (
                 /* Preview not available message */
                 <div className="w-full h-full flex flex-col items-center justify-center bg-placeholder">
