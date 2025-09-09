@@ -1712,12 +1712,7 @@ const ChatPage: React.FC = () => {
                     </>
                   )}
                 </div>
-                {/* Copy Link Button */}
-                {shareAbleUrl && (
-                  <div className="flex items-center h-8">
-                    <CopyLinkButton link={shareAbleUrl} />
-                  </div>
-                )}
+                
               </div>
             </div>
           </div>
