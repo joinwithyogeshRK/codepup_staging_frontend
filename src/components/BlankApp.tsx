@@ -136,8 +136,8 @@ const BlankApp: React.FC<BlankAppProps> = ({ projectId }) => {
 
       <div className="text-center max-w-3xl px-6">
         {/* Icon */}
-        <div className="w-20 h-20 bg-gradient-to-br from-orange-100 to-amber-100 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm border border-orange-200">
-          <Zap className="w-10 h-10 text-orange-600" />
+        <div className="w-20 h-20 rounded-2xl mx-auto flex items-center justify-center ">
+          <img src="/main.png" alt="Codepup Logo" className="w-14" />
         </div>
 
         {/* Main heading */}
