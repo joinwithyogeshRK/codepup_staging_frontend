@@ -575,7 +575,61 @@
 
 /* Elevation/containers */
 .header-bar {
-  @apply bg-white/80 backdrop-blur-sm border-b border-slate-200/50 p-4 shadow-sm h-20 flex ;
+  @apply bg-white/80 backdrop-blur-sm border-b border-slate-200/50 h-12 flex items-center px-3 z-40 relative;
+}
+
+/* Publish dropdown panel */
+.publish-dropdown {
+  @apply fixed top-12 right-3 w-80 bg-white rounded-lg shadow-lg border border-slate-200/60 overflow-hidden;
+  z-index: 50;
+}
+.publish-dropdown-content {
+  @apply p-4 flex flex-col gap-3;
+}
+.publish-overlay {
+  @apply fixed inset-0 z-40 bg-transparent;
+}
+.publish-dropdown-title {
+  @apply text-sm font-semibold text-slate-900;
+}
+.publish-dropdown-desc {
+  @apply text-xs text-slate-600 leading-relaxed;
+}
+.publish-preview {
+  @apply mt-1 p-3 rounded-md bg-slate-50 border border-slate-200 flex items-start gap-2;
+}
+.publish-preview-title {
+  @apply text-xs font-semibold text-slate-800 mb-1;
+}
+.publish-preview-link {
+  @apply text-xs text-slate-900 underline break-all;
+}
+.btn-publish-primary {
+  background-color: #bd906b;
+  color: #ffffff;
+  font-weight: 700;
+}
+.btn-publish-primary:hover {
+  background-color: #a77e5e;
+}
+.btn-publish-primary {
+  @apply inline-flex items-center justify-center h-8 px-3 rounded-md transition-colors duration-150;
+}
+
+/* Animations */
+.fade-slide-in {
+  animation: fadeSlideIn 180ms ease-out forwards;
+}
+.fade-slide-out {
+  animation: fadeSlideOut 150ms ease-in forwards;
+}
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeSlideOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-6px); }
 }
 .sidebar {
   @apply w-1/4 flex flex-col border-r border-slate-200/50 h-screen;
@@ -1534,7 +1588,7 @@
 }
 
 .project-type-card-button-frontend {
-  @apply border-slate-300 bg-gradient-to-br from-blue-50 via-indigo-50 to-slate-100 hover:bg-gradient-to-br hover:from-blue-100 hover:via-indigo-100 hover:to-slate-200;
+  @apply border-blue-400 bg-gradient-to-br from-blue-100 via-indigo-100 to-blue-200 hover:bg-gradient-to-br hover:from-blue-200 hover:via-indigo-200 hover:to-blue-300;
 }
 
 .project-type-card-button-fullstack {
@@ -1554,7 +1608,7 @@
 }
 
 .project-type-card-button-frontend-interactive {
-  @apply hover:border-blue-500/60 hover:shadow-blue-500/30;
+  @apply hover:border-blue-600 hover:shadow-blue-500/40;
 }
 
 .project-type-card-button-fullstack-interactive {
@@ -1585,8 +1639,8 @@
   right: 0;
   width: 200px;
   height: 40px;
-  background: linear-gradient(90deg, #059669, #10b981);
-  /* background: gray; */
+  /* background: linear-gradient(90deg, #059669, #10b981); */
+  background: gray;
   box-shadow: 0 4px 10px rgba(2, 6, 23, 0.15);
   transform: rotate(45deg);
   transform-origin: top right; /* rotate around the card corner */
@@ -1607,7 +1661,7 @@
 
 /* Hover gradient overlay */
 .project-type-card-hover-gradient {
-  @apply absolute inset-0 bg-gradient-to-br from-blue-500/10 via-indigo-500/5 to-transparent opacity-0 transition-all duration-300;
+  @apply absolute inset-0 bg-gradient-to-br from-blue-500/20 via-indigo-500/10 to-transparent opacity-0 transition-all duration-300;
 }
 
 /* Shimmer effect */
@@ -1616,7 +1670,7 @@
 }
 
 .project-type-card-shimmer {
-  @apply absolute inset-0 bg-gradient-to-r from-transparent via-blue-500/5 to-transparent;
+  @apply absolute inset-0 bg-gradient-to-r from-transparent via-blue-500/10 to-transparent;
 }
 
 /* Loading overlay */
@@ -1643,7 +1697,7 @@
 }
 
 .project-type-card-icon-container-frontend {
-  @apply bg-gradient-to-br from-blue-100 via-indigo-100 to-blue-200 border-blue-300;
+  @apply bg-gradient-to-br from-blue-200 via-indigo-200 to-blue-300 border-blue-500;
 }
 
 .project-type-card-icon-container-fullstack {
@@ -1655,7 +1709,7 @@
 }
 
 .project-type-card-icon-frontend {
-  @apply text-blue-600;
+  @apply text-blue-700;
 }
 
 .project-type-card-icon-fullstack {
@@ -1673,7 +1727,7 @@
 }
 
 .project-type-card-arrow-frontend {
-  @apply text-slate-600;
+  @apply text-blue-600;
 }
 
 .project-type-card-arrow-fullstack {
@@ -1695,7 +1749,7 @@
 }
 
 .project-type-card-title-frontend {
-  @apply text-slate-800;
+  @apply text-blue-900;
 }
 
 .project-type-card-title-fullstack {
@@ -1716,7 +1770,7 @@
 }
 
 .project-type-card-features-title-frontend {
-  @apply text-slate-700;
+  @apply text-blue-800;
 }
 
 .project-type-card-features-title-fullstack {
@@ -1732,7 +1786,7 @@
 }
 
 .project-type-card-feature-item-frontend {
-  @apply text-slate-600;
+  @apply text-blue-700;
 }
 
 .project-type-card-feature-item-fullstack {
@@ -1744,7 +1798,7 @@
 }
 
 .project-type-card-feature-dot-frontend {
-  @apply bg-slate-400;
+  @apply bg-blue-500;
 }
 
 .project-type-card-feature-dot-fullstack {
@@ -2203,7 +2257,7 @@
 }
 
 .chat-input-area {
-  padding: 1rem; 
+  padding: 0rem 1rem 0.5rem 1rem; 
   background: #f5f8fb;
 }
 

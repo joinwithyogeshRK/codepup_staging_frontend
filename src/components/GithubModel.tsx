@@ -2,6 +2,12 @@ import { useState, useEffect } from "react";
 import { Github, RefreshCw, Upload, ExternalLink, GitBranch, X, CheckCircle, AlertCircle } from "lucide-react";
 import { useAuth } from "@clerk/clerk-react";
 
+// Amplitude
+import * as amplitude from '@amplitude/analytics-browser';
+import { sessionReplayPlugin } from '@amplitude/plugin-session-replay-browser';
+amplitude.add(sessionReplayPlugin());
+amplitude.init('367cde3fdffdda095fd5224e90020801', {"autocapture":{"attribution":true,"fileDownloads":true,"formInteractions":true,"pageViews":true,"sessions":true,"elementInteractions":true,"networkTracking":true,"webVitals":true,"frustrationInteractions":true}});
+
 interface GitHubModelProps {
   projectId?: number | string;
   clerkId?: string;
@@ -373,7 +379,10 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
                       )}
                       
                       <button
-                        onClick={() => handleProjectSubmit(true)}
+                        onClick={() => {
+                          amplitude.track('Update GitHub Project');
+                          handleProjectSubmit(true);
+                        }}
                         disabled={isUpdatingProject || !githubConnected}
                         className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 disabled:cursor-not-allowed text-white transition"
                       >
@@ -394,7 +403,10 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
                     </div>
 
                     <button
-                      onClick={() => handleProjectSubmit(false)}
+                      onClick={() => {
+                        amplitude.track('Connect GitHub Project');
+                        handleProjectSubmit(false);
+                      }}
                       disabled={isConnectingProject || !githubConnected}
                       className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition hover:cursor-pointer ${
                         !githubConnected || isConnectingProject
