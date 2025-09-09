@@ -1,5 +1,6 @@
 import React from "react";
 import { useAuth } from "@clerk/clerk-react";
+import { Loader2, Zap } from "lucide-react";
 
 type Toast = {
   id: string;
@@ -29,11 +30,13 @@ const BlankApp: React.FC<BlankAppProps> = ({ projectId }) => {
       showToast("Missing project id", "error");
       return;
     }
+    
     try {
       setIsActivating(true);
       const token = await getToken();
       const baseUrl = import.meta.env.VITE_BASE_URL;
-      const res = await fetch(`${baseUrl}/api/container/open`, {
+      
+      const response = await fetch(`${baseUrl}/api/container/open`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -42,15 +45,68 @@ const BlankApp: React.FC<BlankAppProps> = ({ projectId }) => {
         body: JSON.stringify({ projectId }),
       });
 
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || `HTTP ${res.status}`);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      showToast("✅ Your preview will be shown shortly. Please wait...", "success");
-      setTimeout(() => {
-        window.location.reload();
-      }, 15000);
+      // Check if response is streaming
+      const contentType = response.headers.get("content-type");
+      if (contentType && contentType.includes("text/event-stream")) {
+        // Handle streaming response
+        const reader = response.body?.getReader();
+        if (!reader) {
+          throw new Error("No response body");
+        }
+
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            if (
+              line.startsWith("event: ") &&
+              lines[lines.indexOf(line) + 1]?.startsWith("data: ")
+            ) {
+              const eventType = line.slice(7).trim();
+              const dataLine = lines[lines.indexOf(line) + 1];
+
+              try {
+                const eventData = JSON.parse(dataLine.slice(6));
+
+                if (eventType === "complete") {
+                  showToast("✅ Your preview will be shown shortly. Please wait...", "success");
+                  setTimeout(() => {
+                    window.location.reload();
+                  }, 15000);
+                  break;
+                } else if (eventType === "error") {
+                  throw new Error(eventData.error || "Activation failed");
+                }
+              } catch (e) {
+                console.warn("Error parsing streaming data:", e);
+              }
+            }
+          }
+        }
+      } else {
+        // Handle regular JSON response
+        const data = await response.json();
+        if (data.success) {
+          showToast("✅ Your preview will be shown shortly. Please wait...", "success");
+          setTimeout(() => {
+            window.location.reload();
+          }, 15000);
+        } else {
+          throw new Error(data.error || "Activation failed");
+        }
+      }
 
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Activation failed";
@@ -78,24 +134,48 @@ const BlankApp: React.FC<BlankAppProps> = ({ projectId }) => {
         ))}
       </div>
 
-      <div className="text-center max-w-2xl px-4">
-        <h3 className="text-4xl font-semibold text-strong mb-2">
-          Your agent is sleeping.<br />
-          Chat with Codepup and modify your project to activate our agent
-        </h3>
+      <div className="text-center max-w-3xl px-6">
+        {/* Icon */}
+        <div className="w-20 h-20 bg-gradient-to-br from-orange-100 to-amber-100 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm border border-orange-200">
+          <Zap className="w-10 h-10 text-orange-600" />
+        </div>
+
+        {/* Main heading */}
+        <h2 className="text-3xl font-bold text-slate-800 mb-4 leading-tight">
+          Your agent is sleeping
+        </h2>
+        
+        {/* Description */}
+        <p className="text-lg text-slate-600 mb-8 leading-relaxed max-w-2xl mx-auto">
+          Due to more than 30 mins of inactivity, your Codepup Agent went to Sleep. 
+          Please click the button to wake up your Codepup agent!
+        </p>
+
+        {/* Action button */}
         <button
           onClick={handleActivate}
           disabled={isActivating}
-          className={`mt-3 inline-flex items-center justify-center px-4 py-2 rounded-md hover:cursor-pointer text-white ${
-            isActivating ? "bg-blue-300 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700"
-          } transition-colors`}
+          className={`inline-flex items-center gap-3 px-8 py-4 rounded-xl font-semibold text-lg transition-all duration-200 ${
+            isActivating 
+              ? "bg-slate-300 text-slate-500 cursor-not-allowed" 
+              : "bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+          }`}
         >
-          {isActivating ? "Activating..." : "Activate Agent"}
-        </button>
+          {isActivating ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Activating Agent...
+            </>
+          ) : (
+            <>
+              <Zap className="w-5 h-5" />
+              Activate Agent
+            </>
+          )}
+        </button>        
       </div>
     </div>
   );
 };
 
 export default BlankApp;
-
