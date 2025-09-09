@@ -1586,6 +1586,7 @@
   width: 200px;
   height: 40px;
   background: linear-gradient(90deg, #059669, #10b981);
+  /* background: gray; */
   box-shadow: 0 4px 10px rgba(2, 6, 23, 0.15);
   transform: rotate(45deg);
   transform-origin: top right; /* rotate around the card corner */
@@ -1757,6 +1758,59 @@
 
 .project-type-card-selection-dot {
   @apply w-2 h-2 bg-black rounded-full;
+}
+
+/* ==========================================
+   Disabled Fullstack Card Classes (Black & White)
+   ========================================== */
+
+/* Disabled button styles */
+.project-type-card-button-fullstack-disabled {
+  @apply border-gray-300 bg-gradient-to-br from-gray-100 via-gray-50 to-gray-200;
+}
+
+.project-type-card-button-fullstack-interactive-disabled {
+  @apply hover:border-gray-400 hover:shadow-gray-500/20;
+}
+
+/* Disabled icon container */
+.project-type-card-icon-container-fullstack-disabled {
+  @apply bg-gradient-to-br from-gray-200 via-gray-100 to-gray-300 border-gray-400;
+}
+
+/* Disabled icon */
+.project-type-card-icon-fullstack-disabled {
+  @apply text-gray-600;
+}
+
+/* Disabled arrow */
+.project-type-card-arrow-fullstack-disabled {
+  @apply text-gray-500;
+}
+
+/* Disabled supabase tag */
+.project-type-card-supabase-tag-fullstack-disabled {
+  @apply bg-gray-200 border-gray-400 text-gray-600;
+}
+
+/* Disabled title */
+.project-type-card-title-fullstack-disabled {
+  @apply text-gray-700;
+}
+
+/* Disabled features title */
+.project-type-card-features-title-fullstack-disabled {
+  @apply text-gray-600;
+}
+
+/* Disabled feature items */
+.project-type-card-feature-item-fullstack-disabled {
+  @apply text-gray-500;
+}
+
+/* Disabled feature dots */
+.project-type-card-feature-dot-fullstack-disabled {
+  @apply bg-gray-400;
 }
 
 /* Bottom border */
