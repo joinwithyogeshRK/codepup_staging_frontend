@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@amplitude/analytics-browser": "^2.23.7",
+    "@amplitude/plugin-session-replay-browser": "^1.22.12",
     "@clerk/clerk-react": "^5.32.0",
     "@monaco-editor/react": "^4.7.0",
     "@radix-ui/react-dialog": "^1.1.15",
@@ -50,3 +52,4 @@
     "vite": "^6.3.5"
   }
 }
+
