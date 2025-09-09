@@ -1,6 +1,6 @@
 // components/ChatPage.tsx - COMBINED WITH ALL FUNCTIONALITIES
 // Dialog
-import { Dialog, DialogContent, DialogTrigger } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import PdfPreview from "../components/pdfpreview";
 import UnifiedFileUploadSection from "../components/UnifiedFileUpload";
 import type { UnifiedFileUploadRef } from "../components/UnifiedFileUpload";
@@ -30,6 +30,7 @@ import {
   Plus,
   Image,
   File,
+  Globe,
 } from "lucide-react";
 import { StreamingCodeDisplay, FileCompletionTracker } from "./streaming";
 import { useAuth, UserButton } from "@clerk/clerk-react";
@@ -72,6 +73,7 @@ const ChatPage: React.FC = () => {
   const [deploymentUrl, setDeploymentUrl] = useState<string | null>(null);
   const [deployError, setDeployError] = useState<string | null>(null);
   const [lastDeployTime, setLastDeployTime] = useState<Date | null>(null);
+  const [showPublishMenu, setShowPublishMenu] = useState(false);
 
   // Tab state for Preview/Code switching
   const [activeTab, setActiveTab] = useState<"preview" | "code">("preview");
@@ -97,6 +99,7 @@ const ChatPage: React.FC = () => {
 
   // Resizable split state (left chat %)
   const [leftWidthPct, setLeftWidthPct] = useState<number>(25);
+  const [isChatHidden, setIsChatHidden] = useState(false);
   const isResizingRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isResizing, setIsResizing] = useState(false);
@@ -104,6 +107,11 @@ const ChatPage: React.FC = () => {
   // Constraints
   const MIN_LEFT_WIDTH = 20;
   const MAX_LEFT_WIDTH = 40;
+
+  // Toggle chat sidebar
+  const toggleChatSidebar = useCallback(() => {
+    setIsChatHidden(prev => !prev);
+  }, []);
 
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -267,11 +275,13 @@ const ChatPage: React.FC = () => {
   } = logic;
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (showUploadMenu) {
+      if (showUploadMenu || showPublishMenu) {
         const target = event.target as Element;
         const uploadButton = target.closest("[data-upload-menu]");
-        if (!uploadButton) {
+        const publishButton = target.closest("[data-publish-menu]");
+        if (!uploadButton && !publishButton) {
           setShowUploadMenu(false);
+          setShowPublishMenu(false);
           // Clear clipboard image when menu is closed
           if (clipboardImage) {
             setClipboardImage(null);
@@ -289,6 +299,7 @@ const ChatPage: React.FC = () => {
     };
   }, [
     showUploadMenu,
+    showPublishMenu,
     setShowUploadMenu,
     clipboardImage,
     setClipboardImage,
@@ -696,7 +707,7 @@ const ChatPage: React.FC = () => {
     !isStreamingModification &&
     isServerHealthy !== false;
 
-  // Keyboard shortcuts for quick resize
+  // Keyboard shortcuts for quick resize and chat toggle
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ctrl/Cmd + [ for narrower chat
@@ -714,11 +725,16 @@ const ChatPage: React.FC = () => {
         e.preventDefault();
         setLeftWidthPct(25);
       }
+      // Ctrl/Cmd + B to toggle chat sidebar
+      if ((e.ctrlKey || e.metaKey) && e.key === "b") {
+        e.preventDefault();
+        toggleChatSidebar();
+      }
     };
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [toggleChatSidebar]);
 
   return (
     <>
@@ -729,8 +745,10 @@ const ChatPage: React.FC = () => {
       >
         {/* Chat Section - resizable */}
         <div
-          className="sidebar transition-[width] duration-150 ease-out flex flex-col"
-          style={{ width: `${leftWidthPct}%` }}
+          className={`sidebar transition-all duration-300 ease-out flex flex-col ${
+            isChatHidden ? 'w-0 overflow-hidden' : ''
+          }`}
+          style={{ width: isChatHidden ? '0%' : `${leftWidthPct}%` }}
         >
           <div className="header-bar">
             <div className="flex items-center justify-between w-full h-10">
@@ -747,7 +765,25 @@ const ChatPage: React.FC = () => {
                   CodePup
                 </a>
               </div>
-              <div className="flex items-center gap-2 h-8"></div>
+              <div className="flex items-center gap-2 h-8">
+                {/* Toggle Chat Sidebar Button */}
+                <button
+                  onClick={toggleChatSidebar}
+                  className="p-1.5 hover:bg-slate-100 rounded-md transition-colors"
+                  title="Hide chat sidebar (Ctrl+B)"
+                >
+                  <svg 
+                    xmlns="http://www.w3.org/2000/svg" 
+                    width="16" 
+                    height="16" 
+                    viewBox="0 -960 960 960" 
+                    className="shrink-0 h-4 w-4" 
+                    fill="currentColor"
+                  >
+                    <path d="M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120zm207-60h393v-600H387z"></path>
+                  </svg>
+                </button>
+              </div>
 
               {/* Deployment Status Bar */}
               {deployError && (
@@ -1491,25 +1527,49 @@ const ChatPage: React.FC = () => {
           </div>
         </div>
         {/* Vertical divider for resizing */}
-        <div
-          onMouseDown={handleResizeStart}
-          title="Drag to resize"
-          className={`relative z-40 flex-shrink-0 cursor-col-resize hover:bg-blue-200 transition-colors`}
-          style={{ width: 6, cursor: "col-resize" }}
-        >
-          <div className="h-full w-[2px] bg-slate-300 mx-auto" />
-        </div>
+        {!isChatHidden && (
+          <div
+            onMouseDown={handleResizeStart}
+            title="Drag to resize"
+            className={`relative z-40 flex-shrink-0 cursor-col-resize hover:bg-blue-200 transition-colors`}
+            style={{ width: 6, cursor: "col-resize" }}
+          >
+            <div className="h-full w-[2px] bg-slate-300 mx-auto" />
+          </div>
+        )}
 
         {/* Preview Section - resizable */}
         <div
-          className="flex flex-col bg-subtle-50 h-screen transition-[width] duration-150 ease-out"
-          style={{ width: `${100 - leftWidthPct}%` }}
+          className="flex flex-col bg-subtle-50 h-screen transition-[width] duration-300 ease-out"
+          style={{ width: isChatHidden ? '100%' : `${100 - leftWidthPct}%` }}
         >
           {/* Preview Header */}
           <div className="header-bar">
             <div className="flex items-center justify-between w-full h-10">
-              {/* Segmented Control Tabs */}
-              <div className="flex items-center h-8">
+              {/* Left side: Toggle button + Segmented tabs when chat is hidden */}
+              <div className="flex items-center gap-3 h-8">
+                {/* Show Chat Toggle Button when hidden */}
+                {isChatHidden && (
+                  <button
+                    onClick={toggleChatSidebar}
+                    className="p-1.5 hover:bg-slate-100 rounded-md transition-colors"
+                    title="Show chat sidebar (Ctrl+B)"
+                  >
+                    <svg 
+                      xmlns="http://www.w3.org/2000/svg" 
+                      width="16" 
+                      height="16" 
+                      viewBox="0 -960 960 960" 
+                      className="shrink-0 h-4 w-4" 
+                      fill="currentColor"
+                    >
+                      <path d="M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120zm207-60h393v-600H387z"></path>
+                    </svg>
+                  </button>
+                )}
+                
+                {/* Segmented Control Tabs */}
+                <div className="flex items-center h-8">
                 <div className="flex bg-subtle rounded-md p-0.5">
                   <button
                     onClick={() => {
@@ -1536,12 +1596,16 @@ const ChatPage: React.FC = () => {
                     Code
                   </button>
                 </div>
+                </div>
               </div>
+              
+              {/* Right side: GitHub, Publish, and other buttons */}
               <div className="flex items-center gap-2 h-8">
                 {/* GitHub Connect Button */}
                 {projectStatus === "ready" && (
                   <div className="flex items-center h-8">
                     <Dialog>
+                      <DialogTitle className="hidden">Manage GitHub</DialogTitle>
                       <DialogTrigger
                         aria-label="Connect GitHub"
                         className="flex items-center justify-center w-8 h-8 text-gray-800 hover:text-gray-900 transition-transform duration-200 hover:cursor-pointer hover:scale-105 rounded-md"
@@ -1569,69 +1633,6 @@ const ChatPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Deploy Button */}
-                <div className="relative flex items-center h-8">
-                  <button
-                    onClick={handleDeploy}
-                    disabled={!canDeploy || isDeploying}
-                    className={`btn p-1.5 h-8 flex items-center justify-center hover:cursor-pointer ${
-                      canDeploy && !isDeploying
-                        ? "btn-success"
-                        : deploymentUrl
-                        ? "btn-soft-success"
-                        : "btn-disabled"
-                    }`}
-                    title={
-                      !projectId
-                        ? "No project available"
-                        : !canDeploy
-                        ? "Project not ready for deployment"
-                        : isDeploying
-                        ? "Deployment in progress..."
-                        : deploymentUrl
-                        ? "Already deployed"
-                        : "Deploy to production"
-                    }
-                  >
-                    {isDeploying ? (
-                      <div className="flex items-center gap-2">
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                        <span className="text-xs">Publish...</span>
-                      </div>
-                    ) : deploymentUrl ? (
-                      <div className="flex items-center gap-2">
-                        <CheckCircle className="w-3 h-3" />
-                        <span className="text-xs">Live</span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <Rocket className="w-3 h-3" />
-                        <span className="text-xs">Publish</span>
-                      </div>
-                    )}
-                  </button>
-                  {/* Temporary Success Notification */}
-                  {deploymentUrl && (
-                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 z-90">
-                      <div className="bg-green-100 border border-green-300 rounded-lg px-3 py-2 shadow-lg animate-in fade-in-0 zoom-in-95 duration-300">
-                        <div className="flex items-center gap-2">
-                          <CheckCircle className="w-4 h-4 text-green-600" />
-                          <span className="text-sm font-medium text-green-800">
-                            Production Deployed
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Copy Link Button */}
-                {shareAbleUrl && (
-                  <div className="flex items-center h-8">
-                    <CopyLinkButton link={shareAbleUrl} />
-                  </div>
-                )}
-
                 {/* Open in New Tab Link */}
                 {previewUrl && (
                   <div className="flex items-center h-8">
@@ -1651,6 +1652,72 @@ const ChatPage: React.FC = () => {
                 <div className="flex items-center">
                   <Credit value={credits} />
                 </div>
+                {/* Deploy Button */}
+                <div className="relative flex items-center h-8" data-publish-menu>
+                  <button
+                    onClick={() => setShowPublishMenu((prev) => !prev)}
+                    className="btn-publish-primary h-8 px-3 rounded-md"
+                    title="Publish options"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Rocket className="w-3 h-3" />
+                      <span className="text-xs">Publish</span>
+                    </div>
+                  </button>
+
+                  {/* Publish Dropdown Panel */}
+                  {showPublishMenu && (
+                    <>
+                      {/* Fullscreen transparent overlay to catch outside clicks (including iframe) */}
+                      <div className="publish-overlay" onMouseDown={() => setShowPublishMenu(false)} />
+                      <div className="publish-dropdown z-dropdown fade-slide-in" onAnimationEnd={(e) => e.currentTarget.classList.remove('fade-slide-in')}>
+                        <div className="publish-dropdown-content" onMouseDown={(e) => e.stopPropagation()}>
+                        <div>
+                          <div className="publish-dropdown-title">Publish</div>
+                          <div className="publish-dropdown-desc">Deploy your project and track its performance.</div>
+                        </div>
+
+                        {shareAbleUrl && (
+                          <div className="publish-preview">
+                            <Globe className="w-4 h-4 text-slate-600 mt-0.5" />
+                            <div className="flex-1 min-w-0">
+                              <div className="publish-preview-title">Preview</div>
+                              <a className="publish-preview-link" href={shareAbleUrl} target="_blank" rel="noopener noreferrer">
+                                {shareAbleUrl}
+                              </a>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="pt-1">
+                          <button
+                            onClick={() => {
+                              handleDeploy();
+                            }}
+                            className="btn-publish-primary w-full"
+                            disabled={isDeploying || (!canDeploy && !deploymentUrl)}
+                          >
+                            {isDeploying ? (
+                              <div className="flex items-center justify-center gap-2">
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                                <span className="text-xs">Publishing...</span>
+                              </div>
+                            ) : (
+                              'Publish'
+                            )}
+                          </button>
+                        </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+                {/* Copy Link Button */}
+                {shareAbleUrl && (
+                  <div className="flex items-center h-8">
+                    <CopyLinkButton link={shareAbleUrl} />
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1667,29 +1734,6 @@ const ChatPage: React.FC = () => {
                     <p className="text-xs text-muted mt-1">
                       Cache busting in progress
                     </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Deployment overlay */}
-              {isDeploying && (
-                <div className="absolute inset-0 z-40 overlay-surface-50 flex items-center justify-center">
-                  <div className="bg-surface rounded-xl p-8 shadow-2xl text-center max-w-md mx-4">
-                    <img
-                      src="/main.png"
-                      alt="CodePup Logo"
-                      className="object-contain w-20 h-20 mx-auto mb-4 animate-bounce"
-                    />
-                    <h3 className="text-lg font-semibold text-strong mb-2">
-                      Deploying to Production
-                    </h3>
-                    <p className="text-muted mb-4">
-                      Your app is being deployed to Vercel...
-                    </p>
-                    <div className="flex items-center justify-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span className="text-sm text-muted">Please wait...</span>
-                    </div>
                   </div>
                 </div>
               )}

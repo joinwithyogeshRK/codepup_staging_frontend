@@ -15,19 +15,19 @@ const CopyLinkButton = ({ link }: { link: string }) => {
   };
 
   return (
-    <div className="relative">
-      <button
-        onClick={handleCopy}
-        className="px-1 py-1 text-gray-800 rounded-lg hover:bg-gray-300 active:scale-95 transition text-xs hover:cursor-pointer"
-      >
-        <Copy className="" />
-      </button>
-      {copied && (
-        <span className="absolute top-full left-1/2 transform -translate-x-1/2 mt-1 text-success text-sm font-medium whitespace-nowrap z-10 animate-in fade-in-0 zoom-in-95 duration-300">
-          Link copied!
-        </span>
-      )}
-    </div>
+<div className="relative">
+  <button
+    onClick={handleCopy}
+    className="px-1 py-1 text-gray-800 rounded-lg hover:bg-gray-300 active:scale-95 transition text-xs hover:cursor-pointer"
+  >
+    <Copy className="" />
+  </button>
+  {copied && (
+    <span className="absolute bottom-[-24px] left-2 transform -translate-x-1/2 mt-2 text-success text-sm font-medium whitespace-nowrap z-10 animate-in fade-in-0 zoom-in-95 duration-300">
+      Link copied!
+    </span>
+  )}
+</div>
 
   );
 };
