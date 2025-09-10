@@ -46,6 +46,13 @@ import {
 import SupabaseConfigForm from "./form"; // Import the form component
 import ImageUploadSection from "@/components/Image-upload-compoent";
 
+import * as amplitude from '@amplitude/analytics-browser';
+import { sessionReplayPlugin } from '@amplitude/plugin-session-replay-browser';
+
+// Create and Install Session Replay Plugin
+const sessionReplayTracking = sessionReplayPlugin();
+amplitude.add(sessionReplayTracking);
+amplitude.init('367cde3fdffdda095fd5224e90020801', {"autocapture":{"attribution":true,"fileDownloads":true,"formInteractions":true,"pageViews":true,"sessions":true,"elementInteractions":true,"networkTracking":true,"webVitals":true,"frustrationInteractions":true}});
 interface Project {
   id: number;
   name: string;
@@ -1158,7 +1165,7 @@ const Index = () => {
       console.error("User not authenticated");
       return;
     }
-
+    amplitude.track('Blue Generate button');
     // Check if Supabase config is required and valid
     if (
       selectedProjectType === "fullstack" &&
@@ -1360,6 +1367,7 @@ const Index = () => {
   // Generate final application
   const generateApplication = useCallback(async () => {
     if (!currentProjectId || !dbUser) return;
+    amplitude.track('Green Generate Project button clicked');
 
     // Find the current project to get its scope
     const currentProject = projects.find((p) => p.id === currentProjectId);
@@ -1454,7 +1462,7 @@ const Index = () => {
               },
             }
           );
-          
+          amplitude.setUserId(userResponse.data.email);
           // Store raw response data for reward evaluation (UI only)
           setUserPayload((userResponse as any).data);
         } catch (userError) {
@@ -2119,7 +2127,9 @@ const Index = () => {
           <SignedOut>
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
               <SignInButton>
-                <button className="btn-signin">Sign In</button>
+                <button className="btn-signin"
+                onClick={() => amplitude.track('Sign In Clicked')}
+                >Sign In</button>
               </SignInButton>
             </motion.div>
           </SignedOut>
@@ -2345,6 +2355,7 @@ const Index = () => {
                           onClick={() => {
                             setSelectedDesignForPreview(designChoices);
                             setShowDesignPreview(true);
+                            amplitude.track('Preview Design Clicked');
                           }}
                           className="btn-secondary-large mt-3"
                         >
@@ -2684,7 +2695,9 @@ const Index = () => {
                 whileTap={{ scale: 0.95 }}
               >
                 <SignInButton>
-                  <button className="btn-signin">Get Started</button>
+                  <button className="btn-signin"
+                  onClick={() => amplitude.track('Get Started Clicked')}
+                  >Get Started</button>
                 </SignInButton>
               </motion.div>
             </motion.div>

@@ -1,8 +1,19 @@
-import React from "react";
+import React,{ useEffect } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "motion/react";
 
+import * as amplitude from '@amplitude/analytics-browser';
+import { sessionReplayPlugin } from '@amplitude/plugin-session-replay-browser';
+
+// Create and Install Session Replay Plugin
+const sessionReplayTracking = sessionReplayPlugin();
+amplitude.add(sessionReplayTracking);
+amplitude.init('367cde3fdffdda095fd5224e90020801', {"autocapture":{"attribution":true,"fileDownloads":true,"formInteractions":true,"pageViews":true,"sessions":true,"elementInteractions":true,"networkTracking":true,"webVitals":true,"frustrationInteractions":true}});
+
 const Hackathon: React.FC = () => {
+  useEffect(() => {
+    amplitude.logEvent('page_view', { page: 'Hackathon' });
+  }, []);
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100">
       <header className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">

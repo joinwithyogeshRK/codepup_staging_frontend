@@ -48,7 +48,9 @@ import BlankApp from "../components/BlankApp";
 import * as amplitude from '@amplitude/analytics-browser';
 import { sessionReplayPlugin } from '@amplitude/plugin-session-replay-browser';
 
-amplitude.add(sessionReplayPlugin());
+// Create and Install Session Replay Plugin
+const sessionReplayTracking = sessionReplayPlugin();
+amplitude.add(sessionReplayTracking);
 amplitude.init('367cde3fdffdda095fd5224e90020801', {"autocapture":{"attribution":true,"fileDownloads":true,"formInteractions":true,"pageViews":true,"sessions":true,"elementInteractions":true,"networkTracking":true,"webVitals":true,"frustrationInteractions":true}});
 
 const ChatPage: React.FC = () => {
@@ -456,14 +458,36 @@ const ChatPage: React.FC = () => {
           setIsContainerOnline(null);
           return;
         }
-        const res = await fetch(previewUrl, { method: "HEAD" });
+        
+        // Add a small delay to allow the container to start up
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
         if (isCancelled) return;
+        
+        const res = await fetch(previewUrl, { 
+          method: "HEAD",
+          cache: 'no-cache'
+        });
+        
+        if (isCancelled) return;
+        
         setIsContainerOnline(res.status === 200);
-      } catch {
-        if (!isCancelled) setIsContainerOnline(false);
+      } catch (error) {
+        if (isCancelled) return;
+        console.warn("Container status check failed:", error);
+        // Set to false after a longer delay to give container time to start
+        setTimeout(() => {
+          if (!isCancelled) {
+            setIsContainerOnline(false);
+          }
+        }, 5000);
       }
     };
-    checkStatus();
+    
+    if (previewUrl) {
+      checkStatus();
+    }
+    
     return () => {
       isCancelled = true;
     };
@@ -1738,27 +1762,29 @@ const ChatPage: React.FC = () => {
                 /* Preview Tab Content */
                 <>
                   {/* Preview iframe with enhanced refresh capabilities */}
-                  {previewUrl && isContainerOnline === true ? (
-                    <iframe
-                      ref={iframeRef}
-                      key={iframeKey} // Force remount when key changes
-                      src={cacheBustedPreviewUrl || previewUrl}
-                      className="w-full h-full absolute inset-0 z-10"
-                      title="Live Preview"
-                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                      onLoad={() => {
-                        setIsIframeLoading(false);
-                      }}
-                      onError={(e) => {
-                        console.error("❌ Iframe load error:", e);
-                        setIsIframeLoading(false);
-                        setError(
-                          "Failed to load preview. The deployment might not be ready yet."
-                        );
-                      }}
-                    />
-                  ) : isContainerOnline === false ? (
-                    <BlankApp projectId={projectId} />
+                  {previewUrl ? (
+                    isContainerOnline === false ? (
+                      <BlankApp projectId={projectId} />
+                    ) : (
+                      <iframe
+                        ref={iframeRef}
+                        key={iframeKey} // Force remount when key changes
+                        src={cacheBustedPreviewUrl || previewUrl}
+                        className="w-full h-full absolute inset-0 z-10"
+                        title="Live Preview"
+                        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                        onLoad={() => {
+                          setIsIframeLoading(false);
+                        }}
+                        onError={(e) => {
+                          console.error("❌ Iframe load error:", e);
+                          setIsIframeLoading(false);
+                          setError(
+                            "Failed to load preview. The deployment might not be ready yet."
+                          );
+                        }}
+                      />
+                    )
                   ) : (
                     /* Preview not available message */
                     <div className="w-full h-full flex flex-col items-center justify-center bg-placeholder">
