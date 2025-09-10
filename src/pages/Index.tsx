@@ -905,6 +905,13 @@ const Index = () => {
   }, []);
 
   // Reset workflow
+  // Auto-scroll to bottom for workflow/chat-like sections
+  useEffect(() => {
+    try {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    } catch {}
+  }, [workflowMessages.length, currentStep, readyToGenerate, showDesignPreview]);
+
   const resetWorkflow = useCallback(() => {
     setWorkflowActive(false);
     setWorkflowMessages([]);
