@@ -451,58 +451,61 @@ const ChatPage: React.FC = () => {
     }
   }, [previewUrl]);
 
-  // HEAD check for container status
+  // Abortable, delayed HEAD check for container status
   useEffect(() => {
-    if (skipContainerCheck) {
-      // Do not check container status on first-time generation session
+    let isCancelled = false;
+    let abortController: AbortController | null = null;
+    const preDelayMs = 1000; // allow container a moment to boot
+    const timeoutMs = existingProject ? 8000 : 3000;
+
+    if (!previewUrl) {
+      setIsContainerOnline(null);
       return;
     }
-    let isCancelled = false;
-    const checkStatus = async () => {
-      try {
-        if (!previewUrl) {
-          setIsContainerOnline(null);
-          return;
-        }
-        
-        
-        if (isCancelled) return;
-        
-        const res = await fetch(previewUrl, { 
-          method: "HEAD",
-          cache: 'no-cache'
-        });
-        
-        if (isCancelled) return;
-        
-        setIsContainerOnline(res.status === 200);
-      } catch (error) {
-        if (isCancelled) return;
-        console.warn("Container status check failed:", error);
-        // Set to false after a longer delay to give container time to start
-        setTimeout(() => {
-          if (!isCancelled) {
-            setIsContainerOnline(false);
-          }
-        }, 5000);
-      }
-    };
-    
-    if (previewUrl) {
-      checkStatus();
+
+    if (skipContainerCheck) {
+      setIsContainerOnline(null);
+      return;
     }
-    
+
+    const preDelayTimer = setTimeout(() => {
+      if (isCancelled) return;
+      abortController = new AbortController();
+      const signal = abortController.signal;
+      const timeoutTimer = setTimeout(() => abortController?.abort(), timeoutMs);
+
+      fetch(previewUrl, { method: "HEAD", cache: 'no-cache', signal })
+        .then((res) => {
+          if (isCancelled) return;
+          setIsContainerOnline(res.ok);
+        })
+        .catch(() => {
+          if (!isCancelled) setIsContainerOnline(false);
+        })
+        .finally(() => {
+          clearTimeout(timeoutTimer);
+        });
+    }, preDelayMs);
+
     return () => {
       isCancelled = true;
+      clearTimeout(preDelayTimer);
+      abortController?.abort();
     };
-  }, [previewUrl, lastRefreshTime, skipContainerCheck]);
+  }, [previewUrl, lastRefreshTime, skipContainerCheck, existingProject]);
 
-  // Detect first-time generation navigation from workflow and skip container checks for this session
+  // Initialize and reset skipContainerCheck based on navigation context
   useEffect(() => {
-    if (fromWorkflow) {
+    if (fromWorkflow && !existingProject) {
       setSkipContainerCheck(true);
+    } else if (existingProject) {
+      setSkipContainerCheck(false);
     }
-  }, [fromWorkflow]);
+    return () => {
+      // cleanup to avoid persisting state across unmounts
+      setSkipContainerCheck(false);
+    };
+  }, [fromWorkflow, existingProject]);
 
   // Ensure iframe refreshes after a modification completes even if the URL stays identical
   useEffect(() => {
