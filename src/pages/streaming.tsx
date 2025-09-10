@@ -609,294 +609,68 @@ export class StreamingCodeParser {
   } {
     const now = Date.now();
 
-    // Cache key based on chunk size and content hash
-    const cacheKey = `${chunk.length}-${chunk
-      .slice(0, 100)
-      .replace(/\s/g, "")}`;
+    // Cache key based on chunk size and trailing signature
+    const cacheKey = `${chunk.length}-${chunk.slice(-200)}`;
     if (now - this.lastParseTime < 100 && this.parseCache.has(cacheKey)) {
       return this.parseCache.get(cacheKey);
     }
     this.lastParseTime = now;
 
-    // Limit chunk size for performance but keep more context
-    const limitedChunk = chunk.length > 50000 ? chunk.slice(-50000) : chunk;
+    // Limit buffer for performance, preserve tail for partial tags
+    const limitedChunk = chunk.length > 200000 ? chunk.slice(-200000) : chunk;
 
-    const files: Array<{
-      filename: string;
-      content: string;
-      isComplete: boolean;
-      size: number;
-    }> = [];
-    let currentFile: string | undefined;
-    let progress = 0;
-    let totalSize = 0;
+    // Extract complete <file> blocks
+    const { files, currentFile } = this.extractFilesFromXml(limitedChunk);
 
-    // Strategy 1: Use LLMCodeParser JSON extraction logic
-    try {
-      const extractedJson = this.extractJsonFromText(limitedChunk);
-      if (extractedJson) {
-        const data = JSON.parse(extractedJson);
-
-        // Handle different JSON structures (same as LLMCodeParser)
-        let codefilesData: Record<string, string>;
-
-        if (data.codefiles) {
-          // Direct codefiles structure
-          codefilesData = data.codefiles;
-        } else if (data.content && data.content[0] && data.content[0].text) {
-          // Nested structure - extract from content
-          const innerData = JSON.parse(data.content[0].text);
-          if (innerData.codefiles) {
-            codefilesData = innerData.codefiles;
-          } else {
-            throw new Error("No codefiles found in nested structure");
-          }
-        } else {
-          throw new Error("Missing or invalid codefiles property");
-        }
-
-        // Extract and unescape code files using LLMCodeParser logic
-        Object.entries(codefilesData).forEach(([path, content]) => {
-          const filename = path.replace(/^[\/\\]+/, "");
-          const unescapedContent = this.unescapeString(content as string);
-          const size = unescapedContent.length;
-          const isComplete = this.isFileComplete(unescapedContent, filename);
-
-          if (this.isValidFilename(filename)) {
-            files.push({
-              filename,
-              content: unescapedContent,
-              isComplete,
-              size,
-            });
-            totalSize += size;
-
-            if (!isComplete) {
-              currentFile = filename;
-            }
-          }
-        });
-      }
-    } catch (e) {
-      console.error(
-        "LLMCodeParser JSON parsing failed, trying fallback methods:",
-        e
-      );
-    }
-
-    // Strategy 2: Enhanced JSON structure parsing (existing logic as fallback)
-    if (files.length === 0) {
-      try {
-        const jsonPatterns = [
-          /\{[^{}]*"codefiles"\s*:\s*\{((?:[^{}]|\{[^{}]*\})*)\}[^{}]*\}/g,
-          /"codefiles"\s*:\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g,
-          /"codefiles"\s*:\s*\{([\s\S]*?)\}/g,
-        ];
-
-        for (const pattern of jsonPatterns) {
-          const matches = Array.from(limitedChunk.matchAll(pattern));
-          for (const match of matches) {
-            try {
-              const codefilesContent = match[1];
-              const parsedFiles = this.parseCodefilesContent(codefilesContent);
-              files.push(...parsedFiles);
-
-              if (parsedFiles.length > 0) {
-                break;
-              }
-            } catch (e) {
-              console.error("JSON parse attempt failed:", e);
-            }
-          }
-          if (files.length > 0) break;
-        }
-      } catch (e) {
-        console.error("JSON parsing failed, trying fallback methods:", e);
-      }
-    }
-
-    // Strategy 3: Direct file pattern matching (improved)
-    if (files.length === 0) {
-      try {
-        const filePatterns = [
-          /"([^"]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))"\s*:\s*"((?:[^"\\]|\\.)*)"/g,
-          /'([^']+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))'\s*:\s*'((?:[^'\\]|\\.)*)'/g,
-          /([^"'\s]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql))\s*:\s*"((?:[^"\\]|\\.)*)"/g,
-        ];
-
-        for (const pattern of filePatterns) {
-          const matches = Array.from(limitedChunk.matchAll(pattern));
-          for (const match of matches) {
-            const filename = match[1].trim().replace(/^[\/\\]+/, "");
-            let content = match[2];
-
-            // Use LLMCodeParser unescaping
-            content = this.unescapeString(content);
-
-            const size = content.length;
-            const isComplete = this.isFileComplete(content, filename);
-
-            if (content.length > 10 && this.isValidFilename(filename)) {
-              files.push({ filename, content, isComplete, size });
-              totalSize += size;
-
-              if (!isComplete) {
-                currentFile = filename;
-              }
-            }
-          }
-          if (files.length > 0) {
-            break;
-          }
-        }
-      } catch (e) {
-        console.error("Direct pattern parsing failed:", e);
-      }
-    }
-
-    // Strategy 4: Markdown code blocks with file headers
-    if (files.length === 0) {
-      const markdownPatterns = [
-        /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala):([^\n]+)\n([\s\S]*?)```/g,
-        /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala)\s+([^\n]+)\n([\s\S]*?)```/g,
-        /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala)\s*\n\/\/\s*([^\n]+)\n([\s\S]*?)```/g,
-        /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala)\s*\n\/\*\s*([^\*]+)\s*\*\/\n([\s\S]*?)```/g,
-      ];
-
-      for (const pattern of markdownPatterns) {
-        const matches = Array.from(limitedChunk.matchAll(pattern));
-        for (const match of matches) {
-          const filename = match[1].trim().replace(/^[\/\\]+/, "");
-          const content = match[2].trim();
-          const size = content.length;
-
-          if (content.length > 20 && this.isValidFilename(filename)) {
-            const isComplete = this.isFileComplete(content, filename);
-            files.push({ filename, content, isComplete, size });
-            totalSize += size;
-
-            if (!isComplete) {
-              currentFile = filename;
-            }
-          }
-        }
-        if (files.length > 0) {
-          break;
-        }
-      }
-    }
-
-    // Strategy 5: File headers followed by code blocks
-    if (files.length === 0) {
-      const headerPatterns = [
-        /##\s*([^\n]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))\s*\n```[^\n]*\n([\s\S]*?)```/g,
-        /###?\s*`([^`]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))`\s*\n```[^\n]*\n([\s\S]*?)```/g,
-        /File:\s*([^\n]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))\s*\n```[^\n]*\n([\s\S]*?)```/g,
-        /\*\*([^\*]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))\*\*\s*\n```[^\n]*\n([\s\S]*?)```/g,
-      ];
-
-      for (const pattern of headerPatterns) {
-        const matches = Array.from(limitedChunk.matchAll(pattern));
-        for (const match of matches) {
-          const filename = match[1].trim().replace(/^[\/\\]+/, "");
-          const content = match[2].trim();
-          const size = content.length;
-
-          if (content.length > 20 && this.isValidFilename(filename)) {
-            const isComplete = this.isFileComplete(content, filename);
-            files.push({ filename, content, isComplete, size });
-            totalSize += size;
-
-            if (!isComplete) {
-              currentFile = filename;
-            }
-          }
-        }
-        if (files.length > 0) {
-          break;
-        }
-      }
-    }
-
-    // Remove duplicates and merge similar files
+    // Deduplicate and compute progress
     const uniqueFiles = this.deduplicateFiles(files);
+    const progress = this.calculateProgress(uniqueFiles, limitedChunk.length);
+    const totalSize = uniqueFiles.reduce((sum, f) => sum + f.size, 0);
 
-    // Calculate progress
-    progress = this.calculateProgress(uniqueFiles, chunk.length);
-
-    // If we have a current file being generated, adjust progress
-    if (currentFile && uniqueFiles.length > 0) {
-      const fileIndex = uniqueFiles.findIndex(
-        (f) => f.filename === currentFile
-      );
-      if (fileIndex !== -1) {
-        progress = Math.max(
-          progress,
-          ((fileIndex + 0.5) / uniqueFiles.length) * 100
-        );
-      }
-    }
-
-    // Final progress calculation
-    totalSize = uniqueFiles.reduce((sum, file) => sum + file.size, 0);
-    progress = Math.min(Math.max(progress, 0), 99);
-
-    const result = {
-      files: uniqueFiles,
-      currentFile,
-      progress,
-      totalSize,
-    };
-
-    // Cache result
+    const result = { files: uniqueFiles, currentFile, progress, totalSize };
     this.parseCache.set(cacheKey, result);
     if (this.parseCache.size > 50) {
       const firstKey = this.parseCache.keys().next().value;
-      if (firstKey !== undefined) {
-        this.parseCache.delete(firstKey);
-      }
+      if (firstKey !== undefined) this.parseCache.delete(firstKey);
     }
-
     return result;
   }
 
-  /**
-   * Extracts JSON from text, handling various formats - from LLMCodeParser
-   */
-  private static extractJsonFromText(input: string): string | null {
-    // Try to parse the input as JSON directly first
-    try {
-      JSON.parse(input);
-      return input;
-    } catch (e) {
-      // Continue with extraction methods
+  // New: XML file block extractor for streaming buffer
+  private static extractFilesFromXml(buffer: string): {
+    files: Array<{ filename: string; content: string; isComplete: boolean; size: number }>;
+    currentFile?: string;
+  } {
+    const files: Array<{ filename: string; content: string; isComplete: boolean; size: number }> = [];
+
+    // Find complete <file path="..."> ... </file> blocks
+    const fileBlockRegex = /<file\s+path=\"([^\"]+)\">([\s\S]*?)<\/file>/g;
+    let match: RegExpExecArray | null;
+    while ((match = fileBlockRegex.exec(buffer)) !== null) {
+      const rawPath = match[1];
+      const content = match[2];
+      const filename = rawPath.trim().replace(/^[\/\\]+/, "");
+      if (!this.isValidFilename(filename)) continue;
+      const size = content.length;
+      files.push({ filename, content, isComplete: true, size });
     }
 
-    // Handle nested JSON structure (like your example)
-    try {
-      const parsed = JSON.parse(input);
-      if (parsed.content && parsed.content[0] && parsed.content[0].text) {
-        return this.extractJsonFromText(parsed.content[0].text);
+    // Detect last open <file ...> without closing tag as current
+    let currentFile: string | undefined;
+    const lastOpenIdx = buffer.lastIndexOf('<file ');
+    if (lastOpenIdx !== -1) {
+      const openSlice = buffer.slice(lastOpenIdx);
+      const openMatch = openSlice.match(/<file\s+path=\"([^\"]+)\">/);
+      const hasClose = openSlice.includes('</file>');
+      if (openMatch && !hasClose) {
+        currentFile = openMatch[1].trim().replace(/^[\/\\]+/, "");
       }
-    } catch (e) {
-      // Continue with other methods
     }
 
-    // Remove markdown code blocks if present
-    let cleanInput = input
-      .replace(/```json\s*\n?/g, "")
-      .replace(/```\s*$/g, "");
-
-    // Find the first opening brace and last closing brace
-    const firstBrace = cleanInput.indexOf("{");
-    const lastBrace = cleanInput.lastIndexOf("}");
-
-    if (firstBrace === -1 || lastBrace === -1 || firstBrace >= lastBrace) {
-      return null; // No valid JSON object found
-    }
-
-    return cleanInput.substring(firstBrace, lastBrace + 1);
+    return { files, currentFile };
   }
+
+  // (Deprecated) JSON extractor removed for XML streaming
 
   /**
    * Unescapes JSON escaped strings - from LLMCodeParser

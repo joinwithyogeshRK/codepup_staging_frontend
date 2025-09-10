@@ -98,6 +98,8 @@ const ChatPage: React.FC = () => {
   const [isContainerOnline, setIsContainerOnline] = useState<boolean | null>(
     null
   );
+  // Skip container status check for first-time generation session
+  const [skipContainerCheck, setSkipContainerCheck] = useState<boolean>(false);
 
   // Resizable split state (left chat %)
   const [leftWidthPct, setLeftWidthPct] = useState<number>(25);
@@ -451,6 +453,10 @@ const ChatPage: React.FC = () => {
 
   // HEAD check for container status
   useEffect(() => {
+    if (skipContainerCheck) {
+      // Do not check container status on first-time generation session
+      return;
+    }
     let isCancelled = false;
     const checkStatus = async () => {
       try {
@@ -459,8 +465,6 @@ const ChatPage: React.FC = () => {
           return;
         }
         
-        // Add a small delay to allow the container to start up
-        await new Promise(resolve => setTimeout(resolve, 2000));
         
         if (isCancelled) return;
         
@@ -491,7 +495,14 @@ const ChatPage: React.FC = () => {
     return () => {
       isCancelled = true;
     };
-  }, [previewUrl, lastRefreshTime]);
+  }, [previewUrl, lastRefreshTime, skipContainerCheck]);
+
+  // Detect first-time generation navigation from workflow and skip container checks for this session
+  useEffect(() => {
+    if (fromWorkflow) {
+      setSkipContainerCheck(true);
+    }
+  }, [fromWorkflow]);
 
   // Ensure iframe refreshes after a modification completes even if the URL stays identical
   useEffect(() => {
@@ -680,10 +691,10 @@ const ChatPage: React.FC = () => {
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
   };
 
-  // Auto-scroll effect
+  // Auto-scroll effect (on new messages and key streaming state changes)
   useEffect(() => {
     scrollToBottom();
-  }, [messages.length]);
+  }, [messages.length, isStreamingGeneration, isStreamingModification, streamingData?.type]);
 
   // Countdown timer effect
   // Add this useEffect in your ChatPage component
@@ -1076,6 +1087,8 @@ const ChatPage: React.FC = () => {
                       </div>
                     );
                   })}
+                {/* Auto-scroll sentinel */}
+                <div ref={messagesEndRef} />
               </>
             )}
           </div>
@@ -1763,7 +1776,7 @@ const ChatPage: React.FC = () => {
                 <>
                   {/* Preview iframe with enhanced refresh capabilities */}
                   {previewUrl ? (
-                    isContainerOnline === false ? (
+                    (isContainerOnline === false && !skipContainerCheck) ? (
                       <BlankApp projectId={projectId} />
                     ) : (
                       <iframe
