@@ -451,46 +451,78 @@ const ChatPage: React.FC = () => {
     }
   }, [previewUrl]);
 
-  // Abortable, delayed HEAD check for container status
+  // Abortable, delayed check for container status (treat non-404 as online)
   useEffect(() => {
-    let isCancelled = false;
-    let abortController: AbortController | null = null;
-    const preDelayMs = 1000; // allow container a moment to boot
-    const timeoutMs = existingProject ? 8000 : 3000;
-
-    if (!previewUrl) {
+    let canceled = false;
+    let controller: AbortController | null = null;
+  
+    const preDelayMs = 1000;
+    const timeoutMs = existingProject ? 3000 : 8000; // shorter for existing, longer for new
+  
+    // Normalize HTTPS (prevents mixed-content block)
+    const normalized = (() => {
+      if (!previewUrl) return null;
+      try {
+        const u = new URL(previewUrl);
+        if (u.protocol === "http:") u.protocol = "https:";
+        return u.toString();
+      } catch {
+        return previewUrl;
+      }
+    })();
+  
+    if (!normalized || skipContainerCheck) {
       setIsContainerOnline(null);
       return;
     }
-
-    if (skipContainerCheck) {
-      setIsContainerOnline(null);
-      return;
-    }
-
-    const preDelayTimer = setTimeout(() => {
-      if (isCancelled) return;
-      abortController = new AbortController();
-      const signal = abortController.signal;
-      const timeoutTimer = setTimeout(() => abortController?.abort(), timeoutMs);
-
-      fetch(previewUrl, { method: "HEAD", cache: 'no-cache', signal })
-        .then((res) => {
-          if (isCancelled) return;
-          setIsContainerOnline(res.ok);
-        })
-        .catch(() => {
-          if (!isCancelled) setIsContainerOnline(false);
-        })
-        .finally(() => {
-          clearTimeout(timeoutTimer);
+  
+    const decide = (status: number, ok: boolean): boolean | null => {
+      if (status === 404) return false;                // definitely missing
+      if (ok) return true;                             // 2xx
+      if ([301,302,307,308,401,403].includes(status))  // redirects/auth — server is up
+        return true;
+      if ([500,502,503,504].includes(status))          // up but unhealthy/booting
+        return null;
+      return null;                                     // unknown -> don’t block iframe
+    };
+  
+    const t = setTimeout(async () => {
+      try {
+        controller = new AbortController();
+        const timer = setTimeout(() => controller?.abort(), timeoutMs);
+  
+        let res = await fetch(normalized, {
+          method: "HEAD",
+          cache: "no-store",
+          signal: controller.signal,
+          redirect: "manual",
         });
+  
+        // Fallback to GET if HEAD isn’t supported
+        if ([405, 501].includes(res.status)) {
+          res = await fetch(normalized, {
+            method: "GET",
+            cache: "no-store",
+            signal: controller.signal,
+            redirect: "manual",
+          });
+        }
+  
+        if (!canceled) {
+          const verdict = decide(res.status, res.ok);
+          setIsContainerOnline(verdict); // boolean | null
+        }
+        clearTimeout(timer);
+      } catch (e: any) {
+        // Abort/CORS/network -> unknown; DO NOT mark offline (that hides the iframe)
+        if (!canceled) setIsContainerOnline(null);
+      }
     }, preDelayMs);
-
+  
     return () => {
-      isCancelled = true;
-      clearTimeout(preDelayTimer);
-      abortController?.abort();
+      canceled = true;
+      clearTimeout(t);
+      controller?.abort();
     };
   }, [previewUrl, lastRefreshTime, skipContainerCheck, existingProject]);
 
@@ -2093,3 +2125,4 @@ const ChatPage: React.FC = () => {
 };
 
 export default ChatPage;
+
