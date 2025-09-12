@@ -48,6 +48,7 @@ import ImageUploadSection from "@/components/Image-upload-compoent";
 
 import * as amplitude from '@amplitude/analytics-browser';
 import { sessionReplayPlugin } from '@amplitude/plugin-session-replay-browser';
+import { uploadFilesToDatabase } from '../utils/fileUpload';
 
 // Create and Install Session Replay Plugin
 const sessionReplayTracking = sessionReplayPlugin();
@@ -1001,6 +1002,16 @@ const Index = () => {
           formData.append("images", image);
         });
         const token = await getToken();
+
+        // Upload files to database if any images are selected
+        if (selectedImages.length > 0 && token) {
+          try {
+            await uploadFilesToDatabase(selectedImages, projectId, token);
+          } catch (uploadError) {
+            console.error('❌ Failed to upload files to database:', uploadError);
+            // Continue with workflow even if upload fails
+          }
+        }
 
         const analyzeResponse = await axios.post(
           `${BASE_URL}/api/design/analyze`,
@@ -2067,7 +2078,7 @@ const Index = () => {
         </div>
 
         {/* Back Button - Only visible when project type is selected */}
-        {selectedProjectType && (
+        {selectedProjectType && !workflowActive && (
           <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
