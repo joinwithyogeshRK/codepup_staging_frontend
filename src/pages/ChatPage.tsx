@@ -33,6 +33,7 @@ import {
   Globe,
 } from "lucide-react";
 import { StreamingCodeDisplay, FileCompletionTracker } from "./streaming";
+import axios from "axios";
 import { useAuth, UserButton } from "@clerk/clerk-react";
 import { useChatPageState, useChatPageLogic } from "../hooks/chatpage_hooks";
 import { v4 as uuidv4 } from "uuid";
@@ -62,13 +63,12 @@ const ChatPage: React.FC = () => {
   const { hasUserStopped } = state;
   const logic = useChatPageLogic(state);
 
-  // Enhanced iframe refresh state
-  const [iframeKey, setIframeKey] = useState(0);
+  // Iframe loading state (no cache busting)
   const [isIframeLoading, setIsIframeLoading] = useState(false);
-  const [lastRefreshTime, setLastRefreshTime] = useState(Date.now());
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const [shareAbleUrl, setShareAbleUrl] = useState("");
+  const hasInitializedShareUrlRef = useRef(false);
 
   // Deploy state
   const [isDeploying, setIsDeploying] = useState(false);
@@ -95,11 +95,21 @@ const ChatPage: React.FC = () => {
   const lastGenInsufficientIdRef = useRef<string | null>(null);
 
   // Container status check
-  const [isContainerOnline, setIsContainerOnline] = useState<boolean | null>(
-    null
-  );
-  // Skip container status check for first-time generation session
-  const [skipContainerCheck, setSkipContainerCheck] = useState<boolean>(false);
+  const [isContainerOnline, setIsContainerOnline] = useState<boolean | null>(null);
+  // Reusable container status checker (HEAD)
+  const checkContainerStatus = useCallback(async (url: string): Promise<boolean> => {
+    console.log("Checking container status for: ", url);
+
+    try {
+      const res = await axios.head(url);
+      const isUp = res.status === 200;
+      console.log(`[ContainerStatus] URL: ${url} responded with status ${res.status} — Container is ${isUp ? 'UP' : 'DOWN'}`, " i.e. ", isUp);
+      return isUp;
+    } catch (error) {
+      console.error(`[ContainerStatus] Error checking URL: ${url}`, error);
+      return false;
+    }
+  }, []);
 
   // Resizable split state (left chat %)
   const [leftWidthPct, setLeftWidthPct] = useState<number>(25);
@@ -234,6 +244,34 @@ const ChatPage: React.FC = () => {
     showDocsInput,
     setShowDocsInput,
   } = state;
+
+  // Initialize shareAbleUrl from project.productionUrl only once on first load
+  useEffect(() => {
+    const prod = (currentProject as any)?.productionUrl as string | undefined;
+    if (!hasInitializedShareUrlRef.current && !shareAbleUrl && prod) {
+      setShareAbleUrl(prod);
+      hasInitializedShareUrlRef.current = true;
+    }
+  }, [currentProject, shareAbleUrl]);
+
+  // Verify container status for existing project previewUrl; skip during workflows
+  useEffect(() => {
+    if (!previewUrl) {
+      setIsContainerOnline(null);
+      return;
+    }
+    if (isWorkflowActive || isStreamingGeneration || isStreamingModification) {
+      return;
+    }
+    let canceled = false;
+    (async () => {
+      const ok = await checkContainerStatus(previewUrl);
+      if (!canceled) setIsContainerOnline(ok);
+    })();
+    return () => {
+      canceled = true;
+    };
+  }, [previewUrl, isWorkflowActive, isStreamingGeneration, isStreamingModification, checkContainerStatus]);
 
   // Auto-switch to Preview tab when generation is complete and preview is available
   useEffect(() => {
@@ -443,108 +481,13 @@ const ChatPage: React.FC = () => {
     }
   }, [showUploadMenu, setHoveredOption]);
 
-  // Ensure iframe refreshes when previewUrl changes (new preview or deploy)
-  useEffect(() => {
-    if (previewUrl) {
-      // Bump cache-busting so iframe reloads even if browser caches aggressively
-      setLastRefreshTime(Date.now());
-    }
-  }, [previewUrl]);
+  // No cache-busting; keep iframe stable when URL changes
 
-  // Abortable, delayed check for container status (treat non-404 as online)
-  useEffect(() => {
-    let canceled = false;
-    let controller: AbortController | null = null;
-  
-    const preDelayMs = 1000;
-    const timeoutMs = existingProject ? 3000 : 8000; // shorter for existing, longer for new
-  
-    // Normalize HTTPS (prevents mixed-content block)
-    const normalized = (() => {
-      if (!previewUrl) return null;
-      try {
-        const u = new URL(previewUrl);
-        if (u.protocol === "http:") u.protocol = "https:";
-        return u.toString();
-      } catch {
-        return previewUrl;
-      }
-    })();
-  
-    if (!normalized || skipContainerCheck) {
-      setIsContainerOnline(null);
-      return;
-    }
-  
-    const decide = (status: number, ok: boolean): boolean | null => {
-      if (status === 404) return false;                // definitely missing
-      if (ok) return true;                             // 2xx
-      if ([301,302,307,308,401,403].includes(status))  // redirects/auth — server is up
-        return true;
-      if ([500,502,503,504].includes(status))          // up but unhealthy/booting
-        return null;
-      return null;                                     // unknown -> don’t block iframe
-    };
-  
-    const t = setTimeout(async () => {
-      try {
-        controller = new AbortController();
-        const timer = setTimeout(() => controller?.abort(), timeoutMs);
-  
-        let res = await fetch(normalized, {
-          method: "HEAD",
-          cache: "no-store",
-          signal: controller.signal,
-          redirect: "manual",
-        });
-  
-        // Fallback to GET if HEAD isn’t supported
-        if ([405, 501].includes(res.status)) {
-          res = await fetch(normalized, {
-            method: "GET",
-            cache: "no-store",
-            signal: controller.signal,
-            redirect: "manual",
-          });
-        }
-  
-        if (!canceled) {
-          const verdict = decide(res.status, res.ok);
-          setIsContainerOnline(verdict); // boolean | null
-        }
-        clearTimeout(timer);
-      } catch (e: any) {
-        // Abort/CORS/network -> unknown; DO NOT mark offline (that hides the iframe)
-        if (!canceled) setIsContainerOnline(null);
-      }
-    }, preDelayMs);
-  
-    return () => {
-      canceled = true;
-      clearTimeout(t);
-      controller?.abort();
-    };
-  }, [previewUrl, lastRefreshTime, skipContainerCheck, existingProject]);
+  // Remove prior container check effect; handled via reusable function at entry only
 
-  // Initialize and reset skipContainerCheck based on navigation context
-  useEffect(() => {
-    if (fromWorkflow && !existingProject) {
-      setSkipContainerCheck(true);
-    } else if (existingProject) {
-      setSkipContainerCheck(false);
-    }
-    return () => {
-      // cleanup to avoid persisting state across unmounts
-      setSkipContainerCheck(false);
-    };
-  }, [fromWorkflow, existingProject]);
+  // Removed skipContainerCheck logic per new behavior
 
-  // Ensure iframe refreshes after a modification completes even if the URL stays identical
-  useEffect(() => {
-    if (!isStreamingModification && streamingData?.type === "complete") {
-      setLastRefreshTime(Date.now());
-    }
-  }, [isStreamingModification, streamingData?.type]);
+  // No forced refresh after modification completion (no cache busting)
 
   // Deploy function
   const handleDeploy = useCallback(async () => {
@@ -609,8 +552,7 @@ const ChatPage: React.FC = () => {
       };
       setMessages((prev: any) => [...prev, successMessage]);
 
-      // Update preview URL to the deployed URL
-      setPreviewUrl(deployedUrl);
+      // Do NOT change iframe URL on publish; keep current deploymentUrl
     } catch (error) {
       console.error("❌ Deployment failed:", error);
       const errorMessage =
@@ -632,92 +574,13 @@ const ChatPage: React.FC = () => {
   }, [projectId, setMessages, setPreviewUrl]);
 
   // Enhanced cache-busting URL generator
-  const generateCacheBustingUrl = useCallback((baseUrl: string) => {
-    if (!baseUrl) return baseUrl;
-
-    const url = new URL(baseUrl);
-    const timestamp = Date.now();
-    const random = Math.floor(Math.random() * 1000000);
-
-    // Remove existing cache busting parameters
-    url.searchParams.delete("_t");
-    url.searchParams.delete("_refresh");
-    url.searchParams.delete("timestamp");
-    url.searchParams.delete("cache");
-
-    // Add new cache busting parameter
-    url.searchParams.set("_t", `${timestamp}_${random}`);
-
-    return url.toString();
-  }, []);
+  // Removed cache-busting URL helper
 
   // Multiple iframe refresh techniques
-  const forceIframeRefresh = useCallback(
-    async (method: "key" | "src" | "location" | "all" = "all") => {
-      setIsIframeLoading(true);
-
-      if (!previewUrl) {
-        setIsIframeLoading(false);
-        return;
-      }
-
-      try {
-        const iframe = iframeRef.current;
-
-        if (method === "key" || method === "all") {
-          // Method 1: Change React key to force remount
-          setIframeKey((prev) => prev + 1);
-          setLastRefreshTime(Date.now());
-        }
-
-        if (method === "src" || method === "all") {
-          // Method 2: Update src with cache busting
-          const cacheBustedUrl = generateCacheBustingUrl(previewUrl);
-          setPreviewUrl(cacheBustedUrl);
-
-          if (iframe) {
-            iframe.src = cacheBustedUrl;
-          }
-        }
-
-        if (method === "location" || method === "all") {
-          // Method 3: Use contentWindow.location (if same origin)
-          try {
-            if (iframe && iframe.contentWindow) {
-              const cacheBustedUrl = generateCacheBustingUrl(previewUrl);
-              iframe.contentWindow.location.href = cacheBustedUrl;
-            }
-          } catch (e) {
-            console.error("Cross-origin iframe, using src method only");
-          }
-        }
-
-        // If using 'all' method, stagger the approaches
-        if (method === "all") {
-          setTimeout(() => {
-            if (iframe) {
-              // Force a second refresh with empty src first, then set new URL
-              iframe.src = "";
-              setTimeout(() => {
-                const finalUrl = generateCacheBustingUrl(previewUrl);
-                iframe.src = finalUrl;
-                setPreviewUrl(finalUrl);
-              }, 100);
-            }
-          }, 500);
-        }
-      } catch (error) {
-        console.error("Error refreshing iframe:", error);
-      }
-    },
-    [previewUrl, generateCacheBustingUrl, setPreviewUrl]
-  );
+  // Removed forceIframeRefresh and cache-busting logic
 
   // Generate cache-busted preview URL
-  const cacheBustedPreviewUrl = React.useMemo(() => {
-    if (!previewUrl) return null;
-    return generateCacheBustingUrl(previewUrl);
-  }, [previewUrl, lastRefreshTime, generateCacheBustingUrl]);
+  // Always use raw deploymentUrl without cache busting
 
   // Format countdown time as MM:SS
   const formatCountdown = (seconds: number): string => {
@@ -1798,9 +1661,6 @@ const ChatPage: React.FC = () => {
                   <div className="text-center">
                     <Loader2 className="w-8 h-8 text-primary animate-spin mx-auto mb-2" />
                     <p className="text-sm text-muted">Refreshing preview...</p>
-                    <p className="text-xs text-muted mt-1">
-                      Cache busting in progress
-                    </p>
                   </div>
                 </div>
               )}
@@ -1811,13 +1671,12 @@ const ChatPage: React.FC = () => {
                 <>
                   {/* Preview iframe with enhanced refresh capabilities */}
                   {previewUrl ? (
-                    (isContainerOnline === false && !skipContainerCheck) ? (
+                    (isContainerOnline === false) ? (
                       <BlankApp projectId={projectId} />
                     ) : (
                       <iframe
                         ref={iframeRef}
-                        key={iframeKey} // Force remount when key changes
-                        src={cacheBustedPreviewUrl || previewUrl}
+                        src={previewUrl}
                         className="w-full h-full absolute inset-0 z-10"
                         title="Live Preview"
                         sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
