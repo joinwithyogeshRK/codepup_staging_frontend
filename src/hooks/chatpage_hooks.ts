@@ -6,6 +6,7 @@ import axios from "axios";
 import { useAuth } from "@clerk/clerk-react";
 import { StreamingCodeParser } from "../pages/streaming";
 import { WorkflowStateManager } from "../utils/workflowStateManager";
+import { uploadFilesToDatabase } from "../utils/fileUpload";
 
 import type {
   Project,
@@ -718,6 +719,21 @@ export const useChatPageLogic = (
     setShowCodeStream,
   ]);
 
+  // Helper function to upload files to database
+  const uploadFilesToDatabaseHelper = useCallback(async (files: File[]) => {
+    if (!files || files.length === 0 || !projectId) return;
+    
+    try {
+      const token = await getToken();
+      if (token) {
+        await uploadFilesToDatabase(files, projectId, token);
+      }
+    } catch (error) {
+      console.error('❌ Failed to upload files to database:', error);
+      // Don't show error to user as this is a background operation
+    }
+  }, [projectId, getToken]);
+
   // NEW: Add these image handling functions
   const handleImageSelect = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -751,14 +767,20 @@ export const useChatPageLogic = (
       setClipboardImage(null);
 
       // Only allow one image at a time
-      setSelectedImages(validImages.slice(0, 1));
+      const selectedFiles = validImages.slice(0, 1);
+      setSelectedImages(selectedFiles);
+
+      // Upload files to database
+      if (selectedFiles.length > 0) {
+        uploadFilesToDatabaseHelper(selectedFiles);
+      }
 
       // Clear the input
       if (event.target) {
         event.target.value = "";
       }
     },
-    [setSelectedImages, setSelectedAssets, setClipboardImage, setError]
+    [setSelectedImages, setSelectedAssets, setClipboardImage, setError, uploadFilesToDatabaseHelper]
   );
 
   const removeImage = useCallback(
@@ -838,14 +860,20 @@ export const useChatPageLogic = (
       setClipboardImage(null);
 
       // Only allow one asset at a time
-      setSelectedAssets(validAssets.slice(0, 1));
+      const selectedFiles = validAssets.slice(0, 1);
+      setSelectedAssets(selectedFiles);
+
+      // Upload files to database
+      if (selectedFiles.length > 0) {
+        uploadFilesToDatabaseHelper(selectedFiles);
+      }
 
       if (event.target) {
         event.target.value = "";
       }
     },
 
-    [setSelectedAssets, setSelectedImages, setClipboardImage, setError]
+    [setSelectedAssets, setSelectedImages, setClipboardImage, setError, uploadFilesToDatabaseHelper]
   );
 
   const removeAsset = useCallback(
@@ -2495,10 +2523,14 @@ export const useChatPageLogic = (
             // Add clipboard image to images
             setSelectedImages([clipboardImage]);
             selectUploadMode("images", true);
+            // Upload clipboard image to database
+            uploadFilesToDatabaseHelper([clipboardImage]);
           } else {
             // Add clipboard image to assets
             setSelectedAssets([clipboardImage]);
             selectUploadMode("assets", true);
+            // Upload clipboard image to database
+            uploadFilesToDatabaseHelper([clipboardImage]);
           }
           setClipboardImage(null);
           setShowUploadMenu(false);
@@ -2522,6 +2554,7 @@ export const useChatPageLogic = (
       setClipboardImage,
       setShowUploadMenu,
       setClipboardSelectedOption,
+      uploadFilesToDatabaseHelper,
     ]
   );
 

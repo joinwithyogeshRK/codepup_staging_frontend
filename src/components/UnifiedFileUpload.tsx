@@ -1,5 +1,6 @@
 import React, { useRef, useImperativeHandle, forwardRef, useState, useCallback } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
+import { uploadFilesToDatabase } from '../utils/fileUpload';
 
 // Use the most reliable CDN approach
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
@@ -10,6 +11,8 @@ interface UnifiedFileUploadSectionProps {
   isConfigValid: boolean;
   showToast: (message: string, type: "success" | "error", duration?: number) => void;
   uploadMode: "images" | "docs";
+  projectId?: number;
+  getToken?: () => Promise<string | null>;
 }
 
 export interface UnifiedFileUploadRef {
@@ -21,7 +24,9 @@ const UnifiedFileUploadSection = forwardRef<UnifiedFileUploadRef, UnifiedFileUpl
   setSelectedFiles,
   isConfigValid,
   showToast,
-  uploadMode
+  uploadMode,
+  projectId,
+  getToken
 }, ref) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isProcessingPdf, setIsProcessingPdf] = useState(false);
@@ -172,7 +177,22 @@ const UnifiedFileUploadSection = forwardRef<UnifiedFileUploadRef, UnifiedFileUpl
 
         if (validImageFiles.length > 0) {
           // Only take the first file for docs mode (replace existing selection)
-          setSelectedFiles(validImageFiles.slice(0, 1));
+          const selectedFiles = validImageFiles.slice(0, 1);
+          setSelectedFiles(selectedFiles);
+          
+          // Upload files to database if projectId and getToken are provided
+          if (projectId && getToken) {
+            try {
+              const token = await getToken();
+              if (token) {
+                await uploadFilesToDatabase(selectedFiles, projectId, token);
+              }
+            } catch (error) {
+              console.error('❌ Failed to upload files to database:', error);
+              // Don't show error to user as this is a background operation
+            }
+          }
+          
           showToast(`Document converted to image successfully`, 'success');
         } else {
           showToast('No valid files to process', 'error');
