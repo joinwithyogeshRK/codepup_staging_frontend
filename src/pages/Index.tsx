@@ -1950,8 +1950,8 @@ const Index = () => {
       withChats: projectsWithChats,
       totalMessages,
       text: `${projects.length} project${
-        projects.length !== 1 ? "s" : ""
-      } • ${activeProjects} ready`,
+        projects.length <= 1 ? "" : "s"
+      }`,
       chatsText:
         projectsWithChats > 0 ? ` • ${projectsWithChats} with chats` : "",
       messagesText: totalMessages > 0 ? ` • ${totalMessages} messages` : "",
@@ -2635,7 +2635,7 @@ const Index = () => {
                   <>
                     <div className="projects-grid">{memoizedProjectCards}</div>
                     <div className="flex justify-center mt-4">
-                      {hasMoreProjects ? (
+                      {hasMoreProjects && (
                         <button
                           onClick={handleLoadMoreProjects}
                           disabled={loadingMoreProjects}
@@ -2643,12 +2643,6 @@ const Index = () => {
                         >
                           {loadingMoreProjects ? "Loading..." : "Load More"}
                         </button>
-                      ) : (
-                        projects.length > 0 && (
-                          <span className="text-muted text-sm">
-                            No more projects
-                          </span>
-                        )
                       )}
                     </div>
                     {hasSessionSupport && loadingSessions && (

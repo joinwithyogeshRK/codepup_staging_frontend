@@ -560,17 +560,7 @@ export const useChatPageLogic = (
                 } else if (eventType === "complete") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-
-                  // Update preview URL if new one is provided - THIS IS KEY FOR NEW DEPLOYMENT URL
-                  if (
-                    eventData.data?.newDeploymentUrl ||
-                    eventData.data?.previewUrl
-                  ) {
-                    const newUrl =
-                      eventData.data.newDeploymentUrl ||
-                      eventData.data.previewUrl;
-                    setPreviewUrl(newUrl);
-                  }
+                  // Do NOT update preview URL from stream; we will refetch project
 
                   // Use the LLM-generated completion message if available, otherwise fallback to detailed message
                   let completionContent;
@@ -599,8 +589,11 @@ export const useChatPageLogic = (
                   };
                   setMessages((prev) => [...prev, successMessage]);
 
-                  // Refresh credits after successful modification
+                  // Refresh credits and reload project after successful modification
                   fetchCredits();
+                  if (projectId) {
+                    loadProject(projectId);
+                  }
                 } else if (eventType === "error") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
@@ -1034,9 +1027,7 @@ export const useChatPageLogic = (
           );
 
           setTimeout(() => {
-            if (data.result?.previewUrl) {
-              setShowCodeStream(false);
-            }
+            setShowCodeStream(false);
             setStreamingCodeContent("");
             setAccumulatedCodeContent("");
           }, 6000);
@@ -1045,13 +1036,18 @@ export const useChatPageLogic = (
             ...prev,
             endTime: Date.now(),
           }));
-          // Refresh credits after generation completes
+          // Refresh credits and project after generation completes
           fetchCredits();
+          if (projId) {
+            // Re-fetch project details to get the authoritative deploymentUrl
+            console.log("Loading project: ", projId);
+            loadProject(projId);
+          }
           break;
 
         case "result":
           if (data.result) {
-            setPreviewUrl(data.result.previewUrl);
+            // Do not trust/propagate previewUrl from stream; refetch project
             setProjectStatus("ready");
             setIsStreamingGeneration(false);
             setIsWorkflowActive(false);
@@ -1108,13 +1104,15 @@ export const useChatPageLogic = (
             }
 
             setTimeout(() => {
-              if (data.result.previewUrl) {
-                setShowCodeStream(false);
-              }
+              setShowCodeStream(false);
             }, 3000);
 
-            // Refresh credits after successful generation result
+            // Refresh credits and reload project for authoritative deploymentUrl
             fetchCredits();
+            if (data.result.projectId) {
+              console.log("Loading project: ", data.result.projectId);
+              loadProject(data.result.projectId);
+            }
           }
           break;
 
@@ -1286,6 +1284,7 @@ export const useChatPageLogic = (
         });
 
         if (preferredDeploymentUrl && preferredDeploymentUrl.length > 0) {
+          // Always drive the UI from the authoritative deploymentUrl
           setPreviewUrl(preferredDeploymentUrl);
           setProjectStatus("ready");
           setCanModify(true);

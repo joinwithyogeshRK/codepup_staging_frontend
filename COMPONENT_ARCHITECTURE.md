@@ -147,7 +147,6 @@ const logic = useChatPageLogic(state); // All logic functions
 
 #### Live Preview System
 - Embedded iframe with deployed application
-- Cache-busting for immediate updates
 - Enhanced refresh capabilities
 
 #### Deployment Integration
