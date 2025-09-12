@@ -1,6 +1,11 @@
 // components/ChatPage.tsx - COMBINED WITH ALL FUNCTIONALITIES
 // Dialog
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "../components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "../components/ui/dialog";
 import PdfPreview from "../components/pdfpreview";
 import UnifiedFileUploadSection from "../components/UnifiedFileUpload";
 import type { UnifiedFileUploadRef } from "../components/UnifiedFileUpload";
@@ -33,7 +38,6 @@ import {
   Globe,
 } from "lucide-react";
 import { StreamingCodeDisplay, FileCompletionTracker } from "./streaming";
-import axios from "axios";
 import { useAuth, UserButton } from "@clerk/clerk-react";
 import { useChatPageState, useChatPageLogic } from "../hooks/chatpage_hooks";
 import { v4 as uuidv4 } from "uuid";
@@ -46,13 +50,23 @@ import RewardModal from "../components/RewardModal";
 import BlankApp from "../components/BlankApp";
 // Close upload menu when clicking outside
 
-import * as amplitude from '@amplitude/analytics-browser';
-import { sessionReplayPlugin } from '@amplitude/plugin-session-replay-browser';
+import * as amplitude from "@amplitude/analytics-browser";
+import { sessionReplayPlugin } from "@amplitude/plugin-session-replay-browser";
 
-// Create and Install Session Replay Plugin
-const sessionReplayTracking = sessionReplayPlugin();
-amplitude.add(sessionReplayTracking);
-amplitude.init('367cde3fdffdda095fd5224e90020801', {"autocapture":{"attribution":true,"fileDownloads":true,"formInteractions":true,"pageViews":true,"sessions":true,"elementInteractions":true,"networkTracking":true,"webVitals":true,"frustrationInteractions":true}});
+amplitude.add(sessionReplayPlugin());
+amplitude.init("367cde3fdffdda095fd5224e90020801", {
+  autocapture: {
+    attribution: true,
+    fileDownloads: true,
+    formInteractions: true,
+    pageViews: true,
+    sessions: true,
+    elementInteractions: true,
+    networkTracking: true,
+    webVitals: true,
+    frustrationInteractions: true,
+  },
+});
 
 const ChatPage: React.FC = () => {
   const context = useContext(MyContext);
@@ -63,12 +77,13 @@ const ChatPage: React.FC = () => {
   const { hasUserStopped } = state;
   const logic = useChatPageLogic(state);
 
-  // Iframe loading state (no cache busting)
+  // Enhanced iframe refresh state
+  const [iframeKey, setIframeKey] = useState(0);
   const [isIframeLoading, setIsIframeLoading] = useState(false);
+  const [lastRefreshTime, setLastRefreshTime] = useState(Date.now());
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const [shareAbleUrl, setShareAbleUrl] = useState("");
-  const hasInitializedShareUrlRef = useRef(false);
 
   // Deploy state
   const [isDeploying, setIsDeploying] = useState(false);
@@ -95,21 +110,9 @@ const ChatPage: React.FC = () => {
   const lastGenInsufficientIdRef = useRef<string | null>(null);
 
   // Container status check
-  const [isContainerOnline, setIsContainerOnline] = useState<boolean | null>(null);
-  // Reusable container status checker (HEAD)
-  const checkContainerStatus = useCallback(async (url: string): Promise<boolean> => {
-    console.log("Checking container status for: ", url);
-
-    try {
-      const res = await axios.head(url);
-      const isUp = res.status === 200;
-      console.log(`[ContainerStatus] URL: ${url} responded with status ${res.status} — Container is ${isUp ? 'UP' : 'DOWN'}`, " i.e. ", isUp);
-      return isUp;
-    } catch (error) {
-      console.error(`[ContainerStatus] Error checking URL: ${url}`, error);
-      return false;
-    }
-  }, []);
+  const [isContainerOnline, setIsContainerOnline] = useState<boolean | null>(
+    null
+  );
 
   // Resizable split state (left chat %)
   const [leftWidthPct, setLeftWidthPct] = useState<number>(25);
@@ -124,7 +127,7 @@ const ChatPage: React.FC = () => {
 
   // Toggle chat sidebar
   const toggleChatSidebar = useCallback(() => {
-    setIsChatHidden(prev => !prev);
+    setIsChatHidden((prev) => !prev);
   }, []);
 
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
@@ -244,34 +247,6 @@ const ChatPage: React.FC = () => {
     showDocsInput,
     setShowDocsInput,
   } = state;
-
-  // Initialize shareAbleUrl from project.productionUrl only once on first load
-  useEffect(() => {
-    const prod = (currentProject as any)?.productionUrl as string | undefined;
-    if (!hasInitializedShareUrlRef.current && !shareAbleUrl && prod) {
-      setShareAbleUrl(prod);
-      hasInitializedShareUrlRef.current = true;
-    }
-  }, [currentProject, shareAbleUrl]);
-
-  // Verify container status for existing project previewUrl; skip during workflows
-  useEffect(() => {
-    if (!previewUrl) {
-      setIsContainerOnline(null);
-      return;
-    }
-    if (isWorkflowActive || isStreamingGeneration || isStreamingModification) {
-      return;
-    }
-    let canceled = false;
-    (async () => {
-      const ok = await checkContainerStatus(previewUrl);
-      if (!canceled) setIsContainerOnline(ok);
-    })();
-    return () => {
-      canceled = true;
-    };
-  }, [previewUrl, isWorkflowActive, isStreamingGeneration, isStreamingModification, checkContainerStatus]);
 
   // Auto-switch to Preview tab when generation is complete and preview is available
   useEffect(() => {
@@ -481,13 +456,42 @@ const ChatPage: React.FC = () => {
     }
   }, [showUploadMenu, setHoveredOption]);
 
-  // No cache-busting; keep iframe stable when URL changes
+  // Ensure iframe refreshes when previewUrl changes (new preview or deploy)
+  useEffect(() => {
+    if (previewUrl) {
+      // Bump cache-busting so iframe reloads even if browser caches aggressively
+      setLastRefreshTime(Date.now());
+    }
+  }, [previewUrl]);
 
-  // Remove prior container check effect; handled via reusable function at entry only
+  // HEAD check for container status
+  useEffect(() => {
+    let isCancelled = false;
+    const checkStatus = async () => {
+      try {
+        if (!previewUrl) {
+          setIsContainerOnline(null);
+          return;
+        }
+        const res = await fetch(previewUrl, { method: "HEAD" });
+        if (isCancelled) return;
+        setIsContainerOnline(res.status === 200);
+      } catch {
+        if (!isCancelled) setIsContainerOnline(false);
+      }
+    };
+    checkStatus();
+    return () => {
+      isCancelled = true;
+    };
+  }, [previewUrl, lastRefreshTime]);
 
-  // Removed skipContainerCheck logic per new behavior
-
-  // No forced refresh after modification completion (no cache busting)
+  // Ensure iframe refreshes after a modification completes even if the URL stays identical
+  useEffect(() => {
+    if (!isStreamingModification && streamingData?.type === "complete") {
+      setLastRefreshTime(Date.now());
+    }
+  }, [isStreamingModification, streamingData?.type]);
 
   // Deploy function
   const handleDeploy = useCallback(async () => {
@@ -495,7 +499,7 @@ const ChatPage: React.FC = () => {
       setDeployError("No project ID available for deployment");
       return;
     }
-    amplitude.track('Publish Button Clicked');
+    amplitude.track("Publish Button Clicked");
 
     setIsDeploying(true);
     setDeployError(null);
@@ -552,7 +556,8 @@ const ChatPage: React.FC = () => {
       };
       setMessages((prev: any) => [...prev, successMessage]);
 
-      // Do NOT change iframe URL on publish; keep current deploymentUrl
+      // Update preview URL to the deployed URL
+      setPreviewUrl(deployedUrl);
     } catch (error) {
       console.error("❌ Deployment failed:", error);
       const errorMessage =
@@ -574,13 +579,92 @@ const ChatPage: React.FC = () => {
   }, [projectId, setMessages, setPreviewUrl]);
 
   // Enhanced cache-busting URL generator
-  // Removed cache-busting URL helper
+  const generateCacheBustingUrl = useCallback((baseUrl: string) => {
+    if (!baseUrl) return baseUrl;
+
+    const url = new URL(baseUrl);
+    const timestamp = Date.now();
+    const random = Math.floor(Math.random() * 1000000);
+
+    // Remove existing cache busting parameters
+    url.searchParams.delete("_t");
+    url.searchParams.delete("_refresh");
+    url.searchParams.delete("timestamp");
+    url.searchParams.delete("cache");
+
+    // Add new cache busting parameter
+    url.searchParams.set("_t", `${timestamp}_${random}`);
+
+    return url.toString();
+  }, []);
 
   // Multiple iframe refresh techniques
-  // Removed forceIframeRefresh and cache-busting logic
+  const forceIframeRefresh = useCallback(
+    async (method: "key" | "src" | "location" | "all" = "all") => {
+      setIsIframeLoading(true);
+
+      if (!previewUrl) {
+        setIsIframeLoading(false);
+        return;
+      }
+
+      try {
+        const iframe = iframeRef.current;
+
+        if (method === "key" || method === "all") {
+          // Method 1: Change React key to force remount
+          setIframeKey((prev) => prev + 1);
+          setLastRefreshTime(Date.now());
+        }
+
+        if (method === "src" || method === "all") {
+          // Method 2: Update src with cache busting
+          const cacheBustedUrl = generateCacheBustingUrl(previewUrl);
+          setPreviewUrl(cacheBustedUrl);
+
+          if (iframe) {
+            iframe.src = cacheBustedUrl;
+          }
+        }
+
+        if (method === "location" || method === "all") {
+          // Method 3: Use contentWindow.location (if same origin)
+          try {
+            if (iframe && iframe.contentWindow) {
+              const cacheBustedUrl = generateCacheBustingUrl(previewUrl);
+              iframe.contentWindow.location.href = cacheBustedUrl;
+            }
+          } catch (e) {
+            console.error("Cross-origin iframe, using src method only");
+          }
+        }
+
+        // If using 'all' method, stagger the approaches
+        if (method === "all") {
+          setTimeout(() => {
+            if (iframe) {
+              // Force a second refresh with empty src first, then set new URL
+              iframe.src = "";
+              setTimeout(() => {
+                const finalUrl = generateCacheBustingUrl(previewUrl);
+                iframe.src = finalUrl;
+                setPreviewUrl(finalUrl);
+              }, 100);
+            }
+          }, 500);
+        }
+      } catch (error) {
+        console.error("Error refreshing iframe:", error);
+      }
+    },
+    [previewUrl, generateCacheBustingUrl, setPreviewUrl]
+  );
 
   // Generate cache-busted preview URL
-  // Always use raw deploymentUrl without cache busting
+  const cacheBustedPreviewUrl = React.useMemo(() => {
+    if (!previewUrl) return null;
+    return generateCacheBustingUrl(previewUrl);
+  }, [previewUrl, lastRefreshTime, generateCacheBustingUrl]);
 
   // Format countdown time as MM:SS
   const formatCountdown = (seconds: number): string => {
@@ -589,10 +673,10 @@ const ChatPage: React.FC = () => {
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
   };
 
-  // Auto-scroll effect (on new messages and key streaming state changes)
+  // Auto-scroll effect
   useEffect(() => {
     scrollToBottom();
-  }, [messages.length, isStreamingGeneration, isStreamingModification, streamingData?.type]);
+  }, [messages.length]);
 
   // Countdown timer effect
   // Add this useEffect in your ChatPage component
@@ -679,9 +763,9 @@ const ChatPage: React.FC = () => {
         {/* Chat Section - resizable */}
         <div
           className={`sidebar transition-all duration-300 ease-out flex flex-col ${
-            isChatHidden ? 'w-0 overflow-hidden' : ''
+            isChatHidden ? "w-0 overflow-hidden" : ""
           }`}
-          style={{ width: isChatHidden ? '0%' : `${leftWidthPct}%` }}
+          style={{ width: isChatHidden ? "0%" : `${leftWidthPct}%` }}
         >
           <div className="header-bar">
             <div className="flex items-center justify-between w-full h-10">
@@ -705,12 +789,12 @@ const ChatPage: React.FC = () => {
                   className="p-1.5 hover:bg-slate-100 rounded-md transition-colors"
                   title="Hide chat sidebar (Ctrl+B)"
                 >
-                  <svg 
-                    xmlns="http://www.w3.org/2000/svg" 
-                    width="16" 
-                    height="16" 
-                    viewBox="0 -960 960 960" 
-                    className="shrink-0 h-4 w-4" 
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="16"
+                    height="16"
+                    viewBox="0 -960 960 960"
+                    className="shrink-0 h-4 w-4"
                     fill="currentColor"
                   >
                     <path d="M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120zm207-60h393v-600H387z"></path>
@@ -985,8 +1069,6 @@ const ChatPage: React.FC = () => {
                       </div>
                     );
                   })}
-                {/* Auto-scroll sentinel */}
-                <div ref={messagesEndRef} />
               </>
             )}
           </div>
@@ -1476,7 +1558,7 @@ const ChatPage: React.FC = () => {
         {/* Preview Section - resizable */}
         <div
           className="flex flex-col bg-subtle-50 h-screen transition-[width] duration-300 ease-out"
-          style={{ width: isChatHidden ? '100%' : `${100 - leftWidthPct}%` }}
+          style={{ width: isChatHidden ? "100%" : `${100 - leftWidthPct}%` }}
         >
           {/* Preview Header */}
           <div className="header-bar">
@@ -1490,57 +1572,59 @@ const ChatPage: React.FC = () => {
                     className="p-1.5 hover:bg-slate-100 rounded-md transition-colors"
                     title="Show chat sidebar (Ctrl+B)"
                   >
-                    <svg 
-                      xmlns="http://www.w3.org/2000/svg" 
-                      width="16" 
-                      height="16" 
-                      viewBox="0 -960 960 960" 
-                      className="shrink-0 h-4 w-4" 
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 -960 960 960"
+                      className="shrink-0 h-4 w-4"
                       fill="currentColor"
                     >
                       <path d="M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120zm207-60h393v-600H387z"></path>
                     </svg>
                   </button>
                 )}
-                
+
                 {/* Segmented Control Tabs */}
                 <div className="flex items-center h-8">
-                <div className="flex bg-subtle rounded-md p-0.5">
-                  <button
-                    onClick={() => {
-                      setActiveTab("preview");
-                    }}
-                    className={`px-3 h-7 text-sm font-medium rounded-md transition-all duration-200 ${
-                      activeTab === "preview"
-                        ? "bg-white text-strong shadow-sm border border-default"
-                        : "text-muted hover:text-body"
-                    }`}
-                  >
-                    Preview
-                  </button>
-                  <button
-                    onClick={() => {
-                      setActiveTab("code");
-                    }}
-                    className={`px-3 h-7 text-sm font-medium rounded-md transition-all duration-200 ${
-                      activeTab === "code"
-                        ? "bg-white text-strong shadow-sm border border-default"
-                        : "text-muted hover:text-body"
-                    }`}
-                  >
-                    Code
-                  </button>
-                </div>
+                  <div className="flex bg-subtle rounded-md p-0.5">
+                    <button
+                      onClick={() => {
+                        setActiveTab("preview");
+                      }}
+                      className={`px-3 h-7 text-sm font-medium rounded-md transition-all duration-200 ${
+                        activeTab === "preview"
+                          ? "bg-white text-strong shadow-sm border border-default"
+                          : "text-muted hover:text-body"
+                      }`}
+                    >
+                      Preview
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveTab("code");
+                      }}
+                      className={`px-3 h-7 text-sm font-medium rounded-md transition-all duration-200 ${
+                        activeTab === "code"
+                          ? "bg-white text-strong shadow-sm border border-default"
+                          : "text-muted hover:text-body"
+                      }`}
+                    >
+                      Code
+                    </button>
+                  </div>
                 </div>
               </div>
-              
+
               {/* Right side: GitHub, Publish, and other buttons */}
               <div className="flex items-center gap-2 h-8">
                 {/* GitHub Connect Button */}
                 {projectStatus === "ready" && (
                   <div className="flex items-center h-8">
                     <Dialog>
-                      <DialogTitle className="hidden">Manage GitHub</DialogTitle>
+                      <DialogTitle className="hidden">
+                        Manage GitHub
+                      </DialogTitle>
                       <DialogTrigger
                         aria-label="Connect GitHub"
                         className="flex items-center justify-center w-8 h-8 text-gray-800 hover:text-gray-900 transition-transform duration-200 hover:cursor-pointer hover:scale-105 rounded-md"
@@ -1588,7 +1672,10 @@ const ChatPage: React.FC = () => {
                   <Credit value={credits} />
                 </div>
                 {/* Deploy Button */}
-                <div className="relative flex items-center h-8" data-publish-menu>
+                <div
+                  className="relative flex items-center h-8"
+                  data-publish-menu
+                >
                   <button
                     onClick={() => setShowPublishMenu((prev) => !prev)}
                     className="btn-publish-primary h-8 px-3 rounded-md"
@@ -1604,50 +1691,73 @@ const ChatPage: React.FC = () => {
                   {showPublishMenu && (
                     <>
                       {/* Fullscreen transparent overlay to catch outside clicks (including iframe) */}
-                      <div className="publish-overlay" onMouseDown={() => setShowPublishMenu(false)} />
-                      <div className="publish-dropdown z-dropdown fade-slide-in" onAnimationEnd={(e) => e.currentTarget.classList.remove('fade-slide-in')}>
-                        <div className="publish-dropdown-content" onMouseDown={(e) => e.stopPropagation()}>
-                        <div>
-                          <div className="publish-dropdown-title">Publish</div>
-                          <div className="publish-dropdown-desc">Deploy your project and track its performance.</div>
-                        </div>
-
-                        {shareAbleUrl && (
-                          <div className="publish-preview">
-                            <Globe className="w-4 h-4 text-slate-600 mt-0.5" />
-                            <div className="flex-1 min-w-0">
-                              <div className="publish-preview-title">Preview</div>
-                              <a className="publish-preview-link" href={shareAbleUrl} target="_blank" rel="noopener noreferrer">
-                                {shareAbleUrl}
-                              </a>
+                      <div
+                        className="publish-overlay"
+                        onMouseDown={() => setShowPublishMenu(false)}
+                      />
+                      <div
+                        className="publish-dropdown z-dropdown fade-slide-in"
+                        onAnimationEnd={(e) =>
+                          e.currentTarget.classList.remove("fade-slide-in")
+                        }
+                      >
+                        <div
+                          className="publish-dropdown-content"
+                          onMouseDown={(e) => e.stopPropagation()}
+                        >
+                          <div>
+                            <div className="publish-dropdown-title">
+                              Publish
+                            </div>
+                            <div className="publish-dropdown-desc">
+                              Deploy your project and track its performance.
                             </div>
                           </div>
-                        )}
 
-                        <div className="pt-1">
-                          <button
-                            onClick={() => {
-                              handleDeploy();
-                            }}
-                            className="btn-publish-primary w-full"
-                            disabled={isDeploying || (!canDeploy && !deploymentUrl)}
-                          >
-                            {isDeploying ? (
-                              <div className="flex items-center justify-center gap-2">
-                                <Loader2 className="w-3 h-3 animate-spin" />
-                                <span className="text-xs">Publishing...</span>
+                          {shareAbleUrl && (
+                            <div className="publish-preview">
+                              <Globe className="w-4 h-4 text-slate-600 mt-0.5" />
+                              <div className="flex-1 min-w-0">
+                                <div className="publish-preview-title">
+                                  Preview
+                                </div>
+                                <a
+                                  className="publish-preview-link"
+                                  href={shareAbleUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  {shareAbleUrl}
+                                </a>
                               </div>
-                            ) : (
-                              'Publish'
-                            )}
-                          </button>
-                        </div>
+                            </div>
+                          )}
+
+                          <div className="pt-1">
+                            <button
+                              onClick={() => {
+                                handleDeploy();
+                              }}
+                              className="btn-publish-primary w-full"
+                              disabled={
+                                isDeploying || (!canDeploy && !deploymentUrl)
+                              }
+                            >
+                              {isDeploying ? (
+                                <div className="flex items-center justify-center gap-2">
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                  <span className="text-xs">Publishing...</span>
+                                </div>
+                              ) : (
+                                "Publish"
+                              )}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </>
                   )}
                 </div>
-                
               </div>
             </div>
           </div>
@@ -1661,6 +1771,9 @@ const ChatPage: React.FC = () => {
                   <div className="text-center">
                     <Loader2 className="w-8 h-8 text-primary animate-spin mx-auto mb-2" />
                     <p className="text-sm text-muted">Refreshing preview...</p>
+                    <p className="text-xs text-muted mt-1">
+                      Cache busting in progress
+                    </p>
                   </div>
                 </div>
               )}
@@ -1670,28 +1783,27 @@ const ChatPage: React.FC = () => {
                 /* Preview Tab Content */
                 <>
                   {/* Preview iframe with enhanced refresh capabilities */}
-                  {previewUrl ? (
-                    (isContainerOnline === false) ? (
-                      <BlankApp projectId={projectId} />
-                    ) : (
-                      <iframe
-                        ref={iframeRef}
-                        src={previewUrl}
-                        className="w-full h-full absolute inset-0 z-10"
-                        title="Live Preview"
-                        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                        onLoad={() => {
-                          setIsIframeLoading(false);
-                        }}
-                        onError={(e) => {
-                          console.error("❌ Iframe load error:", e);
-                          setIsIframeLoading(false);
-                          setError(
-                            "Failed to load preview. The deployment might not be ready yet."
-                          );
-                        }}
-                      />
-                    )
+                  {previewUrl && isContainerOnline === true ? (
+                    <iframe
+                      ref={iframeRef}
+                      key={iframeKey} // Force remount when key changes
+                      src={cacheBustedPreviewUrl || previewUrl}
+                      className="w-full h-full absolute inset-0 z-10"
+                      title="Live Preview"
+                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                      onLoad={() => {
+                        setIsIframeLoading(false);
+                      }}
+                      onError={(e) => {
+                        console.error("❌ Iframe load error:", e);
+                        setIsIframeLoading(false);
+                        setError(
+                          "Failed to load preview. The deployment might not be ready yet."
+                        );
+                      }}
+                    />
+                  ) : isContainerOnline === false ? (
+                    <BlankApp projectId={projectId} />
                   ) : (
                     /* Preview not available message */
                     <div className="w-full h-full flex flex-col items-center justify-center bg-placeholder">
@@ -1984,4 +2096,3 @@ const ChatPage: React.FC = () => {
 };
 
 export default ChatPage;
-

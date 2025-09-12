@@ -42,17 +42,13 @@ import {
   Image as ImageIcon,
   X,
   Trophy,
+  GalleryThumbnails,
+  GalleryHorizontal,
+  GalleryHorizontalIcon,
 } from "lucide-react";
 import SupabaseConfigForm from "./form"; // Import the form component
 import ImageUploadSection from "@/components/Image-upload-compoent";
 
-import * as amplitude from '@amplitude/analytics-browser';
-import { sessionReplayPlugin } from '@amplitude/plugin-session-replay-browser';
-
-// Create and Install Session Replay Plugin
-const sessionReplayTracking = sessionReplayPlugin();
-amplitude.add(sessionReplayTracking);
-amplitude.init('367cde3fdffdda095fd5224e90020801', {"autocapture":{"attribution":true,"fileDownloads":true,"formInteractions":true,"pageViews":true,"sessions":true,"elementInteractions":true,"networkTracking":true,"webVitals":true,"frustrationInteractions":true}});
 interface Project {
   id: number;
   name: string;
@@ -905,13 +901,6 @@ const Index = () => {
   }, []);
 
   // Reset workflow
-  // Auto-scroll to bottom for workflow/chat-like sections
-  useEffect(() => {
-    try {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-    } catch {}
-  }, [workflowMessages.length, currentStep, readyToGenerate, showDesignPreview]);
-
   const resetWorkflow = useCallback(() => {
     setWorkflowActive(false);
     setWorkflowMessages([]);
@@ -1172,7 +1161,7 @@ const Index = () => {
       console.error("User not authenticated");
       return;
     }
-    amplitude.track('Blue Generate button');
+
     // Check if Supabase config is required and valid
     if (
       selectedProjectType === "fullstack" &&
@@ -1374,7 +1363,6 @@ const Index = () => {
   // Generate final application
   const generateApplication = useCallback(async () => {
     if (!currentProjectId || !dbUser) return;
-    amplitude.track('Green Generate Project button clicked');
 
     // Find the current project to get its scope
     const currentProject = projects.find((p) => p.id === currentProjectId);
@@ -1469,7 +1457,7 @@ const Index = () => {
               },
             }
           );
-          amplitude.setUserId(userResponse.data.email);
+
           // Store raw response data for reward evaluation (UI only)
           setUserPayload((userResponse as any).data);
         } catch (userError) {
@@ -1950,8 +1938,8 @@ const Index = () => {
       withChats: projectsWithChats,
       totalMessages,
       text: `${projects.length} project${
-        projects.length <= 1 ? "" : "s"
-      }`,
+        projects.length !== 1 ? "s" : ""
+      } • ${activeProjects} ready`,
       chatsText:
         projectsWithChats > 0 ? ` • ${projectsWithChats} with chats` : "",
       messagesText: totalMessages > 0 ? ` • ${totalMessages} messages` : "",
@@ -2134,9 +2122,7 @@ const Index = () => {
           <SignedOut>
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
               <SignInButton>
-                <button className="btn-signin"
-                onClick={() => amplitude.track('Sign In Clicked')}
-                >Sign In</button>
+                <button className="btn-signin">Sign In</button>
               </SignInButton>
             </motion.div>
           </SignedOut>
@@ -2148,6 +2134,15 @@ const Index = () => {
             >
               <Trophy className="w-5 h-5 text-blue-600" />
               <span className="font-medium">Hackathon</span>
+            </Link>
+
+            <Link
+              to="/gallery"
+              className="hidden md:flex items-center gap-2 px-3 py-2 rounded-lg text-slate-800 hover:bg-slate-100 transition-colors"
+              title="gallery"
+            >
+              <GalleryHorizontalIcon className="w-5 h-5 text-blue-600" />
+              <span className="font-medium">Gallery</span>
             </Link>
             {/* Credits before account menu */}
             <div className="mr-2">
@@ -2362,7 +2357,6 @@ const Index = () => {
                           onClick={() => {
                             setSelectedDesignForPreview(designChoices);
                             setShowDesignPreview(true);
-                            amplitude.track('Preview Design Clicked');
                           }}
                           className="btn-secondary-large mt-3"
                         >
@@ -2635,7 +2629,7 @@ const Index = () => {
                   <>
                     <div className="projects-grid">{memoizedProjectCards}</div>
                     <div className="flex justify-center mt-4">
-                      {hasMoreProjects && (
+                      {hasMoreProjects ? (
                         <button
                           onClick={handleLoadMoreProjects}
                           disabled={loadingMoreProjects}
@@ -2643,6 +2637,12 @@ const Index = () => {
                         >
                           {loadingMoreProjects ? "Loading..." : "Load More"}
                         </button>
+                      ) : (
+                        projects.length > 0 && (
+                          <span className="text-muted text-sm">
+                            No more projects
+                          </span>
+                        )
                       )}
                     </div>
                     {hasSessionSupport && loadingSessions && (
@@ -2696,9 +2696,7 @@ const Index = () => {
                 whileTap={{ scale: 0.95 }}
               >
                 <SignInButton>
-                  <button className="btn-signin"
-                  onClick={() => amplitude.track('Get Started Clicked')}
-                  >Get Started</button>
+                  <button className="btn-signin">Get Started</button>
                 </SignInButton>
               </motion.div>
             </motion.div>
