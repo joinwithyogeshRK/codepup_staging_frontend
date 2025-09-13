@@ -1424,7 +1424,7 @@ const ChatPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Right: Send/Stop Button */}
+                {/* Right: Send Button */}
                 <div className="chat-buttons">
                   <button
                     onClick={() => {
@@ -1440,69 +1440,31 @@ const ChatPage: React.FC = () => {
                       ) {
                         handleSubmit();
                       }
-                      // Only stopWorkflow if streaming
-                      else if (
-                        isStreamingResponse ||
-                        isStreamingGeneration ||
-                        isStreamingModification
-                      ) {
-                        stopWorkflow();
-                      }
-                      // Else: Do nothing (button is disabled)
                     }}
                     disabled={
-                      // Disable if:
-                      // - No prompt when idle
-                      // - Running but NOT streaming (user can't click)
-                      // - Stopping (after user clicked, but process not yet stopped)
-                      !(
-                        prompt.trim() &&
-                        !isLoading &&
-                        !isWorkflowActive &&
-                        !isModifying &&
-                        !isStreamingResponse &&
-                        !isStreamingGeneration &&
-                        !isStreamingModification
-                      ) &&
-                      !(
-                        isStreamingResponse ||
-                        isStreamingGeneration ||
-                        isStreamingModification
-                      ) &&
-                      hasUserStopped
-                    }
-                    className={`chat-button ${
+                      !prompt.trim() ||
+                      isLoading ||
+                      isWorkflowActive ||
+                      isModifying ||
                       isStreamingResponse ||
                       isStreamingGeneration ||
                       isStreamingModification
-                        ? "chat-button-stop"
-                        : prompt.trim() &&
-                          !isLoading &&
-                          !isWorkflowActive &&
-                          !isModifying
+                    }
+                    className={`chat-button ${
+                      prompt.trim() &&
+                      !isLoading &&
+                      !isWorkflowActive &&
+                      !isModifying &&
+                      !isStreamingResponse &&
+                      !isStreamingGeneration &&
+                      !isStreamingModification
                         ? "chat-button-primary"
                         : ""
                     }`}
-                    title={
-                      isStreamingResponse ||
-                      isStreamingGeneration ||
-                      isStreamingModification
-                        ? "Stop process"
-                        : "Send message"
-                    }
+                    title="Send message"
                   >
-                    {/* Spinner visible ONLY if process is running but NOT streaming */}
-                    {(isLoading || isWorkflowActive || isModifying) &&
-                    !(
-                      isStreamingResponse ||
-                      isStreamingGeneration ||
-                      isStreamingModification
-                    ) ? (
+                    {(isLoading || isWorkflowActive || isModifying) ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : isStreamingResponse ||
-                      isStreamingGeneration ||
-                      isStreamingModification ? (
-                      <span className="w-3 h-3 bg-white rounded-sm" />
                     ) : (
                       <Send className="w-4 h-4" />
                     )}
