@@ -70,9 +70,56 @@ const HackathonShowcase: React.FC = () => {
   const [availableTags, setAvailableTags] = useState<string[]>([]);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [userPostCount, setUserPostCount] = useState<number>(0);
-  const [canCreateMore, setCanCreateMore] = useState<boolean>(true);
-
   const [projectId, setProjectId] = useState<number>();
+  const [submissionId, setSubmissionId] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState<number>(0);
+  const [isRetrying, setIsRetrying] = useState<boolean>(false);
+
+  // Utility functions for retry logic
+  const sleep = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  const generateSubmissionId = () =>
+    `sub_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+  const getErrorMessage = (error: any, status?: number): string => {
+    if (status === 429) {
+      return "Too many submissions. Please wait a few minutes before trying again.";
+    }
+    if (status === 400) {
+      return "Invalid submission data. Please check your form and try again.";
+    }
+    if (status === 401 || status === 403) {
+      return "Authentication error. Please sign in again and retry.";
+    }
+    if (status === 500 || (status && status >= 500)) {
+      return "Server error. We're working to fix this. Please try again in a few minutes.";
+    }
+    if (
+      error?.message?.includes("timeout") ||
+      error?.message?.includes("network")
+    ) {
+      return "Network timeout. Please check your connection and try again.";
+    }
+    if (error?.message) {
+      return error.message;
+    }
+    return "Something went wrong. Please try again.";
+  };
+
+  const shouldRetry = (status?: number, retryAttempt?: number): boolean => {
+    if (!retryAttempt || retryAttempt >= 3) return false;
+    // Retry on server errors, timeouts, and network issues
+    return (
+      status === undefined ||
+      status >= 500 ||
+      status === 408 ||
+      status === 502 ||
+      status === 503 ||
+      status === 504
+    );
+  };
+
   // Fallback tags in case API fails - must match backend format
   const fallbackTags = [
     "Portfolio",
@@ -89,27 +136,27 @@ const HackathonShowcase: React.FC = () => {
     "B2B-Apps",
     "eCommerce",
     "Internal-Tools",
-    "other"
+    "other",
   ];
 
   // Function to convert backend tag format to display format
   const formatTagForDisplay = (tag: string): string => {
     const tagMap: Record<string, string> = {
-      "Portfolio": "Portfolio",
-      "Gamest": "Games",
-      "Productivity": "Productivity",
-      "Travel": "Travel",
+      Portfolio: "Portfolio",
+      Gamest: "Games",
+      Productivity: "Productivity",
+      Travel: "Travel",
       "UI-Component": "UI Component",
-      "Fitness": "Fitness",
-      "devtools": "Developer Tools",
-      "AI": "AI",
-      "social": "Social",
-      "Finance": "Finance",
-      "Dashboards": "Dashboards",
+      Fitness: "Fitness",
+      devtools: "Developer Tools",
+      AI: "AI",
+      social: "Social",
+      Finance: "Finance",
+      Dashboards: "Dashboards",
       "B2B-Apps": "B2B Apps",
-      "eCommerce": "E-Commerce",
+      eCommerce: "E-Commerce",
       "Internal-Tools": "Internal Tools",
-      "other": "Other",
+      other: "Other",
     };
     return (
       tagMap[tag] ||
@@ -171,7 +218,6 @@ const HackathonShowcase: React.FC = () => {
       const data = await response.json();
       if (data.success) {
         setUserPostCount(data.meta.count);
-        setCanCreateMore(data.meta.canCreateMore);
       }
     } catch (error) {
       console.error("Error fetching user post count:", error);
@@ -236,24 +282,34 @@ const HackathonShowcase: React.FC = () => {
       setSubmitStatus(null);
     }
   };
-  console.log(projectId);
-  // Real backend integration
+  // Enhanced backend submission with retry logic
   const submitToBackend = async (
-    projectData: FormData
+    projectData: FormData,
+    currentSubmissionId: string,
+    retryAttempt: number = 0
   ): Promise<SubmitResponse> => {
     try {
+      // Check if token is still valid
       const token = await getToken();
+      if (!token) {
+        throw new Error("Authentication token expired. Please sign in again.");
+      }
+
       const submissionPayload = {
         name: projectData.name.trim(),
         deployedLink: projectData.deployedLink.trim(),
         description: projectData.description.trim(),
         linkedinPostUrl: projectData.linkedinPostUrl.trim() || undefined,
         twitterPostUrl: projectData.twitterPostUrl.trim() || undefined,
-        tags: projectData.tags || "other", // Send single tag as backend expects
+        tags: projectData.tags || "other",
         clerkId: user?.id,
+        submissionId: currentSubmissionId, // Add unique submission ID to prevent duplicates
       };
-      console.log(projectId);
-      console.log(token, "this is the token we are passing ");
+
+      // Create AbortController for timeout handling
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
+
       const response = await fetch(
         `${import.meta.env.VITE_BASE_URL}/api/hackathon`,
         {
@@ -263,30 +319,89 @@ const HackathonShowcase: React.FC = () => {
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify(submissionPayload),
+          signal: controller.signal,
         }
       );
 
-      const data: SubmitResponse = await response.json();
-      console.log(data, "this is the data ");
-      setProjectId(data?.data?.id);
+      clearTimeout(timeoutId);
+
       if (!response.ok) {
-        throw new Error(data.error || `Server error: ${response.status}`);
+        // Handle specific error cases
+        const errorText = await response.text();
+        let errorData;
+        try {
+          errorData = JSON.parse(errorText);
+        } catch {
+          errorData = { error: errorText || `HTTP ${response.status}` };
+        }
+
+        // Check if we should retry
+        if (shouldRetry(response.status, retryAttempt)) {
+          const delayMs = Math.pow(2, retryAttempt) * 1000; // Exponential backoff: 1s, 2s, 4s
+          setIsRetrying(true);
+          setRetryCount(retryAttempt + 1);
+          await sleep(delayMs);
+          return submitToBackend(
+            projectData,
+            currentSubmissionId,
+            retryAttempt + 1
+          );
+        }
+
+        throw new Error(
+          errorData.error || getErrorMessage(null, response.status)
+        );
       }
-      console.log(projectId);
+
+      const data: SubmitResponse = await response.json();
+      if (data?.data?.id) {
+        setProjectId(data.data.id);
+      }
+
+      // Reset retry states on success
+      setRetryCount(0);
+      setIsRetrying(false);
+
       return data;
     } catch (error) {
-      console.error("Failed to submit project:", error);
+      //@ts-ignore
+      if (error.name === "AbortError") {
+        if (shouldRetry(undefined, retryAttempt)) {
+          const delayMs = Math.pow(2, retryAttempt) * 1000;
+          setIsRetrying(true);
+          setRetryCount(retryAttempt + 1);
+          await sleep(delayMs);
+          return submitToBackend(
+            projectData,
+            currentSubmissionId,
+            retryAttempt + 1
+          );
+        }
+        throw new Error(
+          "Request timeout. Please check your connection and try again."
+        );
+      }
+
+      // Check if we should retry other errors
+      if (shouldRetry(undefined, retryAttempt)) {
+        const delayMs = Math.pow(2, retryAttempt) * 1000;
+        setIsRetrying(true);
+        setRetryCount(retryAttempt + 1);
+        await sleep(delayMs);
+        return submitToBackend(
+          projectData,
+          currentSubmissionId,
+          retryAttempt + 1
+        );
+      }
+
       throw error;
     }
   };
 
   const handleSubmit = async (): Promise<void> => {
-    // Check if user can create more posts
-    if (!canCreateMore) {
-      setSubmitStatus({
-        type: "error",
-        message: `You have reached the maximum limit of 2 posts. You currently have ${userPostCount} posts.`,
-      });
+    // Prevent double submission
+    if (isSubmitting || isRetrying) {
       return;
     }
 
@@ -347,13 +462,16 @@ const HackathonShowcase: React.FC = () => {
       return;
     }
 
+    // Generate unique submission ID to prevent duplicates
+    const currentSubmissionId = generateSubmissionId();
+    setSubmissionId(currentSubmissionId);
     setIsSubmitting(true);
     setSubmitStatus(null);
+    setRetryCount(0);
+    setIsRetrying(false);
 
     try {
-      // Generate shareable link (you might want to let backend handle this)
-
-      const response = await submitToBackend(formData);
+      const response = await submitToBackend(formData, currentSubmissionId);
 
       if (response.success && response.data) {
         // Generate shareable URL for the submit status
@@ -383,6 +501,11 @@ const HackathonShowcase: React.FC = () => {
           tags: "",
         });
 
+        // Reset submission states
+        setSubmissionId(null);
+        setRetryCount(0);
+        setIsRetrying(false);
+
         // Refresh user post count
         fetchUserPostCount();
       } else {
@@ -392,17 +515,14 @@ const HackathonShowcase: React.FC = () => {
         });
       }
     } catch (error) {
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "Network error. Please check your connection and try again.";
-
+      const errorMessage = getErrorMessage(error);
       setSubmitStatus({
         type: "error",
         message: errorMessage,
       });
     } finally {
       setIsSubmitting(false);
+      setIsRetrying(false);
     }
   };
 
@@ -455,19 +575,10 @@ const HackathonShowcase: React.FC = () => {
             {user && (
               <div className="inline-flex items-center bg-white/80 backdrop-blur-sm rounded-xl px-4 py-2 shadow-lg border border-white/30">
                 <div className="flex items-center space-x-2">
-                  <div
-                    className={`w-3 h-3 rounded-full ${
-                      canCreateMore ? "bg-emerald-500" : "bg-amber-500"
-                    }`}
-                  ></div>
+                  <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
                   <span className="text-sm font-bold text-gray-800">
-                    {userPostCount}/2 projects
+                    {userPostCount} projects
                   </span>
-                  {canCreateMore && (
-                    <span className="text-xs text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">
-                      {2 - userPostCount} remaining
-                    </span>
-                  )}
                 </div>
               </div>
             )}
@@ -683,23 +794,32 @@ const HackathonShowcase: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Compact Submit Button */}
+                  {/* Enhanced Submit Button with Progress Feedback */}
                   <div className="pt-6">
                     <button
-                      type="submit"
-                      disabled={isSubmitting || !canCreateMore}
+                      type="submit" //@ts-ignore
+                      disabled={
+                        isSubmitting ||
+                        isRetrying ||
+                        (submitStatus && submitStatus.type === "success")
+                      }
                       className={`w-full py-3 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center space-x-2 ${
-                        !canCreateMore
-                          ? "bg-gray-400 cursor-not-allowed text-white"
-                          : isSubmitting
+                        submitStatus && submitStatus.type === "success"
+                          ? "bg-green-500 cursor-not-allowed text-white"
+                          : isSubmitting || isRetrying
                           ? "bg-indigo-500 cursor-not-allowed text-white"
                           : "bg-indigo-600 hover:bg-indigo-700 text-white transform hover:scale-105"
                       }`}
                     >
-                      {!canCreateMore ? (
+                      {submitStatus && submitStatus.type === "success" ? (
                         <>
-                          <AlertCircle className="w-5 h-5" />
-                          <span>Project Limit Reached (2/2)</span>
+                          <CheckCircle className="w-5 h-5" />
+                          <span>Project Submitted</span>
+                        </>
+                      ) : isRetrying ? (
+                        <>
+                          <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                          <span>Retrying... (Attempt {retryCount}/3)</span>
                         </>
                       ) : isSubmitting ? (
                         <>
@@ -713,6 +833,31 @@ const HackathonShowcase: React.FC = () => {
                         </>
                       )}
                     </button>
+
+                    {/* Progress Indicator */}
+                    {(isSubmitting || isRetrying) && (
+                      <div className="mt-3 text-center">
+                        <div className="text-xs text-gray-600">
+                          {isRetrying
+                            ? `Retrying submission... Please wait ${Math.pow(
+                                2,
+                                retryCount - 1
+                              )}s`
+                            : "Processing your submission..."}
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-1 mt-2">
+                          <div
+                            className="bg-indigo-600 h-1 rounded-full transition-all duration-300"
+                            style={{
+                              width: isRetrying
+                                ? `${(retryCount / 3) * 100}%`
+                                : "100%",
+                              animation: "pulse 2s infinite",
+                            }}
+                          ></div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </form>
@@ -721,11 +866,7 @@ const HackathonShowcase: React.FC = () => {
 
           {/* Modern Status Messages */}
           {submitStatus && (
-            <div
-              className={`mt-8 transform animate-in slide-in-from-bottom-4 duration-500 ${
-                submitStatus.type === "success" ? "animate-pulse" : ""
-              }`}
-            >
+            <div className="mt-8 transform animate-in slide-in-from-bottom-4 duration-500">
               <div
                 className={`p-8 rounded-3xl backdrop-blur-xl border shadow-2xl ${
                   submitStatus.type === "success"
