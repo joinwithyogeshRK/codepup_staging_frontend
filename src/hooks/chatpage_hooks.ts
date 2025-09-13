@@ -432,20 +432,6 @@ export const useChatPageLogic = (
       setStreamingData(null);
       setError("");
   
-      // Optional: Set up timeout warning at 8 minutes
-      let timeoutWarningShown = false;
-      const warningTimer = setTimeout(() => {
-        if (!timeoutWarningShown && (isStreamingModification || isModifying)) {
-          timeoutWarningShown = true;
-          const warningMessage: Message = {
-            id: `timeout-warning-${Date.now()}`,
-            content: "⚠️ **Processing is taking longer than usual**\n\nYour modification is still being processed, but it may timeout in 2 minutes. Large modifications can take some time.",
-            type: "assistant",
-            timestamp: new Date(),
-          };
-          setMessages((prev) => [...prev, warningMessage]);
-        }
-      }, 8 * 60 * 1000); // 8 minutes
   
       try {
         
@@ -525,7 +511,6 @@ export const useChatPageLogic = (
                 if (eventType === "personality_response") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-                  clearTimeout(warningTimer);
                   
                   // Add personality response message to chat
                   const personalityMessage: Message = {
@@ -539,7 +524,6 @@ export const useChatPageLogic = (
                 } else if (eventType === "clarification") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-                  clearTimeout(warningTimer);
                   
                   // Add clarification message to chat
                   const clarificationMessage: Message = {
@@ -553,7 +537,6 @@ export const useChatPageLogic = (
                 } else if (eventType === "conversation_response") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-                  clearTimeout(warningTimer);
                   
                   // Add conversation response message to chat
                   const conversationMessage: Message = {
@@ -567,7 +550,6 @@ export const useChatPageLogic = (
                 } else if (eventType === "multiple_changes") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-                  clearTimeout(warningTimer);
                   
                   // Add multiple changes guidance message to chat
                   const guidanceMessage: Message = {
@@ -581,7 +563,6 @@ export const useChatPageLogic = (
                 } else if (eventType === "complete") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-                  clearTimeout(warningTimer);
   
                   // Update preview URL if new one is provided - THIS IS KEY FOR NEW DEPLOYMENT URL
                   if (
@@ -627,7 +608,6 @@ export const useChatPageLogic = (
                 } else if (eventType === "error") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-                  clearTimeout(warningTimer);
                   
                   // Check if it's a timeout error and handle accordingly
                   if (eventData.timeout) {
@@ -665,7 +645,6 @@ export const useChatPageLogic = (
         }
       } catch (error: unknown) {
         console.error("❌ Streaming modification failed:", error);
-        clearTimeout(warningTimer);
         
         // Properly type check the error
         if (error instanceof Error) {
