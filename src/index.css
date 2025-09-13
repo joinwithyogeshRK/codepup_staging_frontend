@@ -612,6 +612,12 @@
 .btn-publish-primary:hover {
   background-color: #a77e5e;
 }
+.btn-publish-primary:disabled {
+  background-color: #9ca3af;
+  color: #6b7280;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
 .btn-publish-primary {
   @apply inline-flex items-center justify-center h-8 px-3 rounded-md transition-colors duration-150;
 }
@@ -679,7 +685,7 @@
   @apply bg-green-500/20 text-green-400 cursor-default;
 }
 .btn-disabled {
-  @apply bg-slate-300 text-slate-600 cursor-not-allowed;
+  @apply bg-gray-300 text-slate-600 cursor-not-allowed;
 }
 .btn-neutral {
   @apply p-1.5 bg-slate-100 hover:bg-slate-200 disabled:bg-slate-50 disabled:cursor-not-allowed rounded-lg transition-colors duration-200 border border-slate-600/50;

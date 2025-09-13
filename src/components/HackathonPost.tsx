@@ -4,8 +4,7 @@ import {
   ExternalLink,
   Calendar,
   User,
-  Globe,
-  Code,
+
   Share2,
   Copy,
   Check,
@@ -135,53 +134,106 @@ const IndividualPost: React.FC = () => {
     }
   };
 
-  // Like functionality
+  // Enhanced like functionality with retry logic
   const handleLike = async (): Promise<void> => {
     if (isLiking || !post) return;
 
     if (!isSignedIn) {
-      // This shouldn't happen since SignInButton handles the auth flow
       return;
     }
 
     try {
       setIsLiking(true);
+
+      // Validate authentication
       const token = await getToken();
-
-      if (!user?.id) {
-        throw new Error("User not authenticated properly");
+      if (!token || !user?.id) {
+        throw new Error("Authentication required. Please sign in again.");
       }
 
-      const response = await fetch(
-        `${import.meta.env.VITE_BASE_URL}/api/hackathon/${post.id}/like`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ clerkId: user.id }),
+      // Retry logic for like functionality
+      let retryCount = 0;
+      const maxRetries = 2;
+
+      while (retryCount <= maxRetries) {
+        try {
+          // Create AbortController for timeout
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+
+          const response = await fetch(
+            `${import.meta.env.VITE_BASE_URL}/api/hackathon/${post.id}/like`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ clerkId: user.id }),
+              signal: controller.signal,
+            }
+          );
+
+          clearTimeout(timeoutId);
+
+          if (response.ok) {
+            const result = await response.json();
+            setPost({ ...post, likes: result.data.likes });
+            setUserHasLiked(true);
+            return;
+          }
+
+          const result = await response.json();
+
+          if (result.error === "You have already liked this post") {
+            setUserHasLiked(true);
+            return;
+          }
+
+          // Retry on server errors
+          if (response.status >= 500 && retryCount < maxRetries) {
+            retryCount++;
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.pow(2, retryCount) * 500)
+            );
+            continue;
+          }
+
+          throw new Error(result.error || "Failed to like post");
+        } catch (fetchError) {   //@ts-ignore
+          if (fetchError.name === "AbortError") {
+            if (retryCount < maxRetries) {
+              retryCount++;
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.pow(2, retryCount) * 500)
+              );
+              continue;
+            }
+            throw new Error("Request timeout. Please try again.");
+          }
+
+          // Retry on network errors
+          if (retryCount < maxRetries) {
+            retryCount++;
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.pow(2, retryCount) * 500)
+            );
+            continue;
+          }
+
+          throw fetchError;
         }
-      );
-
-      const result = await response.json();
-
-      if (response.ok) {
-        setPost({ ...post, likes: result.data.likes });
-        setUserHasLiked(true);
-      } else if (result.error === "You have already liked this post") {
-        setUserHasLiked(true);
-      } else {
-        throw new Error(result.error || "Failed to like post");
       }
-    } catch (error) {
-      console.error("Error liking post:", error);
+    
+    } catch (error) {     //@ts-ignore
+      console.warn("Like action failed:", error.message);
+      // Could show a toast notification here instead of console.error
     } finally {
       setIsLiking(false);
     }
   };
 
-  // Delete functionality
+  // Enhanced delete functionality with retry logic
   const handleDelete = async (): Promise<void> => {
     if (isDeleting || !post) return;
 
@@ -195,34 +247,83 @@ const IndividualPost: React.FC = () => {
 
     try {
       setIsDeleting(true);
+
+      // Validate authentication
       const token = await getToken();
-
-      if (!user?.id) {
-        throw new Error("User not authenticated properly");
+      if (!token || !user?.id) {
+        alert("Authentication required. Please sign in again.");
+        return;
       }
 
-      const response = await fetch(
-        `${import.meta.env.VITE_BASE_URL}/api/hackathon/${post.id}`,
-        {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ clerkId: user.id }),
+      // Retry logic for delete functionality
+      let retryCount = 0;
+      const maxRetries = 2;
+
+      while (retryCount <= maxRetries) {
+        try {
+          // Create AbortController for timeout
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
+
+          const response = await fetch(
+            `${import.meta.env.VITE_BASE_URL}/api/hackathon/${post.id}`,
+            {
+              method: "DELETE",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ clerkId: user.id }),
+              signal: controller.signal,
+            }
+          );
+
+          clearTimeout(timeoutId);
+
+          if (response.ok) {
+            navigate("/gallery");
+            return;
+          }
+
+          const result = await response.json();
+
+          // Retry on server errors
+          if (response.status >= 500 && retryCount < maxRetries) {
+            retryCount++;
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.pow(2, retryCount) * 1000)
+            );
+            continue;
+          }
+
+          throw new Error(result.error || "Failed to delete post");
+        } catch (fetchError) {    //@ts-ignore
+          if (fetchError.name === "AbortError") {
+            if (retryCount < maxRetries) {
+              retryCount++;
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.pow(2, retryCount) * 1000)
+              );
+              continue;
+            }
+            throw new Error("Request timeout. Please try again.");
+          }
+
+          // Retry on network errors
+          if (retryCount < maxRetries) {
+            retryCount++;
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.pow(2, retryCount) * 1000)
+            );
+            continue;
+          }
+
+          throw fetchError;
         }
-      );
-
-      const result = await response.json();
-
-      if (response.ok) {
-        navigate("/gallery");
-      } else {
-        throw new Error(result.error || "Failed to delete post");
       }
-    } catch (error) {
-      console.error("Error deleting post:", error);
-      alert("Failed to delete post. Please try again.");
+    } catch (error) {      //@ts-ignore
+      console.warn("Delete action failed:", error.message);    //@ts-ignore
+      alert(`Failed to delete post: ${error.message}. Please try again.`);
     } finally {
       setIsDeleting(false);
     }
@@ -315,7 +416,7 @@ const IndividualPost: React.FC = () => {
         <div className="max-w-6xl mx-auto px-4 py-3">
           <div className="flex items-center justify-between">
             <button
-              onClick={() => navigate(-1)}
+              onClick={() => navigate("/gallery")}
               className="flex items-center bg-white/80 backdrop-blur-sm text-slate-700 hover:text-slate-900 hover:bg-white px-4 py-2 rounded-lg transition-all duration-200 border border-white/50 shadow-sm text-sm font-medium"
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
@@ -401,12 +502,57 @@ const IndividualPost: React.FC = () => {
                 </p>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-3">
+                {/* Like Button - Top Position */}
+                {!isSignedIn ? (
+                  <SignInButton mode="modal">
+                    <button className="flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-600 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 border border-red-200 hover:border-red-300">
+                      <Heart className="w-4 h-4 mr-2" />
+                      <span>
+                        {post.likes} {post.likes === 1 ? "Like" : "Likes"}
+                      </span>
+                    </button>
+                  </SignInButton>
+                ) : (
+                  <button
+                    onClick={handleLike}
+                    disabled={isLiking}
+                    className={`flex items-center justify-center px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 border ${
+                      userHasLiked
+                        ? "bg-red-100 text-red-700 border-red-300 cursor-default"
+                        : isLiking
+                        ? "bg-red-50 text-red-400 border-red-200 cursor-not-allowed"
+                        : "bg-red-50 hover:bg-red-100 text-red-600 border-red-200 hover:border-red-300 transform hover:scale-105"
+                    }`}
+                  >
+                    {isLiking ? (
+                      <>
+                        <div className="w-4 h-4 mr-2 border-2 border-red-400 border-t-transparent rounded-full animate-spin"></div>
+                        <span>Liking...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Heart
+                          className={`w-4 h-4 mr-2 transition-all duration-200 ${
+                            userHasLiked ? "fill-current text-red-600" : ""
+                          }`}
+                        />
+                        <span>
+                          {post.likes} {post.likes === 1 ? "Like" : "Likes"}
+                        </span>
+                        {userHasLiked && (
+                          <span className="ml-1 text-xs">(Liked)</span>
+                        )}
+                      </>
+                    )}
+                  </button>
+                )}
+
                 <a
                   href={post.deployedLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium flex items-center transition-colors text-sm"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium flex items-center justify-center transition-colors text-sm"
                 >
                   <ExternalLink className="w-4 h-4 mr-2" />
                   Visit Live
@@ -465,31 +611,6 @@ const IndividualPost: React.FC = () => {
                   <Maximize className="w-3 h-3 mr-1" />
                   Fullscreen
                 </button>
-                {!isSignedIn ? (
-                  <SignInButton mode="modal">
-                    <button className="flex items-center px-2 py-1 rounded-md text-xs font-medium transition-colors bg-red-50 hover:bg-red-100 text-red-600">
-                      <Heart className="w-3 h-3 mr-1" />
-                      {post.likes}
-                    </button>
-                  </SignInButton>
-                ) : (
-                  <button
-                    onClick={handleLike}
-                    disabled={isLiking || userHasLiked}
-                    className={`flex items-center px-2 py-1 rounded-md text-xs font-medium transition-colors ${
-                      userHasLiked
-                        ? "bg-red-100 text-red-700 cursor-not-allowed"
-                        : "bg-red-50 hover:bg-red-100 text-red-600"
-                    }`}
-                  >
-                    <Heart
-                      className={`w-3 h-3 mr-1 ${
-                        userHasLiked ? "fill-current" : ""
-                      }`}
-                    />
-                    {post.likes}
-                  </button>
-                )}
               </div>
             </div>
 

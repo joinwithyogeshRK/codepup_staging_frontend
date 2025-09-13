@@ -38,10 +38,12 @@ import {
   Globe,
 } from "lucide-react";
 import { StreamingCodeDisplay, FileCompletionTracker } from "./streaming";
+import axios from "axios";
 import { useAuth, UserButton } from "@clerk/clerk-react";
 import { useChatPageState, useChatPageLogic } from "../hooks/chatpage_hooks";
 import { v4 as uuidv4 } from "uuid";
 import CopyLinkButton from "../components/CopyToClip";
+import { uploadFilesToDatabase } from "../utils/fileUpload";
 import type { ContextValue } from "../types/index";
 import { WorkflowStateManager } from "../utils/workflowStateManager";
 import GitHubModel from "../components/GithubModel";
@@ -53,7 +55,9 @@ import BlankApp from "../components/BlankApp";
 import * as amplitude from "@amplitude/analytics-browser";
 import { sessionReplayPlugin } from "@amplitude/plugin-session-replay-browser";
 
-amplitude.add(sessionReplayPlugin());
+// Create and Install Session Replay Plugin
+const sessionReplayTracking = sessionReplayPlugin();
+amplitude.add(sessionReplayTracking);
 amplitude.init("367cde3fdffdda095fd5224e90020801", {
   autocapture: {
     attribution: true,
@@ -77,13 +81,13 @@ const ChatPage: React.FC = () => {
   const { hasUserStopped } = state;
   const logic = useChatPageLogic(state);
 
-  // Enhanced iframe refresh state
-  const [iframeKey, setIframeKey] = useState(0);
+  // Iframe loading state with cache busting
   const [isIframeLoading, setIsIframeLoading] = useState(false);
-  const [lastRefreshTime, setLastRefreshTime] = useState(Date.now());
+  const [iframeKey, setIframeKey] = useState(0);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const [shareAbleUrl, setShareAbleUrl] = useState("");
+  const hasInitializedShareUrlRef = useRef(false);
 
   // Deploy state
   const [isDeploying, setIsDeploying] = useState(false);
@@ -112,6 +116,29 @@ const ChatPage: React.FC = () => {
   // Container status check
   const [isContainerOnline, setIsContainerOnline] = useState<boolean | null>(
     null
+  );
+  // Reusable container status checker (HEAD)
+  const checkContainerStatus = useCallback(
+    async (url: string): Promise<boolean> => {
+      console.log("Checking container status for: ", url);
+
+      try {
+        const res = await axios.head(url);
+        const isUp = res.status === 200;
+        console.log(
+          `[ContainerStatus] URL: ${url} responded with status ${
+            res.status
+          } — Container is ${isUp ? "UP" : "DOWN"}`,
+          " i.e. ",
+          isUp
+        );
+        return isUp;
+      } catch (error) {
+        console.error(`[ContainerStatus] Error checking URL: ${url}`, error);
+        return false;
+      }
+    },
+    []
   );
 
   // Resizable split state (left chat %)
@@ -248,6 +275,40 @@ const ChatPage: React.FC = () => {
     setShowDocsInput,
   } = state;
 
+  // Initialize shareAbleUrl from project.productionUrl only once on first load
+  useEffect(() => {
+    const prod = (currentProject as any)?.productionUrl as string | undefined;
+    if (!hasInitializedShareUrlRef.current && !shareAbleUrl && prod) {
+      setShareAbleUrl(prod);
+      hasInitializedShareUrlRef.current = true;
+    }
+  }, [currentProject, shareAbleUrl]);
+
+  // Verify container status for existing project previewUrl; skip during workflows
+  useEffect(() => {
+    if (!previewUrl) {
+      setIsContainerOnline(null);
+      return;
+    }
+    if (isWorkflowActive || isStreamingGeneration || isStreamingModification) {
+      return;
+    }
+    let canceled = false;
+    (async () => {
+      const ok = await checkContainerStatus(previewUrl);
+      if (!canceled) setIsContainerOnline(ok);
+    })();
+    return () => {
+      canceled = true;
+    };
+  }, [
+    previewUrl,
+    isWorkflowActive,
+    isStreamingGeneration,
+    isStreamingModification,
+    checkContainerStatus,
+  ]);
+
   // Auto-switch to Preview tab when generation is complete and preview is available
   useEffect(() => {
     // Auto-switch to preview when:
@@ -290,6 +351,25 @@ const ChatPage: React.FC = () => {
     selectUploadMode,
     handleClipboardKeyDown,
   } = logic;
+
+  // Helper function to upload files to database
+  const uploadFilesToDatabaseHelper = useCallback(
+    async (files: File[]) => {
+      if (!files || files.length === 0 || !projectId) return;
+
+      try {
+        const token = await getToken();
+        if (token) {
+          await uploadFilesToDatabase(files, projectId, token);
+        }
+      } catch (error) {
+        console.error("❌ Failed to upload files to database:", error);
+        // Don't show error to user as this is a background operation
+      }
+    },
+    [projectId, getToken]
+  );
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (showUploadMenu || showPublishMenu) {
@@ -456,40 +536,16 @@ const ChatPage: React.FC = () => {
     }
   }, [showUploadMenu, setHoveredOption]);
 
-  // Ensure iframe refreshes when previewUrl changes (new preview or deploy)
-  useEffect(() => {
-    if (previewUrl) {
-      // Bump cache-busting so iframe reloads even if browser caches aggressively
-      setLastRefreshTime(Date.now());
-    }
-  }, [previewUrl]);
+  // No cache-busting; keep iframe stable when URL changes
 
-  // HEAD check for container status
-  useEffect(() => {
-    let isCancelled = false;
-    const checkStatus = async () => {
-      try {
-        if (!previewUrl) {
-          setIsContainerOnline(null);
-          return;
-        }
-        const res = await fetch(previewUrl, { method: "HEAD" });
-        if (isCancelled) return;
-        setIsContainerOnline(res.status === 200);
-      } catch {
-        if (!isCancelled) setIsContainerOnline(false);
-      }
-    };
-    checkStatus();
-    return () => {
-      isCancelled = true;
-    };
-  }, [previewUrl, lastRefreshTime]);
+  // Remove prior container check effect; handled via reusable function at entry only
 
-  // Ensure iframe refreshes after a modification completes even if the URL stays identical
+  // Removed skipContainerCheck logic per new behavior
+
+  // Force iframe refresh when modification completes
   useEffect(() => {
     if (!isStreamingModification && streamingData?.type === "complete") {
-      setLastRefreshTime(Date.now());
+      setIframeKey((prev) => prev + 1);
     }
   }, [isStreamingModification, streamingData?.type]);
 
@@ -556,8 +612,7 @@ const ChatPage: React.FC = () => {
       };
       setMessages((prev: any) => [...prev, successMessage]);
 
-      // Update preview URL to the deployed URL
-      setPreviewUrl(deployedUrl);
+      // Do NOT change iframe URL on publish; keep current deploymentUrl
     } catch (error) {
       console.error("❌ Deployment failed:", error);
       const errorMessage =
@@ -579,92 +634,13 @@ const ChatPage: React.FC = () => {
   }, [projectId, setMessages, setPreviewUrl]);
 
   // Enhanced cache-busting URL generator
-  const generateCacheBustingUrl = useCallback((baseUrl: string) => {
-    if (!baseUrl) return baseUrl;
-
-    const url = new URL(baseUrl);
-    const timestamp = Date.now();
-    const random = Math.floor(Math.random() * 1000000);
-
-    // Remove existing cache busting parameters
-    url.searchParams.delete("_t");
-    url.searchParams.delete("_refresh");
-    url.searchParams.delete("timestamp");
-    url.searchParams.delete("cache");
-
-    // Add new cache busting parameter
-    url.searchParams.set("_t", `${timestamp}_${random}`);
-
-    return url.toString();
-  }, []);
+  // Removed cache-busting URL helper
 
   // Multiple iframe refresh techniques
-  const forceIframeRefresh = useCallback(
-    async (method: "key" | "src" | "location" | "all" = "all") => {
-      setIsIframeLoading(true);
-
-      if (!previewUrl) {
-        setIsIframeLoading(false);
-        return;
-      }
-
-      try {
-        const iframe = iframeRef.current;
-
-        if (method === "key" || method === "all") {
-          // Method 1: Change React key to force remount
-          setIframeKey((prev) => prev + 1);
-          setLastRefreshTime(Date.now());
-        }
-
-        if (method === "src" || method === "all") {
-          // Method 2: Update src with cache busting
-          const cacheBustedUrl = generateCacheBustingUrl(previewUrl);
-          setPreviewUrl(cacheBustedUrl);
-
-          if (iframe) {
-            iframe.src = cacheBustedUrl;
-          }
-        }
-
-        if (method === "location" || method === "all") {
-          // Method 3: Use contentWindow.location (if same origin)
-          try {
-            if (iframe && iframe.contentWindow) {
-              const cacheBustedUrl = generateCacheBustingUrl(previewUrl);
-              iframe.contentWindow.location.href = cacheBustedUrl;
-            }
-          } catch (e) {
-            console.error("Cross-origin iframe, using src method only");
-          }
-        }
-
-        // If using 'all' method, stagger the approaches
-        if (method === "all") {
-          setTimeout(() => {
-            if (iframe) {
-              // Force a second refresh with empty src first, then set new URL
-              iframe.src = "";
-              setTimeout(() => {
-                const finalUrl = generateCacheBustingUrl(previewUrl);
-                iframe.src = finalUrl;
-                setPreviewUrl(finalUrl);
-              }, 100);
-            }
-          }, 500);
-        }
-      } catch (error) {
-        console.error("Error refreshing iframe:", error);
-      }
-    },
-    [previewUrl, generateCacheBustingUrl, setPreviewUrl]
-  );
+  // Removed forceIframeRefresh and cache-busting logic
 
   // Generate cache-busted preview URL
-  const cacheBustedPreviewUrl = React.useMemo(() => {
-    if (!previewUrl) return null;
-    return generateCacheBustingUrl(previewUrl);
-  }, [previewUrl, lastRefreshTime, generateCacheBustingUrl]);
+  // Always use raw deploymentUrl without cache busting
 
   // Format countdown time as MM:SS
   const formatCountdown = (seconds: number): string => {
@@ -673,10 +649,15 @@ const ChatPage: React.FC = () => {
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
   };
 
-  // Auto-scroll effect
+  // Auto-scroll effect (on new messages and key streaming state changes)
   useEffect(() => {
     scrollToBottom();
-  }, [messages.length]);
+  }, [
+    messages.length,
+    isStreamingGeneration,
+    isStreamingModification,
+    streamingData?.type,
+  ]);
 
   // Countdown timer effect
   // Add this useEffect in your ChatPage component
@@ -1069,6 +1050,8 @@ const ChatPage: React.FC = () => {
                       </div>
                     );
                   })}
+                {/* Auto-scroll sentinel */}
+                <div ref={messagesEndRef} />
               </>
             )}
           </div>
@@ -1187,6 +1170,8 @@ const ChatPage: React.FC = () => {
                     }
                   }}
                   uploadMode="docs"
+                  projectId={projectId}
+                  getToken={getToken}
                 />
               </div>
             )}
@@ -1333,6 +1318,8 @@ const ChatPage: React.FC = () => {
                             if (clipboardImage) {
                               // Add clipboard image to images (replace existing selection)
                               setSelectedImages([clipboardImage]); // Only one image allowed
+                              // Upload clipboard image to database
+                              uploadFilesToDatabaseHelper([clipboardImage]);
                               // Switch to images mode to show the preview
                               selectUploadMode("images", true); // Skip clearing to keep the image
                               setClipboardImage(null); // Clear clipboard image
@@ -1376,6 +1363,8 @@ const ChatPage: React.FC = () => {
                             if (clipboardImage) {
                               // Add clipboard image to assets (replace existing selection)
                               setSelectedAssets([clipboardImage]); // Only one asset allowed
+                              // Upload clipboard image to database
+                              uploadFilesToDatabaseHelper([clipboardImage]);
                               // Switch to assets mode to show the preview
                               selectUploadMode("assets", true); // Skip clearing to keep the asset
                               setClipboardImage(null); // Clear clipboard image
@@ -1435,7 +1424,7 @@ const ChatPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Right: Send/Stop Button */}
+                {/* Right: Send Button */}
                 <div className="chat-buttons">
                   <button
                     onClick={() => {
@@ -1451,69 +1440,31 @@ const ChatPage: React.FC = () => {
                       ) {
                         handleSubmit();
                       }
-                      // Only stopWorkflow if streaming
-                      else if (
-                        isStreamingResponse ||
-                        isStreamingGeneration ||
-                        isStreamingModification
-                      ) {
-                        stopWorkflow();
-                      }
-                      // Else: Do nothing (button is disabled)
                     }}
                     disabled={
-                      // Disable if:
-                      // - No prompt when idle
-                      // - Running but NOT streaming (user can't click)
-                      // - Stopping (after user clicked, but process not yet stopped)
-                      !(
-                        prompt.trim() &&
-                        !isLoading &&
-                        !isWorkflowActive &&
-                        !isModifying &&
-                        !isStreamingResponse &&
-                        !isStreamingGeneration &&
-                        !isStreamingModification
-                      ) &&
-                      !(
-                        isStreamingResponse ||
-                        isStreamingGeneration ||
-                        isStreamingModification
-                      ) &&
-                      hasUserStopped
-                    }
-                    className={`chat-button ${
+                      !prompt.trim() ||
+                      isLoading ||
+                      isWorkflowActive ||
+                      isModifying ||
                       isStreamingResponse ||
                       isStreamingGeneration ||
                       isStreamingModification
-                        ? "chat-button-stop"
-                        : prompt.trim() &&
-                          !isLoading &&
-                          !isWorkflowActive &&
-                          !isModifying
+                    }
+                    className={`chat-button ${
+                      prompt.trim() &&
+                      !isLoading &&
+                      !isWorkflowActive &&
+                      !isModifying &&
+                      !isStreamingResponse &&
+                      !isStreamingGeneration &&
+                      !isStreamingModification
                         ? "chat-button-primary"
                         : ""
                     }`}
-                    title={
-                      isStreamingResponse ||
-                      isStreamingGeneration ||
-                      isStreamingModification
-                        ? "Stop process"
-                        : "Send message"
-                    }
+                    title="Send message"
                   >
-                    {/* Spinner visible ONLY if process is running but NOT streaming */}
-                    {(isLoading || isWorkflowActive || isModifying) &&
-                    !(
-                      isStreamingResponse ||
-                      isStreamingGeneration ||
-                      isStreamingModification
-                    ) ? (
+                    {isLoading || isWorkflowActive || isModifying ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : isStreamingResponse ||
-                      isStreamingGeneration ||
-                      isStreamingModification ? (
-                      <span className="w-3 h-3 bg-white rounded-sm" />
                     ) : (
                       <Send className="w-4 h-4" />
                     )}
@@ -1662,7 +1613,12 @@ const ChatPage: React.FC = () => {
                       className="flex items-center justify-center w-8 h-8 text-primary hover:text-primary-dark transition-colors rounded-md hover:bg-primary-subtle"
                       title="Open in new tab"
                     >
-                      <ExternalLink className="w-5 h-5 text-primary hover:scale-105 transition-transform duration-200" />
+                      <ExternalLink
+                        className="w-5 h-5 text-primary hover:scale-105 transition-transform duration-200"
+                        onClick={() =>
+                          amplitude.track("Open in New Tab clicked")
+                        }
+                      />
                     </a>
                   </div>
                 )}
@@ -1771,9 +1727,6 @@ const ChatPage: React.FC = () => {
                   <div className="text-center">
                     <Loader2 className="w-8 h-8 text-primary animate-spin mx-auto mb-2" />
                     <p className="text-sm text-muted">Refreshing preview...</p>
-                    <p className="text-xs text-muted mt-1">
-                      Cache busting in progress
-                    </p>
                   </div>
                 </div>
               )}
@@ -1783,27 +1736,29 @@ const ChatPage: React.FC = () => {
                 /* Preview Tab Content */
                 <>
                   {/* Preview iframe with enhanced refresh capabilities */}
-                  {previewUrl && isContainerOnline === true ? (
-                    <iframe
-                      ref={iframeRef}
-                      key={iframeKey} // Force remount when key changes
-                      src={cacheBustedPreviewUrl || previewUrl}
-                      className="w-full h-full absolute inset-0 z-10"
-                      title="Live Preview"
-                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                      onLoad={() => {
-                        setIsIframeLoading(false);
-                      }}
-                      onError={(e) => {
-                        console.error("❌ Iframe load error:", e);
-                        setIsIframeLoading(false);
-                        setError(
-                          "Failed to load preview. The deployment might not be ready yet."
-                        );
-                      }}
-                    />
-                  ) : isContainerOnline === false ? (
-                    <BlankApp projectId={projectId} />
+                  {previewUrl ? (
+                    isContainerOnline === false ? (
+                      <BlankApp projectId={projectId} />
+                    ) : (
+                      <iframe
+                        ref={iframeRef}
+                        key={iframeKey}
+                        src={previewUrl}
+                        className="w-full h-full absolute inset-0 z-10"
+                        title="Live Preview"
+                        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                        onLoad={() => {
+                          setIsIframeLoading(false);
+                        }}
+                        onError={(e) => {
+                          console.error("❌ Iframe load error:", e);
+                          setIsIframeLoading(false);
+                          setError(
+                            "Failed to load preview. The deployment might not be ready yet."
+                          );
+                        }}
+                      />
+                    )
                   ) : (
                     /* Preview not available message */
                     <div className="w-full h-full flex flex-col items-center justify-center bg-placeholder">

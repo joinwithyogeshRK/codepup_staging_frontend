@@ -75,17 +75,17 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
   const handleLike = async (): Promise<void> => {
     if (isLiking) return;
 
-    // This shouldn't happen since SignInButton handles the auth flow
     if (!isSignedIn) {
       return;
     }
 
     try {
       setIsLiking(true);
+      
+      // Check if token is valid
       const token = await getToken();
-
-      if (!user?.id) {
-        throw new Error("User not authenticated properly");
+      if (!token || !user?.id) {
+        throw new Error("Authentication required. Please sign in again.");
       }
 
       // Store original values for rollback
@@ -97,48 +97,93 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
       setLocalIsLiked(newLikeStatus);
       setLocalLikes((prev) => (localIsLiked ? prev - 1 : prev + 1));
 
-      // Call API to like the post
-      const response = await fetch(
-        `${import.meta.env.VITE_BASE_URL}/api/hackathon/${project.id}/like`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ clerkId: user.id }),
-        }
-      );
+      // Create AbortController for timeout handling
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
 
-      const result = await response.json();
+      // Call API to like the post with retry logic
+      let retryCount = 0;
+      const maxRetries = 2;
 
-      if (!response.ok) {
-        // Handle specific error cases
-        if (result.error === "You have already liked this post") {
-          // User already liked, just update UI to reflect that
-          setLocalIsLiked(true);
-          setLocalLikes(project.likes);
-        } else {
-          // Revert if API call fails
-          setLocalIsLiked(originalIsLiked);
-          setLocalLikes(originalLikes);
-          throw new Error(
-            result.error || `Failed to like project: ${response.status}`
+      while (retryCount <= maxRetries) {
+        try {
+          const response = await fetch(
+            `${import.meta.env.VITE_BASE_URL}/api/hackathon/${project.id}/like`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ clerkId: user.id }),
+              signal: controller.signal,
+            }
           );
-        }
-      } else {
-        // Update with actual server response
-        setLocalLikes(result.data.likes);
-        setLocalIsLiked(true);
 
-        // Update parent component
-        onLike(project.id, true);
+          clearTimeout(timeoutId);
+
+          if (!response.ok) {
+            // Handle specific error cases
+            const result = await response.json();
+            
+            if (result.error === "You have already liked this post") {
+              setLocalIsLiked(true);
+              setLocalLikes(project.likes);
+              return;
+            }
+
+            // Retry on server errors
+            if (response.status >= 500 && retryCount < maxRetries) {
+              retryCount++;
+              await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 500)); // Exponential backoff
+              continue;
+            }
+
+            // Revert if API call fails
+            setLocalIsLiked(originalIsLiked);
+            setLocalLikes(originalLikes);
+            throw new Error(result.error || `Failed to like project: ${response.status}`);
+          }
+
+          // Success - update with server response
+          const result = await response.json();
+          setLocalLikes(result.data.likes);
+          setLocalIsLiked(true);
+
+          // Update parent component
+          onLike(project.id, true);
+          return;
+
+        } catch (fetchError) {    //@ts-ignore
+          if (fetchError.name === 'AbortError') {
+            if (retryCount < maxRetries) {
+              retryCount++;
+              await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 500));
+              continue;
+            }
+            throw new Error("Request timeout. Please try again.");
+          }
+          
+          // Retry on network errors
+          if (retryCount < maxRetries) {
+            retryCount++;
+            await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 500));
+            continue;
+          }
+          
+          throw fetchError;
+        }
       }
+
     } catch (error) {
-      console.error("Error liking project:", error);
       // Revert optimistic update on error
       setLocalIsLiked(isLiked);
       setLocalLikes(project.likes);
+      
+       //@ts-ignore
+      if (error.message !== "Authentication required. Please sign in again.") {  //@ts-ignore
+        console.warn("Like action failed:", error.message);
+      }
     } finally {
       setIsLiking(false);
     }
@@ -156,12 +201,22 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
   // Generate consistent background colors based on project ID
 
   return (
-    <div className="relative group rounded-xl shadow-lg overflow-hidden aspect-video bg-gray-900">
+    <div 
+      className="relative group rounded-xl shadow-lg overflow-hidden bg-gray-900 cursor-pointer" 
+      style={{ aspectRatio: '4/3', minHeight: '320px' }}
+      onClick={() => navigate(`/project/${project.id}`)}
+    >
       {/* Iframe covering full background */}
       <iframe
         src={project.deployedLink}
         className="absolute inset-0 w-full h-full border-0"
         title={project.name}
+        style={{
+          transform: 'scale(0.75)',
+          transformOrigin: '0 0',
+          width: '133.33%',
+          height: '133.33%'
+        }}
       />
 
       {/* Overlay with details - hidden by default, visible on hover */}
@@ -225,29 +280,25 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
           )}
         </div>
 
-        {/* Bottom section with actions */}
-        <div className="flex items-center justify-between">
-          <a
-            href={project.deployedLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-white/90 text-slate-800 px-4 py-2 rounded-lg font-medium flex items-center hover:bg-white transition-colors"
-          >
-            <ExternalLink className="w-4 h-4 mr-2" />
-            Visit App
-          </a>
-
+        {/* Bottom section with like button only */}
+        <div className="flex items-center justify-end">
           <div className="flex items-center space-x-2">
             {!isSignedIn ? (
               <SignInButton mode="modal">
-                <button className="bg-white/20 backdrop-blur-sm rounded-lg p-2 flex items-center space-x-1 hover:bg-white/30 transition-colors">
+                <button 
+                  className="bg-white/20 backdrop-blur-sm rounded-lg p-2 flex items-center space-x-1 hover:bg-white/30 transition-colors"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <Heart className="w-4 h-4 text-white" />
                   <span className="text-sm">{localLikes}</span>
                 </button>
               </SignInButton>
             ) : (
               <button
-                onClick={handleLike}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleLike();
+                }}
                 disabled={isLiking}
                 className="bg-white/20 backdrop-blur-sm rounded-lg p-2 flex items-center space-x-1 hover:bg-white/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -259,13 +310,6 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
                 <span className="text-sm">{localLikes}</span>
               </button>
             )}
-
-            <button
-              onClick={() => navigate(`/project/${project.id}`)}
-              className="bg-white/20 backdrop-blur-sm rounded-lg p-2 hover:bg-white/30 transition-colors"
-            >
-              <Eye className="w-4 h-4" />
-            </button>
           </div>
         </div>
       </div>
@@ -337,56 +381,109 @@ const ProjectGallery: React.FC = () => {
     pageNum: number = 1,
     append: boolean = false
   ): Promise<void> => {
-    const token = await getToken();
     try {
       setLoading(true);
       setError(null);
 
-      const url = `${
-        import.meta.env.VITE_BASE_URL
-      }/api/hackathon?page=${pageNum}&limit=12`;
+      // Get token (optional for public route)
+      const token = await getToken();
 
-      const response = await fetch(url, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const url = `${import.meta.env.VITE_BASE_URL}/api/hackathon?page=${pageNum}&limit=12`;
 
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
+      // Retry logic for fetching projects
+      let retryCount = 0;
+      const maxRetries = 3;
 
-      const contentType = response.headers.get("content-type");
-      if (!contentType || !contentType.includes("application/json")) {
-        throw new Error("Server returned non-JSON response");
-      }
+      while (retryCount <= maxRetries) {
+        try {
+          // Create AbortController for timeout
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
 
-      const data: ApiResponse = await response.json();
+          // Build headers conditionally based on token availability
+          const headers: Record<string, string> = {
+            "Content-Type": "application/json",
+          };
+          
+          if (token) {
+            headers.Authorization = `Bearer ${token}`;
+          }
 
-      if (data.success && data.data) {
-        if (append) {
-          setProjects((prev) => [...prev, ...data.data]);
-          setFilteredProjects((prev) => [...prev, ...data.data]);
-        } else {
-          setProjects(data.data);
-          setFilteredProjects(data.data);
+          const response = await fetch(url, {
+            method: "GET",
+            headers,
+            signal: controller.signal,
+          });
+
+          clearTimeout(timeoutId);
+
+          if (!response.ok) {
+            // Retry on server errors
+            if (response.status >= 500 && retryCount < maxRetries) {
+              retryCount++;
+              await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 1000));
+              continue;
+            }
+            
+            if (response.status === 429) {
+              throw new Error("Too many requests. Please wait a moment and try again.");
+            }
+            
+            throw new Error(`Failed to load projects (${response.status})`);
+          }
+
+          const contentType = response.headers.get("content-type");
+          if (!contentType || !contentType.includes("application/json")) {
+            throw new Error("Invalid server response format");
+          }
+
+          const data: ApiResponse = await response.json();
+
+          if (data.success && data.data) {
+            if (append) {
+              setProjects((prev) => [...prev, ...data.data]);
+              setFilteredProjects((prev) => [...prev, ...data.data]);
+            } else {
+              setProjects(data.data);
+              setFilteredProjects(data.data);
+            }
+
+            // Check if there are more pages
+            if (data.pagination && data.data.length < data.pagination.limit) {
+              setHasMore(false);
+            } else {
+              setHasMore(data.data.length === 12);
+            }
+            return; // Success, exit retry loop
+          } else {
+            throw new Error(data.error || "Invalid response from server");
+          }
+
+        } catch (fetchError) {     //@ts-ignore
+          if (fetchError.name === 'AbortError') {
+            if (retryCount < maxRetries) {
+              retryCount++;
+              await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 1000));
+              continue;
+            }
+            throw new Error("Request timeout. Please check your connection.");
+          }
+
+           //@ts-ignore
+          if (retryCount < maxRetries && !fetchError.message.includes("429")) {
+            retryCount++;
+            await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 1000));
+            continue;
+          }
+
+          throw fetchError;
         }
-
-        // Check if there are more pages
-        if (data.pagination && data.data.length < data.pagination.limit) {
-          setHasMore(false);
-        } else {
-          setHasMore(data.data.length === 12);
-        }
-      } else {
-        throw new Error(data.error || "Failed to fetch projects");
       }
+
     } catch (err) {
-      console.error("Failed to fetch projects:", err);
+      console.warn("Failed to fetch projects:", err);
 
-      let errorMessage = "Failed to fetch projects";
+      let errorMessage = "Failed to load projects. Please try again.";
       if (err instanceof Error) {
         errorMessage = err.message;
       }
@@ -494,7 +591,6 @@ const ProjectGallery: React.FC = () => {
     fetchProjects(nextPage, true);
   };
 
-  const totalLikes = projects.reduce((sum, project) => sum + project.likes, 0);
 
   if (loading && projects.length === 0) {
     return (
@@ -513,11 +609,11 @@ const ProjectGallery: React.FC = () => {
       <div className="max-w-7xl mx-auto mb-8">
         <div className="flex items-center justify-between mb-8">
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => navigate("/")}
             className="flex items-center text-slate-600 hover:text-slate-800 transition-colors"
           >
             <ArrowLeft className="w-5 h-5 mr-2" />
-            <span className="font-medium">Back</span>
+            <span className="font-medium">Back to Home</span>
           </button>
 
           <div className="flex items-center space-x-4">
@@ -548,17 +644,6 @@ const ProjectGallery: React.FC = () => {
             creators
           </p>
 
-          {/* Stats */}
-          <div className="flex items-center justify-center space-x-8 text-sm text-slate-500">
-            <div className="flex items-center">
-              <div className="w-2 h-2 bg-emerald-500 rounded-full mr-2"></div>
-              <span>{projects.length} projects submitted</span>
-            </div>
-            <div className="flex items-center">
-              <Heart className="w-4 h-4 text-red-500 mr-2" />
-              <span>{totalLikes} total likes</span>
-            </div>
-          </div>
         </div>
 
         {/* Search and Filter Bar */}
