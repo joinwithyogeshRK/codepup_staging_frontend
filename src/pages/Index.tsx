@@ -42,6 +42,9 @@ import {
   Image as ImageIcon,
   X,
   Trophy,
+  GalleryThumbnails,
+  GalleryHorizontal,
+  GalleryHorizontalIcon,
 } from "lucide-react";
 import SupabaseConfigForm from "./form"; // Import the form component
 import ImageUploadSection from "@/components/Image-upload-compoent";
@@ -2141,6 +2144,16 @@ const Index = () => {
               </motion.div>
             )}
           </SignedIn>
+
+          {/* Gallery link - visible to all users */}
+          <Link
+            to="/gallery"
+            className="hidden md:flex items-center gap-2 px-3 py-2 rounded-lg text-slate-800 hover:bg-slate-100 transition-colors"
+            title="gallery"
+          >
+            <GalleryHorizontalIcon className="w-5 h-5 text-blue-600" />
+            <span className="font-medium">Gallery</span>
+          </Link>
 
           <SignedOut>
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>

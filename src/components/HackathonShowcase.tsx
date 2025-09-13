@@ -89,27 +89,27 @@ const HackathonShowcase: React.FC = () => {
     "B2B-Apps",
     "eCommerce",
     "Internal-Tools",
-    "other",
+    "other"
   ];
 
   // Function to convert backend tag format to display format
   const formatTagForDisplay = (tag: string): string => {
     const tagMap: Record<string, string> = {
-      Portfolio: "Portfolio",
-      Gamest: "Games",
-      Productivity: "Productivity",
-      Travel: "Travel",
+      "Portfolio": "Portfolio",
+      "Gamest": "Games",
+      "Productivity": "Productivity",
+      "Travel": "Travel",
       "UI-Component": "UI Component",
-      Fitness: "Fitness",
-      devtools: "Developer Tools",
-      AI: "AI",
-      social: "Social",
-      Finance: "Finance",
-      Dashboards: "Dashboards",
+      "Fitness": "Fitness",
+      "devtools": "Developer Tools",
+      "AI": "AI",
+      "social": "Social",
+      "Finance": "Finance",
+      "Dashboards": "Dashboards",
       "B2B-Apps": "B2B Apps",
-      eCommerce: "E-Commerce",
+      "eCommerce": "E-Commerce",
       "Internal-Tools": "Internal Tools",
-      other: "Other",
+      "other": "Other",
     };
     return (
       tagMap[tag] ||
