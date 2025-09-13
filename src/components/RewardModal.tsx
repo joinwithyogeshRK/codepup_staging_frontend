@@ -23,8 +23,6 @@ const RewardModal: React.FC<RewardModalProps> = ({ message, onClose }) => {
         </button>
 
         <div className="mt-2 text-center space-y-4">
-
-
           {/* Main message */}
           <div className="text-xl text-slate-900 font-medium leading-relaxed">
             {message}
