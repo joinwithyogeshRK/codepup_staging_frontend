@@ -545,7 +545,7 @@ const ChatPage: React.FC = () => {
   // Force iframe refresh when modification completes
   useEffect(() => {
     if (!isStreamingModification && streamingData?.type === "complete") {
-      setIframeKey(prev => prev + 1);
+      setIframeKey((prev) => prev + 1);
     }
   }, [isStreamingModification, streamingData?.type]);
 
@@ -1463,7 +1463,7 @@ const ChatPage: React.FC = () => {
                     }`}
                     title="Send message"
                   >
-                    {(isLoading || isWorkflowActive || isModifying) ? (
+                    {isLoading || isWorkflowActive || isModifying ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <Send className="w-4 h-4" />
@@ -1613,7 +1613,12 @@ const ChatPage: React.FC = () => {
                       className="flex items-center justify-center w-8 h-8 text-primary hover:text-primary-dark transition-colors rounded-md hover:bg-primary-subtle"
                       title="Open in new tab"
                     >
-                      <ExternalLink className="w-5 h-5 text-primary hover:scale-105 transition-transform duration-200" />
+                      <ExternalLink
+                        className="w-5 h-5 text-primary hover:scale-105 transition-transform duration-200"
+                        onClick={() =>
+                          amplitude.track("Open in New Tab clicked")
+                        }
+                      />
                     </a>
                   </div>
                 )}
