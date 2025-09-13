@@ -423,16 +423,32 @@ export const useChatPageLogic = (
       assets: File[] = []
     ) => {
       if (!projectId || !modificationPrompt.trim()) return;
-
+  
       // Credits: refresh/authorize before modification
       fetchCredits();
-
+  
       setIsModifying(true);
       setIsStreamingModification(true);
       setStreamingData(null);
       setError("");
-
+  
+      // Optional: Set up timeout warning at 8 minutes
+      let timeoutWarningShown = false;
+      const warningTimer = setTimeout(() => {
+        if (!timeoutWarningShown && (isStreamingModification || isModifying)) {
+          timeoutWarningShown = true;
+          const warningMessage: Message = {
+            id: `timeout-warning-${Date.now()}`,
+            content: "⚠️ **Processing is taking longer than usual**\n\nYour modification is still being processed, but it may timeout in 2 minutes. Large modifications can take some time.",
+            type: "assistant",
+            timestamp: new Date(),
+          };
+          setMessages((prev) => [...prev, warningMessage]);
+        }
+      }, 8 * 60 * 1000); // 8 minutes
+  
       try {
+        
         // Create FormData to handle both text and files
         const formData = new FormData();
         formData.append("prompt", modificationPrompt);
@@ -442,7 +458,7 @@ export const useChatPageLogic = (
         if (clerkId) {
           formData.append("clerkId", clerkId);
         }
-
+  
         // Determine which endpoint to use and add appropriate files
         let apiEndpoint = `${baseUrl}/api/modify/stream`;
         if (uploadMode === "assets" && assets && assets.length > 0) {
@@ -451,17 +467,13 @@ export const useChatPageLogic = (
           assets.forEach((asset) => {
             formData.append("assets", asset);
           });
-        } else if (
-          (uploadMode === "images" || uploadMode === "docs") &&
-          images &&
-          images.length > 0
-        ) {
+        } else if ((uploadMode === "images" || uploadMode === "docs") && images && images.length > 0) {
           // Use regular image endpoint for both images and docs
           images.forEach((image) => {
             formData.append("images", image);
           });
         }
-
+  
         const token = await getToken();
         const response = await fetch(apiEndpoint, {
           method: "POST",
@@ -470,27 +482,27 @@ export const useChatPageLogic = (
           },
           body: formData,
         });
-
+  
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }
-
+  
         const reader = response.body?.getReader();
         if (!reader) {
           throw new Error("No response body");
         }
-
+  
         const decoder = new TextDecoder();
         let buffer = "";
-
+  
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-
+  
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
           buffer = lines.pop() || "";
-
+  
           for (const line of lines) {
             if (
               line.startsWith("event: ") &&
@@ -498,22 +510,23 @@ export const useChatPageLogic = (
             ) {
               const eventType = line.slice(7).trim();
               const dataLine = lines[lines.indexOf(line) + 1];
-
+  
               try {
                 const eventData = JSON.parse(dataLine.slice(6));
-
+  
                 // Update streaming data for display
                 setStreamingData({
                   type: eventType,
                   ...eventData,
                   timestamp: new Date().toISOString(),
                 });
-
+  
                 // Handle different event types
                 if (eventType === "personality_response") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-
+                  clearTimeout(warningTimer);
+                  
                   // Add personality response message to chat
                   const personalityMessage: Message = {
                     id: `personality-${Date.now()}`,
@@ -522,10 +535,12 @@ export const useChatPageLogic = (
                     timestamp: new Date(),
                   };
                   setMessages((prev) => [...prev, personalityMessage]);
+                  
                 } else if (eventType === "clarification") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-
+                  clearTimeout(warningTimer);
+                  
                   // Add clarification message to chat
                   const clarificationMessage: Message = {
                     id: `clarification-${Date.now()}`,
@@ -534,10 +549,12 @@ export const useChatPageLogic = (
                     timestamp: new Date(),
                   };
                   setMessages((prev) => [...prev, clarificationMessage]);
+                  
                 } else if (eventType === "conversation_response") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-
+                  clearTimeout(warningTimer);
+                  
                   // Add conversation response message to chat
                   const conversationMessage: Message = {
                     id: `conversation-${Date.now()}`,
@@ -546,10 +563,12 @@ export const useChatPageLogic = (
                     timestamp: new Date(),
                   };
                   setMessages((prev) => [...prev, conversationMessage]);
+                  
                 } else if (eventType === "multiple_changes") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-
+                  clearTimeout(warningTimer);
+                  
                   // Add multiple changes guidance message to chat
                   const guidanceMessage: Message = {
                     id: `guidance-${Date.now()}`,
@@ -558,11 +577,23 @@ export const useChatPageLogic = (
                     timestamp: new Date(),
                   };
                   setMessages((prev) => [...prev, guidanceMessage]);
+                  
                 } else if (eventType === "complete") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-                  // Do NOT update preview URL from stream; we will refetch project
-
+                  clearTimeout(warningTimer);
+  
+                  // Update preview URL if new one is provided - THIS IS KEY FOR NEW DEPLOYMENT URL
+                  if (
+                    eventData.data?.newDeploymentUrl ||
+                    eventData.data?.previewUrl
+                  ) {
+                    const newUrl =
+                      eventData.data.newDeploymentUrl ||
+                      eventData.data.previewUrl;
+                    setPreviewUrl(newUrl);
+                  }
+  
                   // Use the LLM-generated completion message if available, otherwise fallback to detailed message
                   let completionContent;
                   if (eventData.data?.completionMessage) {
@@ -581,7 +612,7 @@ export const useChatPageLogic = (
                       eventData.data?.totalAddedFiles || 0
                     }`;
                   }
-
+  
                   const successMessage: Message = {
                     id: `mod-success-${Date.now()}`,
                     content: completionContent,
@@ -589,16 +620,40 @@ export const useChatPageLogic = (
                     timestamp: new Date(),
                   };
                   setMessages((prev) => [...prev, successMessage]);
-
-                  // Refresh credits and reload project after successful modification
+  
+                  // Refresh credits after successful modification
                   fetchCredits();
-                  if (projectId) {
-                    loadProject(projectId);
-                  }
+                  
                 } else if (eventType === "error") {
                   setIsStreamingModification(false);
                   setIsModifying(false);
-                  setError(eventData.error || "Modification failed");
+                  clearTimeout(warningTimer);
+                  
+                  // Check if it's a timeout error and handle accordingly
+                  if (eventData.timeout) {
+                    setError("⏰ Maximum timeout reached (10 minutes). Please try again with a smaller modification or break it into parts.");
+                    
+                    // Add timeout error message to chat
+                    const timeoutMessage: Message = {
+                      id: `timeout-error-${Date.now()}`,
+                      content: "⏰ **Timeout Error**\n\nDue to High Demand Our Servers are busy right now please try after few minutes.",
+                      type: "assistant",
+                      timestamp: new Date(),
+                    };
+                    setMessages((prev) => [...prev, timeoutMessage]);
+                  } else {
+                    setError(eventData.error || "Modification failed");
+                    
+                    // Add regular error message to chat for non-timeout errors
+                    const errorMessage: Message = {
+                      id: `error-${Date.now()}`,
+                      content: `❌ **Error**: ${eventData.error || "Modification failed"}`,
+                      type: "assistant", 
+                      timestamp: new Date(),
+                    };
+                    setMessages((prev) => [...prev, errorMessage]);
+                  }
+                  
                   // Refresh credits after failed modification
                   fetchCredits();
                 }
@@ -608,12 +663,60 @@ export const useChatPageLogic = (
             }
           }
         }
-      } catch (error) {
+      } catch (error: unknown) {
         console.error("❌ Streaming modification failed:", error);
-        setError("Failed to apply modification");
+        clearTimeout(warningTimer);
+        
+        // Properly type check the error
+        if (error instanceof Error) {
+          // Check if it's a network timeout or connection issue
+          if (error.message.includes('timeout')) {
+            setError("⏰ Connection timeout. Please check your internet connection and try again.");
+            
+            const networkTimeoutMessage: Message = {
+              id: `network-timeout-${Date.now()}`,
+              content: "⏰ **Connection Timeout**\n\nLost connection to the server. Please check your internet connection and try again.",
+              type: "assistant",
+              timestamp: new Date(),
+            };
+            setMessages((prev) => [...prev, networkTimeoutMessage]);
+          } else {
+            setError("Failed to apply modification");
+            
+            const generalErrorMessage: Message = {
+              id: `general-error-${Date.now()}`,
+              content: `❌ **Connection Error**: Failed to apply modification. ${error.message}. Please try again.`,
+              type: "assistant",
+              timestamp: new Date(),
+            };
+            setMessages((prev) => [...prev, generalErrorMessage]);
+          }
+        } else if (typeof error === 'string') {
+          // Handle string errors
+          setError(error);
+          
+          const stringErrorMessage: Message = {
+            id: `string-error-${Date.now()}`,
+            content: `❌ **Error**: ${error}`,
+            type: "assistant",
+            timestamp: new Date(),
+          };
+          setMessages((prev) => [...prev, stringErrorMessage]);
+        } else {
+          // Handle unknown error types
+          setError("Failed to apply modification");
+          
+          const unknownErrorMessage: Message = {
+            id: `unknown-error-${Date.now()}`,
+            content: `❌ **Unknown Error**: An unexpected error occurred. Please try again.`,
+            type: "assistant",
+            timestamp: new Date(),
+          };
+          setMessages((prev) => [...prev, unknownErrorMessage]);
+        }
+        
         setIsStreamingModification(false);
         setIsModifying(false);
-        // Refresh credits after modification failure
         fetchCredits();
       }
     },
@@ -623,7 +726,7 @@ export const useChatPageLogic = (
       getCurrentUserId,
       previewUrl,
       clerkId,
-      uploadMode, // Added uploadMode dependency
+      uploadMode,
       setIsModifying,
       setIsStreamingModification,
       setStreamingData,
@@ -631,6 +734,8 @@ export const useChatPageLogic = (
       setPreviewUrl,
       setMessages,
       fetchCredits,
+      isStreamingModification,
+      isModifying,
     ]
   );
   // ENHANCED: Add function to control code stream visibility
