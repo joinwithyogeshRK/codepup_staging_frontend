@@ -1525,7 +1525,8 @@ const Index = () => {
             try {
               const token = await getToken();
               userResponse = await axios.get<DbUser>(
-                `${BASE_URL}/api/users/${clerkUser.id}`,
+                // NOT MANDATORY.
+                `${BASE_URL}/api/users/clerk/${clerkUser.id}`,
                 {
                   headers: {
                     Authorization: `Bearer ${token}`,
