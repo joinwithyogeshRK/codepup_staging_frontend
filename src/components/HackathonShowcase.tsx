@@ -169,34 +169,7 @@ const HackathonShowcase: React.FC = () => {
 
   // Fetch available tags
   const fetchTags = async (): Promise<void> => {
-    try {
-      console.log(
-        "Fetching tags from:",
-        `${import.meta.env.VITE_BASE_URL}/api/hackathon/tags`
-      );
-      const response = await fetch(
-        `${import.meta.env.VITE_BASE_URL}/api/hackathon/tags`
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
-      console.log("Tags API response:", data);
-
-      if (data.success && Array.isArray(data.data)) {
-        setAvailableTags(data.data);
-        console.log("Tags loaded successfully:", data.data);
-      } else {
-        console.log("Invalid tags response, using fallback");
-        setAvailableTags(fallbackTags);
-      }
-    } catch (error) {
-      console.error("Error fetching tags:", error);
-      console.log("Using fallback tags due to error");
       setAvailableTags(fallbackTags);
-    }
   };
 
   // Fetch user post count

@@ -1243,9 +1243,7 @@ const Index = () => {
         // Create project with selected type and scope
         const projectData = {
           userId: dbUser.id,
-          name: `${
-            projectType === "frontend" ? "Frontend" : "Full-Stack"
-          } Project ${new Date().toLocaleDateString()}`,
+          name: `frontend-project`,
           description: "", // Empty description initially
           scope: projectType,
           status: "pending",
