@@ -75,39 +75,41 @@ const HackathonShowcase: React.FC = () => {
   const [projectId, setProjectId] = useState<number>();
   // Fallback tags in case API fails - must match backend format
   const fallbackTags = [
-    "web-development",
-    "mobile-development",
-    "ai-ml",
-    "blockchain",
-    "game-development",
-    "data-science",
+    "Portfolio",
+    "Gamest",
+    "Productivity",
+    "Travel",
+    "UI-Component",
+    "Fitness",
     "devtools",
-    "productivity",
+    "AI",
     "social",
-    "education",
-    "health-fitness",
-    "finance",
-    "entertainment",
-    "other",
+    "Finance",
+    "Dashboards",
+    "B2B-Apps",
+    "eCommerce",
+    "Internal-Tools",
+    "other"
   ];
 
   // Function to convert backend tag format to display format
   const formatTagForDisplay = (tag: string): string => {
     const tagMap: Record<string, string> = {
-      "web-development": "Web Development",
-      "mobile-development": "Mobile Development",
-      "ai-ml": "AI/ML",
-      blockchain: "Blockchain",
-      "game-development": "Game Development",
-      "data-science": "Data Science",
-      devtools: "Developer Tool",
-      productivity: "Productivity",
-      social: "Social",
-      education: "Education",
-      "health-fitness": "Health & Fitness",
-      finance: "Finance",
-      entertainment: "Entertainment",
-      other: "Other",
+      "Portfolio": "Portfolio",
+      "Gamest": "Games",
+      "Productivity": "Productivity",
+      "Travel": "Travel",
+      "UI-Component": "UI Component",
+      "Fitness": "Fitness",
+      "devtools": "Developer Tools",
+      "AI": "AI",
+      "social": "Social",
+      "Finance": "Finance",
+      "Dashboards": "Dashboards",
+      "B2B-Apps": "B2B Apps",
+      "eCommerce": "E-Commerce",
+      "Internal-Tools": "Internal Tools",
+      "other": "Other",
     };
     return (
       tagMap[tag] ||

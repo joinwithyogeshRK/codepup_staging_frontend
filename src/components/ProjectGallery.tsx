@@ -59,10 +59,11 @@ interface ProjectCardProps {
   isLiked?: boolean;
 }
 
-const ProjectCard: React.FC<ProjectCardProps> = ({
+const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: string) => string }> = ({
   project,
   onLike,
   isLiked = false,
+  formatTagForDisplay,
 }) => {
   const [localLikes, setLocalLikes] = useState<number>(project.likes);
   const [localIsLiked, setLocalIsLiked] = useState<boolean>(isLiked);
@@ -172,7 +173,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
             {project.tags && (
               <span className="bg-emerald-500 text-white px-2 py-1 rounded-full text-xs font-medium ml-2 flex items-center">
                 <Tag className="w-3 h-3 mr-1" />
-                {project.tags}
+                {formatTagForDisplay(project.tags)}
               </span>
             )}
           </div>
@@ -285,6 +286,53 @@ const ProjectGallery: React.FC = () => {
   const [likedProjects, setLikedProjects] = useState<Set<number>>(new Set());
   const navigate = useNavigate();
   const { getToken } = useAuth();
+
+  // Fallback tags in case API fails - must match backend format
+  const fallbackTags = [
+    "Portfolio",
+    "Gamest",
+    "Productivity",
+    "Travel",
+    "UI-Component",
+    "Fitness",
+    "devtools",
+    "AI",
+    "social",
+    "Finance",
+    "Dashboards",
+    "B2B-Apps",
+    "eCommerce",
+    "Internal-Tools",
+    "other"
+  ];
+
+  // Function to convert backend tag format to display format
+  const formatTagForDisplay = (tag: string): string => {
+    const tagMap: Record<string, string> = {
+      "Portfolio": "Portfolio",
+      "Gamest": "Games",
+      "Productivity": "Productivity",
+      "Travel": "Travel",
+      "UI-Component": "UI Component",
+      "Fitness": "Fitness",
+      "devtools": "Developer Tools",
+      "AI": "AI",
+      "social": "Social",
+      "Finance": "Finance",
+      "Dashboards": "Dashboards",
+      "B2B-Apps": "B2B Apps",
+      "eCommerce": "E-Commerce",
+      "Internal-Tools": "Internal Tools",
+      "other": "Other",
+    };
+    return (
+      tagMap[tag] ||
+      tag
+        .split("-")
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ")
+    );
+  };
   const fetchProjects = async (
     pageNum: number = 1,
     append: boolean = false
@@ -358,15 +406,29 @@ const ProjectGallery: React.FC = () => {
   // Fetch available tags
   const fetchTags = async (): Promise<void> => {
     try {
+      console.log("Fetching tags from:", `${import.meta.env.VITE_BASE_URL}/api/hackathon/tags`);
       const response = await fetch(
         `${import.meta.env.VITE_BASE_URL}/api/hackathon/tags`
       );
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
       const data = await response.json();
-      if (data.success) {
+      console.log("Tags API response:", data);
+
+      if (data.success && Array.isArray(data.data)) {
         setAvailableTags(data.data);
+        console.log("Tags loaded successfully:", data.data);
+      } else {
+        console.log("Invalid tags response, using fallback");
+        setAvailableTags(fallbackTags);
       }
     } catch (error) {
       console.error("Error fetching tags:", error);
+      console.log("Using fallback tags due to error");
+      setAvailableTags(fallbackTags);
     }
   };
 
@@ -528,12 +590,7 @@ const ProjectGallery: React.FC = () => {
                 <option value="">All Tags</option>
                 {availableTags.map((tag) => (
                   <option key={tag} value={tag}>
-                    {tag
-                      .split("-")
-                      .map(
-                        (word) => word.charAt(0).toUpperCase() + word.slice(1)
-                      )
-                      .join(" ")}
+                    {formatTagForDisplay(tag)}
                   </option>
                 ))}
               </select>
@@ -595,6 +652,7 @@ const ProjectGallery: React.FC = () => {
                   project={project}
                   onLike={handleLike}
                   isLiked={likedProjects.has(project.id)}
+                  formatTagForDisplay={formatTagForDisplay}
                 />
               ))}
             </div>
