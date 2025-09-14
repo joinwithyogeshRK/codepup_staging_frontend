@@ -9,6 +9,7 @@ import HackathonShowcase from "./components/HackathonShowcase";
 import ProjectGallery from "./components/ProjectGallery";
 import IndividualPost from "./components/HackathonPost";
 import UserDashboard from "./components/UserDashboard";
+import HackathonOverComponent from "./pages/HackathonCompletionPage";
 
 function App() {
   return (
@@ -19,7 +20,7 @@ function App() {
           <Route path="/chatPage" element={<ChatPage />} />
           {/* <Route path="/hackathon" element={<Hackathon />} /> */}
 
-          <Route path="/hackathon" element={<HackathonShowcase />} />
+          <Route path="/hackathon" element={<HackathonOverComponent/>} />
           <Route path="/submit" element={<HackathonShowcase />} />
           <Route path="/gallery" element={<ProjectGallery />} />
           <Route path="/project/:id" element={<IndividualPost />} />
