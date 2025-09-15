@@ -123,7 +123,7 @@ const HackathonShowcase: React.FC = () => {
   // Fallback tags in case API fails - must match backend format
   const fallbackTags = [
     "Portfolio",
-    "Gamest",
+    "Games",
     "Productivity",
     "Travel",
     "UI-Component",

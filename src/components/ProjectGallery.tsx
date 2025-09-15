@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Home,
   LayoutGrid,
   Grid3X3,
@@ -32,6 +35,7 @@ interface HackathonPost {
   linkedinPostUrl?: string;
   twitterPostUrl?: string;
   tags: string;
+  featuredFlag?: number;
   userName?: string;
   user?: {
     id: number;
@@ -59,12 +63,9 @@ interface ProjectCardProps {
   isLiked?: boolean;
 }
 
-const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: string) => string }> = ({
-  project,
-  onLike,
-  isLiked = false,
-  formatTagForDisplay,
-}) => {
+const ProjectCard: React.FC<
+  ProjectCardProps & { formatTagForDisplay: (tag: string) => string }
+> = ({ project, onLike, isLiked = false, formatTagForDisplay }) => {
   const [localLikes, setLocalLikes] = useState<number>(project.likes);
   const [localIsLiked, setLocalIsLiked] = useState<boolean>(isLiked);
   const [isLiking, setIsLiking] = useState<boolean>(false);
@@ -81,7 +82,7 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
 
     try {
       setIsLiking(true);
-      
+
       // Check if token is valid
       const token = await getToken();
       if (!token || !user?.id) {
@@ -125,7 +126,7 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
           if (!response.ok) {
             // Handle specific error cases
             const result = await response.json();
-            
+
             if (result.error === "You have already liked this post") {
               setLocalIsLiked(true);
               setLocalLikes(project.likes);
@@ -135,14 +136,18 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
             // Retry on server errors
             if (response.status >= 500 && retryCount < maxRetries) {
               retryCount++;
-              await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 500)); // Exponential backoff
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.pow(2, retryCount) * 500)
+              ); // Exponential backoff
               continue;
             }
 
             // Revert if API call fails
             setLocalIsLiked(originalIsLiked);
             setLocalLikes(originalLikes);
-            throw new Error(result.error || `Failed to like project: ${response.status}`);
+            throw new Error(
+              result.error || `Failed to like project: ${response.status}`
+            );
           }
 
           // Success - update with server response
@@ -153,35 +158,39 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
           // Update parent component
           onLike(project.id, true);
           return;
-
-        } catch (fetchError) {    //@ts-ignore
-          if (fetchError.name === 'AbortError') {
+        } catch (fetchError) {
+          //@ts-ignore
+          if (fetchError.name === "AbortError") {
             if (retryCount < maxRetries) {
               retryCount++;
-              await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 500));
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.pow(2, retryCount) * 500)
+              );
               continue;
             }
             throw new Error("Request timeout. Please try again.");
           }
-          
+
           // Retry on network errors
           if (retryCount < maxRetries) {
             retryCount++;
-            await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 500));
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.pow(2, retryCount) * 500)
+            );
             continue;
           }
-          
+
           throw fetchError;
         }
       }
-
     } catch (error) {
       // Revert optimistic update on error
       setLocalIsLiked(isLiked);
       setLocalLikes(project.likes);
-      
-       //@ts-ignore
-      if (error.message !== "Authentication required. Please sign in again.") {  //@ts-ignore
+
+      //@ts-ignore
+      if (error.message !== "Authentication required. Please sign in again.") {
+        //@ts-ignore
         console.warn("Like action failed:", error.message);
       }
     } finally {
@@ -201,9 +210,9 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
   // Generate consistent background colors based on project ID
 
   return (
-    <div 
-      className="relative group rounded-xl shadow-lg overflow-hidden bg-gray-900 cursor-pointer" 
-      style={{ aspectRatio: '4/3', minHeight: '320px' }}
+    <div
+      className="relative group rounded-xl shadow-lg overflow-hidden bg-gray-900 cursor-pointer"
+      style={{ aspectRatio: "4/3", minHeight: "320px" }}
       onClick={() => navigate(`/project/${project.id}`)}
     >
       {/* Iframe covering full background */}
@@ -212,10 +221,10 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
         className="absolute inset-0 w-full h-full border-0"
         title={project.name}
         style={{
-          transform: 'scale(0.75)',
-          transformOrigin: '0 0',
-          width: '133.33%',
-          height: '133.33%'
+          transform: "scale(0.75)",
+          transformOrigin: "0 0",
+          width: "133.33%",
+          height: "133.33%",
         }}
       />
 
@@ -285,7 +294,7 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
           <div className="flex items-center space-x-2">
             {!isSignedIn ? (
               <SignInButton mode="modal">
-                <button 
+                <button
                   className="bg-white/20 backdrop-blur-sm rounded-lg p-2 flex items-center space-x-1 hover:bg-white/30 transition-colors"
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -320,21 +329,24 @@ const ProjectCard: React.FC<ProjectCardProps & { formatTagForDisplay: (tag: stri
 const ProjectGallery: React.FC = () => {
   const [projects, setProjects] = useState<HackathonPost[]>([]);
   const [filteredProjects, setFilteredProjects] = useState<HackathonPost[]>([]);
+  const [featuredProjects, setFeaturedProjects] = useState<HackathonPost[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [selectedTag, setSelectedTag] = useState<string>("");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [availableTags, setAvailableTags] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<number>(1);
   const [hasMore, setHasMore] = useState<boolean>(true);
   const [likedProjects, setLikedProjects] = useState<Set<number>>(new Set());
+  const [carouselScrollRef, setCarouselScrollRef] =
+    useState<HTMLDivElement | null>(null);
   const navigate = useNavigate();
   const { getToken } = useAuth();
 
   // Fallback tags in case API fails - must match backend format
   const fallbackTags = [
     "Portfolio",
-    "Gamest",
+    "Games",
     "Productivity",
     "Travel",
     "UI-Component",
@@ -347,27 +359,27 @@ const ProjectGallery: React.FC = () => {
     "B2B-Apps",
     "eCommerce",
     "Internal-Tools",
-    "other"
+    "other",
   ];
 
   // Function to convert backend tag format to display format
   const formatTagForDisplay = (tag: string): string => {
     const tagMap: Record<string, string> = {
-      "Portfolio": "Portfolio",
-      "Gamest": "Games",
-      "Productivity": "Productivity",
-      "Travel": "Travel",
+      Portfolio: "Portfolio",
+      Gamest: "Games",
+      Productivity: "Productivity",
+      Travel: "Travel",
       "UI-Component": "UI Component",
-      "Fitness": "Fitness",
-      "devtools": "Developer Tools",
-      "AI": "AI",
-      "social": "Social",
-      "Finance": "Finance",
-      "Dashboards": "Dashboards",
+      Fitness: "Fitness",
+      devtools: "Developer Tools",
+      AI: "AI",
+      social: "Social",
+      Finance: "Finance",
+      Dashboards: "Dashboards",
       "B2B-Apps": "B2B Apps",
-      "eCommerce": "E-Commerce",
+      eCommerce: "E-Commerce",
       "Internal-Tools": "Internal Tools",
-      "other": "Other",
+      other: "Other",
     };
     return (
       tagMap[tag] ||
@@ -388,7 +400,9 @@ const ProjectGallery: React.FC = () => {
       // Get token (optional for public route)
       const token = await getToken();
 
-      const url = `${import.meta.env.VITE_BASE_URL}/api/hackathon?page=${pageNum}&limit=12`;
+      const url = `${
+        import.meta.env.VITE_BASE_URL
+      }/api/hackathon?page=${pageNum}&limit=12`;
 
       // Retry logic for fetching projects
       let retryCount = 0;
@@ -404,7 +418,7 @@ const ProjectGallery: React.FC = () => {
           const headers: Record<string, string> = {
             "Content-Type": "application/json",
           };
-          
+
           if (token) {
             headers.Authorization = `Bearer ${token}`;
           }
@@ -421,14 +435,18 @@ const ProjectGallery: React.FC = () => {
             // Retry on server errors
             if (response.status >= 500 && retryCount < maxRetries) {
               retryCount++;
-              await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 1000));
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.pow(2, retryCount) * 1000)
+              );
               continue;
             }
-            
+
             if (response.status === 429) {
-              throw new Error("Too many requests. Please wait a moment and try again.");
+              throw new Error(
+                "Too many requests. Please wait a moment and try again."
+              );
             }
-            
+
             throw new Error(`Failed to load projects (${response.status})`);
           }
 
@@ -458,28 +476,31 @@ const ProjectGallery: React.FC = () => {
           } else {
             throw new Error(data.error || "Invalid response from server");
           }
-
-        } catch (fetchError) {     //@ts-ignore
-          if (fetchError.name === 'AbortError') {
+        } catch (fetchError) {
+          //@ts-ignore
+          if (fetchError.name === "AbortError") {
             if (retryCount < maxRetries) {
               retryCount++;
-              await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 1000));
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.pow(2, retryCount) * 1000)
+              );
               continue;
             }
             throw new Error("Request timeout. Please check your connection.");
           }
 
-           //@ts-ignore
+          //@ts-ignore
           if (retryCount < maxRetries && !fetchError.message.includes("429")) {
             retryCount++;
-            await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 1000));
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.pow(2, retryCount) * 1000)
+            );
             continue;
           }
 
           throw fetchError;
         }
       }
-
     } catch (err) {
       console.warn("Failed to fetch projects:", err);
 
@@ -502,14 +523,21 @@ const ProjectGallery: React.FC = () => {
 
   // Fetch available tags
   const fetchTags = async (): Promise<void> => {
-          setAvailableTags(fallbackTags);  
+    setAvailableTags(fallbackTags);
   };
 
-  // Filter projects based on search query and selected tag
+  // Filter projects based on search query and selected tags
   useEffect(() => {
     let filtered = projects;
+    let featured: HackathonPost[] = [];
 
-    // Apply search filter
+    // Featured projects: Show all projects with featuredFlag === 1 (no filtering applied)
+    featured = projects.filter((project) => project.featuredFlag === 1);
+
+    // All Projects section: Apply filters and exclude featured projects to avoid duplicates
+    filtered = projects.filter((project) => project.featuredFlag !== 1);
+
+    // Apply search filter to All Projects only
     if (searchQuery.trim()) {
       filtered = filtered.filter(
         (project) =>
@@ -528,13 +556,16 @@ const ProjectGallery: React.FC = () => {
       );
     }
 
-    // Apply tag filter
-    if (selectedTag) {
-      filtered = filtered.filter((project) => project.tags === selectedTag);
+    // Apply tag filter to All Projects only
+    if (selectedTags.length > 0) {
+      filtered = filtered.filter((project) =>
+        selectedTags.includes(project.tags)
+      );
     }
 
+    setFeaturedProjects(featured);
     setFilteredProjects(filtered);
-  }, [searchQuery, selectedTag, projects]);
+  }, [searchQuery, selectedTags, projects]);
 
   const handleLike = (projectId: number, isLiked: boolean): void => {
     // Update local state to reflect the like
@@ -567,6 +598,38 @@ const ProjectGallery: React.FC = () => {
     fetchProjects(nextPage, true);
   };
 
+  const handleTagToggle = (tag: string): void => {
+    setSelectedTags((prev) => {
+      if (prev.includes(tag)) {
+        return prev.filter((t) => t !== tag);
+      } else {
+        return [...prev, tag];
+      }
+    });
+  };
+
+  const clearAllTags = (): void => {
+    setSelectedTags([]);
+  };
+
+  const scrollCarousel = (direction: "left" | "right"): void => {
+    if (carouselScrollRef) {
+      const scrollAmount = 344; // card width (320px) + gap (24px)
+      const currentScroll = carouselScrollRef.scrollLeft;
+
+      if (direction === "left") {
+        carouselScrollRef.scrollBy({
+          left: -scrollAmount,
+          behavior: "smooth",
+        });
+      } else {
+        carouselScrollRef.scrollBy({
+          left: scrollAmount,
+          behavior: "smooth",
+        });
+      }
+    }
+  };
 
   if (loading && projects.length === 0) {
     return (
@@ -619,12 +682,10 @@ const ProjectGallery: React.FC = () => {
             Discover amazing projects built by our talented community of
             creators
           </p>
-
         </div>
 
-        {/* Search and Filter Bar */}
-        <div className="max-w-4xl mx-auto mb-12 space-y-4">
-          {/* Search Bar */}
+        {/* Search Bar */}
+        <div className="max-w-4xl mx-auto mb-8">
           <div className="bg-white rounded-xl shadow-lg p-2 flex items-center">
             <div className="flex-1 flex items-center">
               <Search className="w-5 h-5 text-slate-400 ml-4 mr-3" />
@@ -637,49 +698,6 @@ const ProjectGallery: React.FC = () => {
               />
             </div>
           </div>
-
-          {/* Tag Filter */}
-          <div className="flex items-center justify-center">
-            <div className="flex items-center space-x-2 bg-white rounded-xl shadow-lg p-4">
-              <Filter className="w-5 h-5 text-slate-600" />
-              <span className="text-slate-700 font-medium">Filter by tag:</span>
-              <select
-                value={selectedTag}
-                onChange={(e) => setSelectedTag(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 outline-none focus:border-emerald-500 transition-colors"
-              >
-                <option value="">All Tags</option>
-                {availableTags.map((tag) => (
-                  <option key={tag} value={tag}>
-                    {formatTagForDisplay(tag)}
-                  </option>
-                ))}
-              </select>
-              {selectedTag && (
-                <button
-                  onClick={() => setSelectedTag("")}
-                  className="text-slate-500 hover:text-slate-700 text-sm underline"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Refresh Button */}
-        <div className="flex justify-center mb-8">
-          <button
-            onClick={() => {
-              setPage(1);
-              fetchProjects(1, false);
-            }}
-            disabled={loading}
-            className="bg-white text-slate-600 px-4 py-2 rounded-lg shadow hover:shadow-md transition-shadow disabled:opacity-50 flex items-center"
-          >
-            {loading ? <Loader className="w-4 h-4 animate-spin mr-2" /> : "🔄 "}
-            Refresh Projects
-          </button>
         </div>
       </div>
 
@@ -702,11 +720,135 @@ const ProjectGallery: React.FC = () => {
         </div>
       )}
 
-      {/* Projects Grid */}
+      {/* Featured Projects Section */}
+      {featuredProjects.length > 0 && (
+        <div className="max-w-7xl mx-auto mb-16">
+          <div className="flex items-center gap-3 mb-8">
+            <div className="flex items-center gap-2">
+              <div className="p-2 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-lg"></div>
+              <h2 className="text-3xl font-bold text-slate-800">Featured</h2>
+            </div>
+            <div className="flex-1 h-px bg-gradient-to-r from-yellow-300 to-transparent"></div>
+          </div>
+
+          {/* Horizontal Carousel */}
+          <div className="relative group">
+            {/* Left Arrow - Hidden on mobile, shown on hover on desktop */}
+            {featuredProjects.length > 1 && (
+              <button
+                onClick={() => scrollCarousel("left")}
+                className="hidden sm:block absolute left-0 top-1/2 -translate-y-1/2 z-20 bg-white/90 hover:bg-white shadow-lg rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:scale-110"
+                style={{ marginLeft: "-20px" }}
+              >
+                <ChevronLeft className="w-6 h-6 text-slate-700" />
+              </button>
+            )}
+
+            {/* Right Arrow - Hidden on mobile, shown on hover on desktop */}
+            {featuredProjects.length > 1 && (
+              <button
+                onClick={() => scrollCarousel("right")}
+                className="hidden sm:block absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-white/90 hover:bg-white shadow-lg rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:scale-110"
+                style={{ marginRight: "-20px" }}
+              >
+                <ChevronRight className="w-6 h-6 text-slate-700" />
+              </button>
+            )}
+
+            {/* Carousel Container - Simplified */}
+            <div
+              ref={setCarouselScrollRef}
+              className="overflow-x-auto hide-scrollbar scroll-smooth"
+              style={{
+                WebkitOverflowScrolling: "touch",
+                scrollbarWidth: "none",
+                msOverflowStyle: "none",
+              }}
+            >
+              <div className="flex gap-24 space-x-6 pb-4 px-2">
+                {featuredProjects.map((project) => (
+                  <div key={project.id} className="flex-shrink-0 w-80 max-w-80">
+                    <ProjectCard
+                      project={project}
+                      onLike={handleLike}
+                      isLiked={likedProjects.has(project.id)}
+                      formatTagForDisplay={formatTagForDisplay}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* All Projects Grid */}
       <div className="max-w-7xl mx-auto">
+        <div className="flex items-center gap-3 mb-6">
+          <h2 className="text-2xl font-semibold text-slate-800">
+            All Projects
+          </h2>
+          <div className="flex-1 h-px bg-gradient-to-r from-slate-300 to-transparent"></div>
+          <span className="text-slate-500 text-sm">
+            {filteredProjects.length} project
+            {filteredProjects.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+
+        {/* Tag Filter Pills - Only for All Projects */}
+        <div className="mb-8">
+          <div className="flex items-center justify-center mb-4">
+            <div className="flex items-center space-x-2 text-slate-700">
+              <Filter className="w-4 h-4 text-slate-600" />
+              <span className="font-medium text-sm">Filter by tags:</span>
+            </div>
+          </div>
+
+          <div className="w-full overflow-x-auto hide-scrollbar">
+            <div className="flex items-center space-x-2 sm:space-x-3 pb-2 min-w-max px-2 sm:px-4 justify-center">
+              {/* All Tags Pill */}
+              <button
+                onClick={clearAllTags}
+                className={`px-3 py-2 sm:px-4 sm:py-2 rounded-full text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+                  selectedTags.length === 0
+                    ? "bg-blue-600 text-white shadow-lg"
+                    : "bg-white text-slate-700 border border-slate-300 hover:border-blue-500 hover:shadow-md"
+                }`}
+              >
+                Popular
+              </button>
+
+              {/* Individual Tag Pills - All tags are available now since featured is separate */}
+              {availableTags.map((tag) => (
+                <button
+                  key={tag}
+                  onClick={() => handleTagToggle(tag)}
+                  className={`px-3 py-2 sm:px-4 sm:py-2 rounded-full text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+                    selectedTags.includes(tag)
+                      ? "bg-blue-600 text-white shadow-lg"
+                      : "bg-white text-slate-700 border border-slate-300 hover:border-blue-500 hover:shadow-md"
+                  }`}
+                >
+                  {formatTagForDisplay(tag)}
+                </button>
+              ))}
+
+              {/* Clear Selected Tags */}
+              {selectedTags.length > 0 && (
+                <button
+                  onClick={clearAllTags}
+                  className="px-3 py-2 text-slate-500 hover:text-slate-700 text-sm transition-colors underline whitespace-nowrap"
+                >
+                  Clear All
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         {filteredProjects.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
               {filteredProjects.map((project) => (
                 <ProjectCard
                   key={project.id}
@@ -719,7 +861,7 @@ const ProjectGallery: React.FC = () => {
             </div>
 
             {/* Load More Button */}
-            {hasMore && !searchQuery && (
+            {hasMore && !searchQuery && selectedTags.length === 0 && (
               <div className="flex justify-center mt-12">
                 <button
                   onClick={handleLoadMore}
@@ -739,20 +881,47 @@ const ProjectGallery: React.FC = () => {
             <div className="text-slate-400 mb-4">
               <Search className="w-16 h-16 mx-auto mb-4 opacity-50" />
             </div>
-            {searchQuery ? (
+            {searchQuery || selectedTags.length > 0 ? (
               <>
                 <h3 className="text-xl font-semibold text-slate-600 mb-2">
                   No projects found
                 </h3>
                 <p className="text-slate-500 mb-4">
-                  No projects match your search for "{searchQuery}"
+                  {searchQuery && selectedTags.length > 0
+                    ? `No projects match your search "${searchQuery}" with the selected tags`
+                    : searchQuery
+                    ? `No projects match your search for "${searchQuery}"`
+                    : `No projects match the selected tag${
+                        selectedTags.length > 1 ? "s" : ""
+                      }`}
                 </p>
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="bg-emerald-600 text-white px-6 py-2 rounded-lg hover:bg-emerald-700 transition-colors"
-                >
-                  Show All Projects
-                </button>
+                <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                  {searchQuery && (
+                    <button
+                      onClick={() => setSearchQuery("")}
+                      className="bg-emerald-600 text-white px-6 py-2 rounded-lg hover:bg-emerald-700 transition-colors"
+                    >
+                      Clear Search
+                    </button>
+                  )}
+                  {selectedTags.length > 0 && (
+                    <button
+                      onClick={clearAllTags}
+                      className="bg-slate-600 text-white px-6 py-2 rounded-lg hover:bg-slate-700 transition-colors"
+                    >
+                      Clear Tags
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      setSearchQuery("");
+                      clearAllTags();
+                    }}
+                    className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    Show All Projects
+                  </button>
+                </div>
               </>
             ) : (
               <>
