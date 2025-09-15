@@ -45,6 +45,7 @@ import {
   GalleryThumbnails,
   GalleryHorizontal,
   GalleryHorizontalIcon,
+  Images,
 } from "lucide-react";
 import SupabaseConfigForm from "./form"; // Import the form component
 import ImageUploadSection from "@/components/Image-upload-compoent";
@@ -2124,11 +2125,11 @@ const Index = () => {
           {/* Gallery link - visible to all users */}
           <Link
             to="/gallery"
-            className="hidden md:flex items-center gap-2 px-3 py-2 rounded-lg text-slate-800 hover:bg-slate-100 transition-colors"
-            title="gallery"
+            className="flex items-center gap-2 px-2 sm:px-3 py-2 rounded-lg text-slate-800 hover:bg-slate-100 transition-colors"
+            title="Gallery"
           >
-            <GalleryHorizontalIcon className="w-5 h-5 text-blue-600" />
-            <span className="font-medium">Gallery</span>
+            <Images className="w-5 h-5 text-blue-600" />
+            <span className="hidden sm:inline font-medium">Gallery</span>
           </Link>
 
           <SignedOut>
