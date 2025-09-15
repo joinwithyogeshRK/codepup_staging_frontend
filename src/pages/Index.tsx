@@ -49,14 +49,26 @@ import {
 import SupabaseConfigForm from "./form"; // Import the form component
 import ImageUploadSection from "@/components/Image-upload-compoent";
 
-import * as amplitude from '@amplitude/analytics-browser';
-import { sessionReplayPlugin } from '@amplitude/plugin-session-replay-browser';
-import { uploadFilesToDatabase } from '../utils/fileUpload';
+import * as amplitude from "@amplitude/analytics-browser";
+import { sessionReplayPlugin } from "@amplitude/plugin-session-replay-browser";
+import { uploadFilesToDatabase } from "../utils/fileUpload";
 
 // Create and Install Session Replay Plugin
 const sessionReplayTracking = sessionReplayPlugin();
 amplitude.add(sessionReplayTracking);
-amplitude.init('367cde3fdffdda095fd5224e90020801', {"autocapture":{"attribution":true,"fileDownloads":true,"formInteractions":true,"pageViews":true,"sessions":true,"elementInteractions":true,"networkTracking":true,"webVitals":true,"frustrationInteractions":true}});
+amplitude.init("367cde3fdffdda095fd5224e90020801", {
+  autocapture: {
+    attribution: true,
+    fileDownloads: true,
+    formInteractions: true,
+    pageViews: true,
+    sessions: true,
+    elementInteractions: true,
+    networkTracking: true,
+    webVitals: true,
+    frustrationInteractions: true,
+  },
+});
 interface Project {
   id: number;
   name: string;
@@ -912,9 +924,17 @@ const Index = () => {
   // Auto-scroll to bottom for workflow/chat-like sections
   useEffect(() => {
     try {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      messagesEndRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "end",
+      });
     } catch {}
-  }, [workflowMessages.length, currentStep, readyToGenerate, showDesignPreview]);
+  }, [
+    workflowMessages.length,
+    currentStep,
+    readyToGenerate,
+    showDesignPreview,
+  ]);
 
   const resetWorkflow = useCallback(() => {
     setWorkflowActive(false);
@@ -928,42 +948,6 @@ const Index = () => {
   }, []);
 
   // Update project name in backend
-  const updateProjectName = useCallback(
-    async (projectId: number, newProjectName: string) => {
-      if (!dbUser) return;
-
-      try {
-        const token = await getToken();
-
-        const updateResponse = await axios.put(
-          `${BASE_URL}/api/projects/${projectId}`,
-          {
-            name: newProjectName,
-          },
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        if (updateResponse.data.success) {
-          // Update the local projects state to reflect the new name
-          setProjects((prevProjects) =>
-            prevProjects.map((project) =>
-              project.id === projectId
-                ? { ...project, name: newProjectName }
-                : project
-            )
-          );
-        }
-      } catch (error) {
-        console.error("Error updating project name:", error);
-        // Don't show error to user as this is a background operation
-      }
-    },
-    [dbUser, projects]
-  );
 
   // Start analyze workflow after project creation
   const startAnalyzeWorkflow = useCallback(
@@ -1011,7 +995,10 @@ const Index = () => {
           try {
             await uploadFilesToDatabase(selectedImages, projectId, token);
           } catch (uploadError) {
-            console.error('❌ Failed to upload files to database:', uploadError);
+            console.error(
+              "❌ Failed to upload files to database:",
+              uploadError
+            );
             // Continue with workflow even if upload fails
           }
         }
@@ -1046,10 +1033,6 @@ const Index = () => {
               .replace(/\s+/g, "-");
           }
 
-          if (newProjectName && newProjectName !== currentProject?.name) {
-            await updateProjectName(projectId, newProjectName);
-          }
-
           const assistantMessage: WorkflowMessage = {
             id: `assistant-${Date.now()}`,
             content: analyzeResponse.data.message,
@@ -1078,7 +1061,7 @@ const Index = () => {
         setIsLoading(false);
       }
     },
-    [dbUser, selectedImages, updateProjectName, projects, selectedProjectType]
+    [dbUser, selectedImages, projects, selectedProjectType]
   );
 
   // Memoized handlers to prevent unnecessary re-renders
@@ -1186,7 +1169,7 @@ const Index = () => {
       console.error("User not authenticated");
       return;
     }
-    amplitude.track('Blue Generate button');
+    amplitude.track("Blue Generate button");
     // Check if Supabase config is required and valid
     if (
       selectedProjectType === "fullstack" &&
@@ -1348,10 +1331,6 @@ const Index = () => {
               .replace(/\s+/g, "-");
           }
 
-          if (newProjectName && newProjectName !== currentProject?.name) {
-            await updateProjectName(currentProjectId, newProjectName);
-          }
-
           const assistantMessage: WorkflowMessage = {
             id: `assistant-${Date.now()}`,
             content: feedbackResponse.data.message,
@@ -1380,13 +1359,13 @@ const Index = () => {
         setIsProcessingFeedback(false);
       }
     },
-    [currentProjectId, dbUser, updateProjectName, projects]
+    [currentProjectId, dbUser, projects]
   );
 
   // Generate final application
   const generateApplication = useCallback(async () => {
     if (!currentProjectId || !dbUser) return;
-    amplitude.track('Green Generate Project button clicked');
+    amplitude.track("Green Generate Project button clicked");
 
     // Find the current project to get its scope
     const currentProject = projects.find((p) => p.id === currentProjectId);
@@ -1962,9 +1941,7 @@ const Index = () => {
       active: activeProjects,
       withChats: projectsWithChats,
       totalMessages,
-      text: `${projects.length} project${
-        projects.length <= 1 ? "" : "s"
-      }`,
+      text: `${projects.length} project${projects.length <= 1 ? "" : "s"}`,
       chatsText:
         projectsWithChats > 0 ? ` • ${projectsWithChats} with chats` : "",
       messagesText: totalMessages > 0 ? ` • ${totalMessages} messages` : "",
@@ -2157,9 +2134,12 @@ const Index = () => {
           <SignedOut>
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
               <SignInButton>
-                <button className="btn-signin"
-                onClick={() => amplitude.track('Sign In Clicked')}
-                >Sign In</button>
+                <button
+                  className="btn-signin"
+                  onClick={() => amplitude.track("Sign In Clicked")}
+                >
+                  Sign In
+                </button>
               </SignInButton>
             </motion.div>
           </SignedOut>
@@ -2385,7 +2365,7 @@ const Index = () => {
                           onClick={() => {
                             setSelectedDesignForPreview(designChoices);
                             setShowDesignPreview(true);
-                            amplitude.track('Preview Design Clicked');
+                            amplitude.track("Preview Design Clicked");
                           }}
                           className="btn-secondary-large mt-3"
                         >
@@ -2719,9 +2699,12 @@ const Index = () => {
                 whileTap={{ scale: 0.95 }}
               >
                 <SignInButton>
-                  <button className="btn-signin"
-                  onClick={() => amplitude.track('Get Started Clicked')}
-                  >Get Started</button>
+                  <button
+                    className="btn-signin"
+                    onClick={() => amplitude.track("Get Started Clicked")}
+                  >
+                    Get Started
+                  </button>
                 </SignInButton>
               </motion.div>
             </motion.div>
