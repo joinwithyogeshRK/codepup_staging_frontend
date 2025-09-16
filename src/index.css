@@ -901,7 +901,12 @@
 }
 
 .project-thumbnail {
-  @apply w-full h-36 bg-slate-200 rounded-lg mb-3 overflow-hidden relative;
+  @apply w-full bg-slate-200 rounded-lg mb-3 overflow-hidden relative;
+  aspect-ratio: 16 / 9; /* keep consistent preview shape */
+}
+
+.project-thumbnail img {
+  @apply w-full h-full object-cover;
 }
 
 .project-thumbnail-placeholder {

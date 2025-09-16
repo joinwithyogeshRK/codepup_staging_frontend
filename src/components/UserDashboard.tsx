@@ -86,7 +86,6 @@ const UserDashboard: React.FC = () => {
         throw new Error(data.error || "Failed to fetch posts");
       }
     } catch (err) {
-      console.error("Error fetching user posts:", err);
       setError(err instanceof Error ? err.message : "Failed to fetch posts");
     } finally {
       setLoading(false);
@@ -131,7 +130,6 @@ const UserDashboard: React.FC = () => {
         throw new Error(result.error || "Failed to delete post");
       }
     } catch (err) {
-      console.error("Error deleting post:", err);
       alert("Failed to delete post. Please try again.");
     } finally {
       setDeleting(null);

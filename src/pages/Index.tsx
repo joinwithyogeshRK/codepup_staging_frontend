@@ -48,7 +48,7 @@ import {
   Images,
 } from "lucide-react";
 import SupabaseConfigForm from "./form"; // Import the form component
-import ImageUploadSection from "@/components/Image-upload-compoent";
+import ImageUploadSection from "@/components/Image-upload-component";
 
 import * as amplitude from "@amplitude/analytics-browser";
 import { sessionReplayPlugin } from "@amplitude/plugin-session-replay-browser";
@@ -75,6 +75,8 @@ interface Project {
   name: string;
   description?: string;
   deploymentUrl?: string;
+  productionUrl?: string;
+  projects_thumbnail?: string;
   createdAt: string;
   updatedAt?: string;
   projectType?: string;
@@ -366,7 +368,6 @@ const ProjectCard = React.memo(
         const datePattern = /\s+\d{1,2}\/\d{1,2}\/\d{4}$/;
         return name.replace(datePattern, "");
       } catch (e) {
-        // console.error("🔍 ProjectCard - Error parsing project name:", e);
         return name;
       }
     };
@@ -405,7 +406,6 @@ const ProjectCard = React.memo(
           }
         }
       } catch (error) {
-        console.error("Error parsing design choices:", error);
       }
       return null;
     }, [project.description]);
@@ -427,18 +427,26 @@ const ProjectCard = React.memo(
         onClick={() => onProjectClick(project)}
       >
         {/* Thumbnail */}
-        <div className="project-thumbnail">
-          {project.deploymentUrl ? (
+        <div className="project-thumbnail group">
+          {typeof project.productionUrl === "string" &&
+          project.productionUrl.trim() !== "" ? (
+            // Live iframe preview
             <iframe
-              src={project.deploymentUrl}
-              className="w-full h-full scale-50 origin-top-left transform pointer-events-none"
+              src={project.productionUrl}
+              className="w-full h-full rounded-lg pointer-events-none"
               title={`${project.name} preview`}
-              style={{ width: "211%", height: "211%" }}
             />
           ) : (
-            <div className="project-thumbnail-placeholder">
-              <Code2 className="project-thumbnail-icon" />
-            </div>
+            // Static image fallback (always show image when no productionUrl)
+            <img
+              src={
+                project.projects_thumbnail ||
+                "https://i.ibb.co/DHHS0QG9/Gemini-Generated-Image-xn79zcxn79zcxn79.webp"
+              }
+              alt={`${project.name} thumbnail`}
+              className="w-full h-full object-cover rounded-lg"
+              loading="lazy"
+            />
           )}
 
           {/* Status Badge */}
@@ -762,6 +770,8 @@ const Index = () => {
     useState<boolean>(false);
   const [currentProjectId, setCurrentProjectId] = useState<number | null>(null);
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  // Keep original PDFs separate so we can upload PDFs (not derived images)
+  const [selectedPdfs, setSelectedPdfs] = useState<File[]>([]);
   const [showDesignPreview, setShowDesignPreview] = useState(false);
   const [selectedDesignForPreview, setSelectedDesignForPreview] =
     useState<DesignChoices | null>(null);
@@ -792,7 +802,6 @@ const Index = () => {
         setSupabaseConfig(config);
         setIsConfigValid(true);
       } catch (error) {
-        console.warn("Failed to load stored Supabase config");
       }
     }
   }, []);
@@ -817,15 +826,11 @@ const Index = () => {
         setHasSessionSupport(true);
         setBackendStatus("available");
       } else {
-        console.warn("⚠️ Session support not available, using limited mode");
         setHasSessionSupport(false);
         setBackendStatus("limited");
       }
     } catch (error) {
-      console.error("❌ Could not check backend capabilities:", error);
       if (axios.isAxiosError(error)) {
-        console.error("❌ Health check error status:", error.response?.status);
-        console.error("❌ Health check error data:", error.response?.data);
       }
       setHasSessionSupport(false);
       setBackendStatus("limited");
@@ -991,15 +996,22 @@ const Index = () => {
         });
         const token = await getToken();
 
-        // Upload files to database if any images are selected
-        if (selectedImages.length > 0 && token) {
+        // Build upload set:
+        // - All original PDFs
+        // - Only true images (exclude PDF-derived images that we show for preview)
+        const pdfsToUpload = selectedPdfs;
+        const trueImagesToUpload = selectedImages.filter(
+          (f: any) => !f.originalPdfName
+        );
+
+        const filesToUpload = [...pdfsToUpload, ...trueImagesToUpload];
+
+        // Upload files to database if any files are selected
+        if (filesToUpload.length > 0 && token) {
           try {
-            await uploadFilesToDatabase(selectedImages, projectId, token);
+            await uploadFilesToDatabase(filesToUpload, projectId, token);
           } catch (uploadError) {
-            console.error(
-              "❌ Failed to upload files to database:",
-              uploadError
-            );
+            
             // Continue with workflow even if upload fails
           }
         }
@@ -1024,16 +1036,6 @@ const Index = () => {
             processedDesignChoices.colorScheme = extractedColors;
           }
 
-          // Update project name if LLM returned a new one, or use businessName as fallback
-          let newProjectName = processedDesignChoices?.projectName;
-
-          if (!newProjectName && processedDesignChoices?.businessName) {
-            // Convert businessName to lowercase with hyphens as fallback
-            newProjectName = processedDesignChoices.businessName
-              .toLowerCase()
-              .replace(/\s+/g, "-");
-          }
-
           const assistantMessage: WorkflowMessage = {
             id: `assistant-${Date.now()}`,
             content: analyzeResponse.data.message,
@@ -1049,7 +1051,6 @@ const Index = () => {
           setReadyToGenerate(analyzeResponse.data.readyToGenerate || false);
         }
       } catch (error) {
-        console.error("Error starting analyze workflow:", error);
         const errorMessage: WorkflowMessage = {
           id: `error-${Date.now()}`,
           content:
@@ -1157,7 +1158,6 @@ const Index = () => {
           });
         }
       } catch (error) {
-        console.error("Error deleting project:", error);
         // Could add toast notification here
       }
     },
@@ -1167,7 +1167,6 @@ const Index = () => {
   // Show project type selector instead of prompt when user clicks start
   const handleSubmit = useCallback(async () => {
     if (!dbUser) {
-      console.error("User not authenticated");
       return;
     }
     amplitude.track("Blue Generate button");
@@ -1208,7 +1207,6 @@ const Index = () => {
   const handleProjectTypeSelect = useCallback(
     async (projectType: "frontend" | "fullstack") => {
       if (!dbUser) {
-        console.error("User not authenticated");
         return;
       }
 
@@ -1266,7 +1264,6 @@ const Index = () => {
 
         // DON'T set workflowActive here - let user enter prompt first
       } catch (error) {
-        console.error("Error creating project:", error);
       } finally {
         setIsLoading(false);
       }
@@ -1322,16 +1319,6 @@ const Index = () => {
             processedDesignChoices.colorScheme = extractedColors;
           }
 
-          // Update project name if LLM returned a new one, or use businessName as fallback
-          let newProjectName = processedDesignChoices?.projectName;
-
-          if (!newProjectName && processedDesignChoices?.businessName) {
-            // Convert businessName to lowercase with hyphens as fallback
-            newProjectName = processedDesignChoices.businessName
-              .toLowerCase()
-              .replace(/\s+/g, "-");
-          }
-
           const assistantMessage: WorkflowMessage = {
             id: `assistant-${Date.now()}`,
             content: feedbackResponse.data.message,
@@ -1347,7 +1334,6 @@ const Index = () => {
           setReadyToGenerate(feedbackResponse.data.readyToGenerate || false);
         }
       } catch (error) {
-        console.error("Error processing feedback:", error);
         const errorMessage: WorkflowMessage = {
           id: `error-${Date.now()}`,
           content:
@@ -1425,7 +1411,6 @@ const Index = () => {
 
         setProjectSessions(sessionsMap);
       } catch (error) {
-        console.error("Error fetching project sessions:", error);
       } finally {
         setLoadingSessions(false);
       }
@@ -1465,16 +1450,8 @@ const Index = () => {
           // Store raw response data for reward evaluation (UI only)
           setUserPayload((userResponse as any).data);
         } catch (userError) {
-          console.error("❌ User creation failed:", userError);
           if (axios.isAxiosError(userError)) {
-            console.error(
-              "❌ User creation error status:",
-              userError.response?.status
-            );
-            console.error(
-              "❌ User creation error data:",
-              userError.response?.data
-            );
+            
           }
 
           // Check if it's a 404 (endpoint doesn't exist) vs other errors
@@ -1482,9 +1459,7 @@ const Index = () => {
             axios.isAxiosError(userError) &&
             userError.response?.status === 404
           ) {
-            console.warn(
-              "Users endpoint not available, using fallback user data"
-            );
+            
             // Create a fallback user object for development
             userResponse = {
               data: {
@@ -1513,17 +1488,7 @@ const Index = () => {
               );
               setUserPayload((userResponse as any).data);
             } catch (fetchError) {
-              console.error("❌ Could not fetch existing user:", fetchError);
-              if (axios.isAxiosError(fetchError)) {
-                console.error(
-                  "❌ User fetch error status:",
-                  fetchError.response?.status
-                );
-                console.error(
-                  "❌ User fetch error data:",
-                  fetchError.response?.data
-                );
-              }
+              
               throw fetchError; // Re-throw to be caught by outer try-catch
             }
           }
@@ -1551,23 +1516,41 @@ const Index = () => {
             }
           );
 
-          const fetchedProjects = projectsResponse.data;
+          const fetchedProjectsRaw = projectsResponse.data;
+
+          // Normalize backend shape to our interface
+          const fetchedProjects = Array.isArray(fetchedProjectsRaw)
+            ? fetchedProjectsRaw.map((p: any) => ({
+                id: p.id,
+                name: p.name,
+                description: p.description,
+                deploymentUrl:
+                  p.deploymentUrl || p.previewUrl || p.containerUrl || "",
+                productionUrl:
+                  p.productionUrl || p.liveUrl || p.deployedUrl || "",
+                projects_thumbnail:
+                  p.projects_thumbnail || p.thumbnail || p.previewImage || "",
+                createdAt:
+                  p.createdAt || p.created_at || new Date().toISOString(),
+                updatedAt: p.updatedAt || p.updated_at || undefined,
+                projectType: p.projectType || p.type,
+                status: p.status || p.projectStatus || "ready",
+                lastSessionId: p.lastSessionId,
+                messageCount: p.messageCount,
+                scope: (p.scope as "frontend" | "fullstack") || undefined,
+              }))
+            : fetchedProjectsRaw;
+
           // Ensure we have an array of projects
           if (!Array.isArray(fetchedProjects)) {
-            console.error(
-              "❌ Projects response is not an array:",
-              fetchedProjects
-            );
-
+            
             // Check if we got a health response instead
             if (
               fetchedProjects &&
               typeof fetchedProjects === "object" &&
               "message" in fetchedProjects
             ) {
-              console.warn(
-                "❌ Received health response instead of projects data. Projects endpoint may not be available."
-              );
+              
             }
 
             setProjects([]);
@@ -1590,16 +1573,6 @@ const Index = () => {
             await fetchProjectSessions(projectIds);
           }
         } catch (projectError) {
-          console.error("❌ Project fetch error details:", projectError);
-          if (axios.isAxiosError(projectError)) {
-            console.error("❌ Response status:", projectError.response?.status);
-            console.error("❌ Response data:", projectError.response?.data);
-            console.error("❌ Request URL:", projectError.config?.url);
-            console.error(
-              "❌ Response headers:",
-              projectError.response?.headers
-            );
-          }
 
           // Check if it's a 404 (endpoint doesn't exist) or if we got a health response
           if (
@@ -1609,19 +1582,13 @@ const Index = () => {
                 "Backend is running"
               ))
           ) {
-            console.warn(
-              "Projects endpoint not available, using empty projects list"
-            );
-            console.info(
-              "💡 This is expected if you're running a simplified backend version"
-            );
+            
             setProjects([]); // Set empty array as fallback
           } else {
             setProjects([]); // Set empty array as fallback for other errors
           }
         }
       } catch (error) {
-        console.error("❌ Critical error in user sync:", error);
         // Show user-friendly error message
         alert(
           "There was an error setting up your account. Please refresh the page and try again."
@@ -1794,11 +1761,7 @@ const Index = () => {
 
       const newProjectsRaw = resp.data;
       if (!Array.isArray(newProjectsRaw)) {
-        console.error(
-          "❌ Projects response is not an array for page",
-          nextPage,
-          newProjectsRaw
-        );
+        
         setHasMoreProjects(false);
         return;
       }
@@ -1823,7 +1786,6 @@ const Index = () => {
       setPage(nextPage);
       setHasMoreProjects(newActive.length === 4);
     } catch (err) {
-      console.error("❌ Load more projects failed:", err);
       setHasMoreProjects(false);
     } finally {
       setLoadingMoreProjects(false);
@@ -1985,7 +1947,7 @@ const Index = () => {
         className="page-container"
       >
         {/* Toast Notifications */}
-        <div className="fixed top-4 right-4 z-50 space-y-2">
+        <div className="fixed top-4 right-4 z-50 space-y-3">
           <AnimatePresence initial={false}>
             {toasts.map((toast) => (
               <motion.div
@@ -2003,13 +1965,13 @@ const Index = () => {
                 className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg ${
                   toast.type === "success"
                     ? "bg-green-50 border border-green-200 text-green-800"
-                    : "bg-red-50 border border-red-200 text-red-800"
+                    : "bg-red-600 border text-white"
                 }`}
               >
                 {toast.type === "success" ? (
                   <CheckCircle className="w-5 h-5 text-green-600" />
                 ) : (
-                  <AlertCircle className="w-5 h-5 text-red-600" />
+                  <AlertCircle className="w-5 h-5 text-white" />
                 )}
                 <span className="text-sm font-medium">{toast.message}</span>
                 <button
@@ -2480,6 +2442,7 @@ const Index = () => {
                           selectedProjectType={selectedProjectType}
                           isConfigValid={isConfigValid}
                           showToast={showToast}
+                          setSelectedPdfs={setSelectedPdfs}
                         />
 
                         <motion.textarea

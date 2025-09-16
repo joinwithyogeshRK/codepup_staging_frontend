@@ -96,6 +96,9 @@ const ChatPage: React.FC = () => {
   const [lastDeployTime, setLastDeployTime] = useState<Date | null>(null);
   const [showPublishMenu, setShowPublishMenu] = useState(false);
 
+  // Agent activation: disable input/send while activating container
+  const [isAgentActivating, setIsAgentActivating] = useState(false);
+
   // Tab state for Preview/Code switching
   const [activeTab, setActiveTab] = useState<"preview" | "code">("preview");
   const docsInputRef = useRef<UnifiedFileUploadRef>(null);
@@ -120,21 +123,12 @@ const ChatPage: React.FC = () => {
   // Reusable container status checker (HEAD)
   const checkContainerStatus = useCallback(
     async (url: string): Promise<boolean> => {
-      console.log("Checking container status for: ", url);
 
       try {
         const res = await axios.head(url);
         const isUp = res.status === 200;
-        console.log(
-          `[ContainerStatus] URL: ${url} responded with status ${
-            res.status
-          } — Container is ${isUp ? "UP" : "DOWN"}`,
-          " i.e. ",
-          isUp
-        );
         return isUp;
       } catch (error) {
-        console.error(`[ContainerStatus] Error checking URL: ${url}`, error);
         return false;
       }
     },
@@ -363,7 +357,6 @@ const ChatPage: React.FC = () => {
           await uploadFilesToDatabase(files, projectId, token);
         }
       } catch (error) {
-        console.error("❌ Failed to upload files to database:", error);
         // Don't show error to user as this is a background operation
       }
     },
@@ -614,7 +607,6 @@ const ChatPage: React.FC = () => {
 
       // Do NOT change iframe URL on publish; keep current deploymentUrl
     } catch (error) {
-      console.error("❌ Deployment failed:", error);
       const errorMessage =
         error instanceof Error ? error.message : "Unknown deployment error";
       setDeployError(errorMessage);
@@ -1245,7 +1237,8 @@ const ChatPage: React.FC = () => {
                     isServerHealthy === false ||
                     isModifying ||
                     isStreamingModification ||
-                    isDeploying
+                    isDeploying ||
+                    isAgentActivating
                   }
                   maxLength={1000}
                 />
@@ -1269,7 +1262,8 @@ const ChatPage: React.FC = () => {
                         isServerHealthy === false ||
                         isModifying ||
                         isStreamingModification ||
-                        isDeploying
+                        isDeploying ||
+                        isAgentActivating
                       }
                       className="chat-button"
                       title="Add files"
@@ -1448,7 +1442,8 @@ const ChatPage: React.FC = () => {
                       isModifying ||
                       isStreamingResponse ||
                       isStreamingGeneration ||
-                      isStreamingModification
+                      isStreamingModification ||
+                      isAgentActivating
                     }
                     className={`chat-button ${
                       prompt.trim() &&
@@ -1499,10 +1494,10 @@ const ChatPage: React.FC = () => {
           <div
             onMouseDown={handleResizeStart}
             title="Drag to resize"
-            className={`relative z-40 flex-shrink-0 cursor-col-resize hover:bg-blue-200 transition-colors`}
-            style={{ width: 6, cursor: "col-resize" }}
+            className={`relative z-40 flex-shrink-0 cursor-col-resize transition-colors`}
+            style={{ width: 2, cursor: "col-resize" }}
           >
-            <div className="h-full w-[2px] bg-slate-300 mx-auto" />
+            <div className="h-full w-[2px] mx-auto bg-gray-200 hover:bg-gray-300 overflow-hidden" />
           </div>
         )}
 
@@ -1738,7 +1733,11 @@ const ChatPage: React.FC = () => {
                   {/* Preview iframe with enhanced refresh capabilities */}
                   {previewUrl ? (
                     isContainerOnline === false ? (
-                      <BlankApp projectId={projectId} />
+                      <BlankApp
+                        projectId={projectId}
+                        disableActivate={isModifying || isStreamingModification}
+                        onActivationStateChange={setIsAgentActivating}
+                      />
                     ) : (
                       <iframe
                         ref={iframeRef}
@@ -1751,7 +1750,6 @@ const ChatPage: React.FC = () => {
                           setIsIframeLoading(false);
                         }}
                         onError={(e) => {
-                          console.error("❌ Iframe load error:", e);
                           setIsIframeLoading(false);
                           setError(
                             "Failed to load preview. The deployment might not be ready yet."

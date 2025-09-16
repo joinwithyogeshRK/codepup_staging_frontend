@@ -11,7 +11,6 @@ export const uploadFilesToDatabase = async (
 ): Promise<boolean> => {
   try {
     if (!files || files.length === 0) {
-      console.warn('No files to upload');
       return false;
     }
 
@@ -37,18 +36,9 @@ export const uploadFilesToDatabase = async (
     if (response.status === 200) {
       return true;
     } else {
-      console.error('❌ Upload failed with status:', response.status);
       return false;
     }
   } catch (error) {
-    console.error('❌ Error uploading files:', error);
-    if (axios.isAxiosError(error)) {
-      console.error('❌ Upload error details:', {
-        status: error.response?.status,
-        data: error.response?.data,
-        message: error.message,
-      });
-    }
     return false;
   }
 };

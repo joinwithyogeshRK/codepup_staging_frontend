@@ -11,9 +11,11 @@ type Toast = {
 
 type BlankAppProps = {
   projectId: number | null | undefined;
+  disableActivate?: boolean;
+  onActivationStateChange?: (isActivating: boolean) => void;
 };
 
-const BlankApp: React.FC<BlankAppProps> = ({ projectId }) => {
+const BlankApp: React.FC<BlankAppProps> = ({ projectId, disableActivate, onActivationStateChange }) => {
   const { getToken } = useAuth();
   const [isActivating, setIsActivating] = React.useState(false);
   const [toasts, setToasts] = React.useState<Toast[]>([]);
@@ -43,6 +45,7 @@ const BlankApp: React.FC<BlankAppProps> = ({ projectId }) => {
 
     try {
       setIsActivating(true);
+      onActivationStateChange?.(true);
       // Start timer on click
       setTimerStarted(true);
       setCountdownTime(150);
@@ -108,7 +111,6 @@ const BlankApp: React.FC<BlankAppProps> = ({ projectId }) => {
                   throw new Error(eventData.error || "Activation failed");
                 }
               } catch (e) {
-                console.warn("Error parsing streaming data:", e);
               }
             }
           }
@@ -134,6 +136,7 @@ const BlankApp: React.FC<BlankAppProps> = ({ projectId }) => {
       showToast(msg, "error");
     } finally {
       setIsActivating(false);
+      onActivationStateChange?.(false);
     }
   };
 
@@ -158,14 +161,14 @@ const BlankApp: React.FC<BlankAppProps> = ({ projectId }) => {
   return (
     <div className="w-full h-full flex items-center justify-center bg-placeholder relative">
       {/* Toasts */}
-      <div className="fixed top-4 right-4 z-50 space-y-2">
+      <div className="fixed top-4 right-4 z-50 space-y-3">
         {toasts.map((toast) => (
           <div
             key={toast.id}
             className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg ${
               toast.type === "success"
                 ? "bg-green-50 border border-green-200 text-green-800"
-                : "bg-red-50 border border-red-200 text-red-800"
+                : "bg-red-600 border text-white"
             }`}
           >
             <span className="text-sm font-medium">{toast.message}</span>
@@ -193,9 +196,9 @@ const BlankApp: React.FC<BlankAppProps> = ({ projectId }) => {
         {/* Action button */}
         <button
           onClick={handleActivate}
-          disabled={isActivating || activationCompleted}
+          disabled={disableActivate || isActivating || activationCompleted}
           className={`inline-flex items-center gap-3 px-8 py-4 rounded-xl font-semibold text-lg transition-all duration-200 ${
-            isActivating
+            disableActivate || isActivating
               ? "bg-slate-300 text-slate-500 cursor-not-allowed"
               : activationCompleted
               ? "bg-slate-300 text-slate-500 cursor-not-allowed"

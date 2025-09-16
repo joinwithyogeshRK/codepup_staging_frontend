@@ -193,7 +193,6 @@ const ProjectCard: React.FC<
       //@ts-ignore
       if (error.message !== "Authentication required. Please sign in again.") {
         //@ts-ignore
-        console.warn("Like action failed:", error.message);
       }
     } finally {
       setIsLiking(false);
@@ -512,7 +511,6 @@ const ProjectGallery: React.FC = () => {
         }
       }
     } catch (err) {
-      console.warn("Failed to fetch projects:", err);
 
       let errorMessage = "Failed to load projects. Please try again.";
       if (err instanceof Error) {
@@ -561,7 +559,6 @@ const ProjectGallery: React.FC = () => {
         throw new Error(data.error || "Invalid response from server");
       }
     } catch (err) {
-      console.warn("Failed to fetch featured projects:", err);
       // Don't show error for featured projects, just use empty array
       setFeaturedProjects([]);
     } finally {

@@ -143,7 +143,6 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
         setProjectConnected(true);
       }
     } catch (err) {
-      console.error("Failed to fetch project GitHub URL:", err);
       // Don't show error to user as this is just checking existing connection
     }
   };
@@ -182,7 +181,6 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
         setGithubUsername(null);
       }
     } catch (err) {
-      console.error("Failed to fetch user details:", err);
       // Don't set error message for user details fetch to avoid UI clutter
     }
   };
@@ -329,20 +327,20 @@ export default function GitHubModel({ projectId, clerkId }: GitHubModelProps) {
   return (
     <div className="w-full max-w-5xl mx-auto">
       {/* Toast Notifications */}
-      <div className="fixed top-4 right-4 z-50 space-y-2">
+      <div className="fixed top-4 right-4 z-50 space-y-3">
         {toasts.map((toast) => (
           <div
             key={toast.id}
             className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg transition-all duration-300 transform ${
               toast.type === "success"
                 ? "bg-green-50 border border-green-200 text-green-800"
-                : "bg-red-50 border border-red-200 text-red-800"
+                : "bg-red-600 border text-white"
             }`}
           >
             {toast.type === "success" ? (
               <CheckCircle className="w-5 h-5 text-green-600" />
             ) : (
-              <AlertCircle className="w-5 h-5 text-red-600" />
+              <AlertCircle className="w-5 h-5 text-white" />
             )}
             <span className="text-sm font-medium">{toast.message}</span>
             <button
