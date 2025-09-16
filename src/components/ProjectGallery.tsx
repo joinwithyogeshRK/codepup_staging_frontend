@@ -789,22 +789,22 @@ const ProjectGallery: React.FC = () => {
 
           {/* Horizontal Carousel */}
           <div className="relative group">
-            {/* Left Arrow - Hidden on mobile, shown on hover on desktop */}
+            {/* Left Arrow - Hidden on mobile, always visible on desktop */}
             {featuredProjects.length > 1 && (
               <button
                 onClick={() => scrollCarousel("left")}
-                className="hidden sm:block absolute left-0 top-1/2 -translate-y-1/2 z-20 bg-white/90 hover:bg-white shadow-lg rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:scale-110"
+                className="hidden sm:block absolute left-0 top-1/2 -translate-y-1/2 z-20 bg-white/90 hover:bg-white shadow-lg rounded-full p-2 transition-all duration-300 hover:scale-110"
                 style={{ marginLeft: "-20px" }}
               >
                 <ChevronLeft className="w-6 h-6 text-slate-700" />
               </button>
             )}
 
-            {/* Right Arrow - Hidden on mobile, shown on hover on desktop */}
+            {/* Right Arrow - Hidden on mobile, always visible on desktop */}
             {featuredProjects.length > 1 && (
               <button
                 onClick={() => scrollCarousel("right")}
-                className="hidden sm:block absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-white/90 hover:bg-white shadow-lg rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:scale-110"
+                className="hidden sm:block absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-white/90 hover:bg-white shadow-lg rounded-full p-2 transition-all duration-300 hover:scale-110"
                 style={{ marginRight: "-20px" }}
               >
                 <ChevronRight className="w-6 h-6 text-slate-700" />
