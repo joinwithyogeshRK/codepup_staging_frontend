@@ -1,14 +1,15 @@
 // Enhanced Streaming Code Display Component - Main Content Version
-import React, {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  useMemo,
-} from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { FileText, CheckCircle, Clock } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { Folder, FolderOpen } from "lucide-react";
+
+import * as amplitude from '@amplitude/analytics-browser';
+import { sessionReplayPlugin } from '@amplitude/plugin-session-replay-browser';
+// Create and Install Session Replay Plugin
+const sessionReplayTracking = sessionReplayPlugin();
+amplitude.add(sessionReplayTracking);
+amplitude.init('367cde3fdffdda095fd5224e90020801', {"autocapture":{"attribution":true,"fileDownloads":true,"formInteractions":true,"pageViews":true,"sessions":true,"elementInteractions":true,"networkTracking":true,"webVitals":true,"frustrationInteractions":true}});
 
 // Prevent Monaco from showing errors
 import * as monaco from "monaco-editor";
@@ -43,7 +44,7 @@ export const StreamingCodeDisplay: React.FC<{
   };
   const [fileStates, setFileStates] = useState<FileContentState[]>([]);
   const editorRefs = useRef<Map<string, any>>(new Map()); // Store Monaco editor instances
-
+  
   // === Buffer-based file checking (every 5 seconds) ===
   const fileCheckIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const lastCheckTimeRef = useRef(0);
@@ -52,9 +53,7 @@ export const StreamingCodeDisplay: React.FC<{
 
   // === VS Code-like file tree state ===
   const [selectedFile, setSelectedFile] = useState<string>("src/App.tsx"); // Currently selected file in editor
-  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
-    new Set(["src"])
-  ); // Expanded folders in tree
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set(["src"])); // Expanded folders in tree
 
   // === Streaming buffer management (for Monaco) ===
   const bufferRef = useRef(""); // Accumulates incoming stream chunks
@@ -73,10 +72,7 @@ export const StreamingCodeDisplay: React.FC<{
         editor.revealLineInCenter(lastLine);
         const lastLineContent = model.getLineContent(lastLine);
         if (lastLineContent && lastLineContent.length > 0) {
-          editor.revealPositionInCenter({
-            lineNumber: lastLine,
-            column: lastLineContent.length + 1,
-          });
+          editor.revealPositionInCenter({ lineNumber: lastLine, column: lastLineContent.length + 1 });
         }
       }
     } catch {
@@ -85,39 +81,36 @@ export const StreamingCodeDisplay: React.FC<{
   }, []);
 
   // Update or add file to state
-  const updateOrAddFile = useCallback(
-    (filename: string, fullContent: string, markComplete: boolean) => {
-      setFileStates((prev) => {
-        const idx = prev.findIndex((f) => f.filename === filename);
-        const newState: FileContentState = {
-          filename,
-          content: fullContent,
-          isComplete: markComplete,
-          size: fullContent.length,
-        };
-
-        if (idx >= 0) {
-          const existing = prev[idx];
-          if (existing.content !== fullContent) {
-            const updated = [...prev];
-            updated[idx] = newState;
-            autoScrollEditor(filename);
-            return updated;
-          }
-          return prev;
-        } else {
+  const updateOrAddFile = useCallback((filename: string, fullContent: string, markComplete: boolean) => {
+    setFileStates(prev => {
+      const idx = prev.findIndex(f => f.filename === filename);
+      const newState: FileContentState = { 
+        filename, 
+        content: fullContent, 
+        isComplete: markComplete,
+        size: fullContent.length
+      };
+      
+      if (idx >= 0) {
+        const existing = prev[idx];
+        if (existing.content !== fullContent) {
+          const updated = [...prev];
+          updated[idx] = newState;
           autoScrollEditor(filename);
-          return [...prev, newState];
+          return updated;
         }
-      });
-    },
-    [autoScrollEditor]
-  );
+        return prev;
+      } else {
+        autoScrollEditor(filename);
+        return [...prev, newState];
+      }
+    });
+  }, [autoScrollEditor]);
 
   // Sync incoming files prop to Monaco file states
   useEffect(() => {
     if (!files || files.length === 0) return;
-    files.forEach((f) => {
+    files.forEach(f => {
       updateOrAddFile(f.filename, f.content, !!f.isComplete);
     });
   }, [files, updateOrAddFile]);
@@ -135,15 +128,12 @@ export const StreamingCodeDisplay: React.FC<{
   if (!isStreaming && !content && files.length === 0) return null;
 
   const completedFiles = files.filter((f) => f.isComplete);
-  const monacoFiles =
-    fileStates.length > 0
-      ? fileStates
-      : files.map((f) => ({
-          filename: f.filename,
-          content: f.content,
-          isComplete: f.isComplete,
-          size: f.content.length,
-        }));
+  const monacoFiles = fileStates.length > 0 ? fileStates : files.map(f => ({
+    filename: f.filename,
+    content: f.content,
+    isComplete: f.isComplete,
+    size: f.content.length
+  }));
 
   // === Memory Management ===
   const MAX_BUFFER_SIZE = 1000000; // 1MB buffer limit
@@ -151,10 +141,8 @@ export const StreamingCodeDisplay: React.FC<{
 
   // === VS Code-like Display Logic ===
   const shouldShowFileTree = fileStates.length > 0;
-  const selectedFileExists = fileStates.some(
-    (f) => f.filename === selectedFile
-  );
-
+  const selectedFileExists = fileStates.some(f => f.filename === selectedFile);
+  
   // Auto-select first file if selected file doesn't exist
   useEffect(() => {
     if (fileStates.length > 0 && !selectedFileExists) {
@@ -167,22 +155,20 @@ export const StreamingCodeDisplay: React.FC<{
   useEffect(() => {
     if (shouldShowFileTree) {
       // Force a reflow by accessing offsetHeight
-      const container = document.querySelector(
-        ".file-tree-container"
-      ) as HTMLElement;
+      const container = document.querySelector('.file-tree-container') as HTMLElement;
       if (container) {
         container.offsetHeight; // Force reflow
       }
-
+      
       // Also trigger on window resize
       const handleResize = () => {
         if (container) {
           container.offsetHeight; // Force reflow
         }
       };
-
-      window.addEventListener("resize", handleResize);
-      return () => window.removeEventListener("resize", handleResize);
+      
+      window.addEventListener('resize', handleResize);
+      return () => window.removeEventListener('resize', handleResize);
     }
   }, [shouldShowFileTree]);
 
@@ -191,82 +177,78 @@ export const StreamingCodeDisplay: React.FC<{
     if (fileStates.length > 0) {
       // Small delay to ensure DOM is updated
       const timer = setTimeout(() => {
-        const container = document.querySelector(
-          ".file-tree-container"
-        ) as HTMLElement;
+        const container = document.querySelector('.file-tree-container') as HTMLElement;
         if (container) {
           container.offsetHeight; // Force reflow
         }
       }, 100);
-
+      
       return () => clearTimeout(timer);
     }
   }, [fileStates.length]);
-
+  
   // Handle viewport changes that affect click detection
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;
-
+    
     const handleViewportChange = () => {
       // Clear previous timeout
       clearTimeout(timeoutId);
-
+      
       // Debounce the layout recalculation
       timeoutId = setTimeout(() => {
-        const container = document.querySelector(
-          ".file-tree-container"
-        ) as HTMLElement;
+        const container = document.querySelector('.file-tree-container') as HTMLElement;
         if (container) {
           // Force layout recalculation
-          container.style.display = "none";
+          container.style.display = 'none';
           container.offsetHeight; // Trigger reflow
-          container.style.display = "";
+          container.style.display = '';
         }
       }, 100);
     };
 
     // Listen for various events that might affect layout
-    window.addEventListener("resize", handleViewportChange);
-    window.addEventListener("orientationchange", handleViewportChange);
-
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('orientationchange', handleViewportChange);
+    
     // Also listen for DevTools opening/closing (this is the key fix)
-    const mediaQuery = window.matchMedia("(max-width: 1024px)");
-    mediaQuery.addEventListener("change", handleViewportChange);
-
+    const mediaQuery = window.matchMedia('(max-width: 1024px)');
+    mediaQuery.addEventListener('change', handleViewportChange);
+    
     return () => {
       clearTimeout(timeoutId);
-      window.removeEventListener("resize", handleViewportChange);
-      window.removeEventListener("orientationchange", handleViewportChange);
-      mediaQuery.removeEventListener("change", handleViewportChange);
+      window.removeEventListener('resize', handleViewportChange);
+      window.removeEventListener('orientationchange', handleViewportChange);
+      mediaQuery.removeEventListener('change', handleViewportChange);
     };
   }, []);
 
   // Build hierarchical folder structure from file paths
   const buildFolderStructure = useCallback((files: FileContentState[]) => {
     const structure: Record<string, any> = {};
-
-    files.forEach((file) => {
-      const pathParts = file.filename.split("/");
+    
+    files.forEach(file => {
+      const pathParts = file.filename.split('/');
       let current = structure;
-
+      
       // Navigate/create directory structure
       for (let i = 0; i < pathParts.length - 1; i++) {
         const part = pathParts[i];
         if (!current[part]) {
-          current[part] = { type: "folder", children: {} };
+          current[part] = { type: 'folder', children: {} };
         }
         current = current[part].children;
       }
-
+      
       // Add file
       const fileName = pathParts[pathParts.length - 1];
-      current[fileName] = {
-        type: "file",
+      current[fileName] = { 
+        type: 'file', 
         ...file,
-        path: file.filename,
+        path: file.filename 
       };
     });
-
+    
     return structure;
   }, []);
 
@@ -276,21 +258,21 @@ export const StreamingCodeDisplay: React.FC<{
 
   // Get content of currently selected file
   const getSelectedFileContent = useCallback(() => {
-    const file = fileStates.find((f) => f.filename === selectedFile);
-    return file?.content || "";
+    const file = fileStates.find(f => f.filename === selectedFile);
+    return file?.content || '';
   }, [fileStates, selectedFile]);
 
   // Get language for Monaco editor based on file extension
   const getSelectedFileLanguage = useCallback(() => {
-    const ext = selectedFile.split(".").pop()?.toLowerCase();
-    if (ext === "tsx" || ext === "ts") return "typescript";
-    if (ext === "jsx" || ext === "js") return "javascript";
-    if (ext === "css") return "css";
-    if (ext === "html") return "html";
-    if (ext === "json") return "json";
-    return "plaintext";
+    const ext = selectedFile.split('.').pop()?.toLowerCase();
+    if (ext === 'tsx' || ext === 'ts') return 'typescript';
+    if (ext === 'jsx' || ext === 'js') return 'javascript';
+    if (ext === 'css') return 'css';
+    if (ext === 'html') return 'html';
+    if (ext === 'json') return 'json';
+    return 'plaintext';
   }, [selectedFile]);
-
+  
   // Cleanup large buffers
   useEffect(() => {
     if (bufferRef.current.length > MAX_BUFFER_SIZE) {
@@ -307,11 +289,9 @@ export const StreamingCodeDisplay: React.FC<{
   // Handle Monaco editor errors with fallback to text display
   const handleEditorError = useCallback((error: any, filename: string) => {
     // Fallback to simple text display if Monaco fails
-    setFileStates((prev) =>
-      prev.map((f) =>
-        f.filename === filename ? { ...f, monacoError: true } : f
-      )
-    );
+    setFileStates(prev => prev.map(f => 
+      f.filename === filename ? { ...f, monacoError: true } : f
+    ));
   }, []);
 
   // === Editor Instance Cleanup ===
@@ -325,6 +305,7 @@ export const StreamingCodeDisplay: React.FC<{
             editor.dispose();
           }
         } catch (e) {
+          
         }
       });
       editorRefs.current.clear();
@@ -332,115 +313,82 @@ export const StreamingCodeDisplay: React.FC<{
   }, []);
 
   // === File Tree Component ===
-  const FileTreeItem = React.memo(
-    ({
-      item,
-      path = "",
-      level = 0,
-    }: {
-      item: any;
-      path?: string;
-      level?: number;
-    }) => {
-      const isFolder = item.type === "folder";
-      const isExpanded = expandedFolders.has(path);
-      const isSelected = selectedFile === path;
-
-      // Use useCallback to ensure stable function references
-      const handleClick = useCallback(
-        (e: React.MouseEvent) => {
-          e.preventDefault();
-          e.stopPropagation();
-
-          // Use requestAnimationFrame to ensure DOM is ready
-          requestAnimationFrame(() => {
-            if (isFolder) {
-              const newExpanded = new Set(expandedFolders);
-              if (isExpanded) {
-                newExpanded.delete(path);
-              } else {
-                newExpanded.add(path);
-              }
-              setExpandedFolders(newExpanded);
-            } else {
-              setSelectedFile(path);
-            }
-          });
-        },
-        [
-          isFolder,
-          path,
-          isExpanded,
-          expandedFolders,
-          setExpandedFolders,
-          setSelectedFile,
-        ]
-      );
-
-      const getIcon = () => {
+  const FileTreeItem = React.memo(({ item, path = '', level = 0 }: { item: any, path?: string, level?: number }) => {
+    const isFolder = item.type === 'folder';
+    const isExpanded = expandedFolders.has(path);
+    const isSelected = selectedFile === path;
+    
+    // Use useCallback to ensure stable function references
+    const handleClick = useCallback((e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      
+      // Use requestAnimationFrame to ensure DOM is ready
+      requestAnimationFrame(() => {
         if (isFolder) {
-          return isExpanded ? (
-            <FolderOpen className="w-4 h-4 text-strong inline-block" />
-          ) : (
-            <Folder className="w-4 h-4 text-strong inline-block" />
-          );
+          const newExpanded = new Set(expandedFolders);
+          if (isExpanded) {
+            newExpanded.delete(path);
+          } else {
+            newExpanded.add(path);
+          }
+          setExpandedFolders(newExpanded);
+        } else {
+          setSelectedFile(path);
         }
-        return null;
-      };
-
-      return (
-        <div className="file-tree-item">
-          <div
-            className={`flex items-center gap-2 px-2 py-1 text-sm cursor-pointer transition-colors relative ${
-              isSelected
-                ? "bg-primary-subtle text-primary"
-                : "text-body hover:bg-subtle"
-            }`}
-            style={{
-              paddingLeft: `${level * 16 + 8}px`,
-              minHeight: "28px",
-              userSelect: "none",
-              WebkitUserSelect: "none",
-            }}
-            onClick={handleClick}
-            onMouseDown={(e) => e.preventDefault()} // Prevent text selection issues
-          >
-            <span className="text-xs select-none pointer-events-none">
-              {getIcon()}
+      });
+    }, [isFolder, path, isExpanded, expandedFolders, setExpandedFolders, setSelectedFile]);
+  
+    const getIcon = () => {
+      if (isFolder) {
+        return isExpanded 
+          ? <FolderOpen className="w-4 h-4 text-strong inline-block" /> 
+          : <Folder className="w-4 h-4 text-strong inline-block" />;
+      }
+      return null;
+    };
+  
+    return (
+      <div className="file-tree-item">
+        <div 
+          className={`flex items-center gap-2 px-2 py-1 text-sm cursor-pointer transition-colors relative ${
+            isSelected ? 'bg-primary-subtle text-primary' : 'text-body hover:bg-subtle'
+          }`}
+          style={{ 
+            paddingLeft: `${level * 16 + 8}px`,
+            minHeight: '28px',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+          }}
+          onClick={handleClick}
+          onMouseDown={(e) => e.preventDefault()} // Prevent text selection issues
+        >
+          <span className="text-xs select-none pointer-events-none">{getIcon()}</span>
+          <span className="truncate select-none pointer-events-none">{path.split('/').pop()}</span>
+          {isFolder && (
+            <span className="ml-auto text-xs select-none pointer-events-none">
+              {isExpanded ? '▼' : '▶'}
             </span>
-            <span className="truncate select-none pointer-events-none">
-              {path.split("/").pop()}
-            </span>
-            {isFolder && (
-              <span className="ml-auto text-xs select-none pointer-events-none">
-                {isExpanded ? "▼" : "▶"}
-              </span>
-            )}
-          </div>
-          {isFolder && isExpanded && (
-            <div className="folder-children">
-              {Object.entries(item.children).map(
-                ([name, child]: [string, any]) => (
-                  <FileTreeItem
-                    key={`${path}/${name}`}
-                    item={child}
-                    path={`${path}/${name}`}
-                    level={level + 1}
-                  />
-                )
-              )}
-            </div>
           )}
         </div>
-      );
-    }
-  );
+        {isFolder && isExpanded && (
+          <div className="folder-children">
+            {Object.entries(item.children).map(([name, child]: [string, any]) => (
+              <FileTreeItem 
+                key={`${path}/${name}`}
+                item={child} 
+                path={`${path}/${name}`}
+                level={level + 1}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  });
 
   return (
-    <div
-      className="h-full relative"
-      style={{ minHeight: "400px", width: "100%", overflow: "hidden" }}
-    >
+    <div className="h-full relative" style={{ minHeight: '400px', width: '100%', overflow: 'hidden' }}>
       <style
         dangerouslySetInnerHTML={{
           __html: `
@@ -521,6 +469,9 @@ export const StreamingCodeDisplay: React.FC<{
         `,
         }}
       />
+      
+
+     
 
       {/* Main VS Code-like content - BEHIND OVERLAYS */}
       <div
@@ -529,6 +480,7 @@ export const StreamingCodeDisplay: React.FC<{
         }`}
       >
         {/* Simple Header */}
+        
 
         {/* Content Area: VS Code-like layout with file tree and single editor */}
         <div className="flex-1 overflow-hidden flex">
@@ -539,14 +491,16 @@ export const StreamingCodeDisplay: React.FC<{
               <div className="px-4 py-3 border-b border-default bg-neutral-tile">
                 <h3 className="text-sm font-medium text-body">EXPLORER</h3>
               </div>
-
+              
               {/* File Tree Content */}
               <div className="flex-1 overflow-auto">
-                {Object.entries(folderStructure).map(
-                  ([name, item]: [string, any]) => (
-                    <FileTreeItem key={name} item={item} path={name} />
-                  )
-                )}
+                {Object.entries(folderStructure).map(([name, item]: [string, any]) => (
+                  <FileTreeItem 
+                    key={name}
+                    item={item} 
+                    path={name}
+                  />
+                ))}
               </div>
             </div>
           )}
@@ -558,6 +512,7 @@ export const StreamingCodeDisplay: React.FC<{
               <div className="px-4 py-2 bg-subtle border-b border-default flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-body">{selectedFile}</span>
+                  
                 </div>
               </div>
             )}
@@ -623,12 +578,8 @@ export const StreamingCodeDisplay: React.FC<{
                     <div className="w-16 h-16 bg-subtle rounded-lg mx-auto mb-4 flex items-center justify-center">
                       <FileText className="w-8 h-8 text-muted" />
                     </div>
-                    <p className="text-lg text-body">
-                      Ready for code generation
-                    </p>
-                    <p className="text-sm text-muted">
-                      Files will appear here when generated
-                    </p>
+                    <p className="text-lg text-body">Ready for code generation</p>
+                    <p className="text-sm text-muted">Files will appear here when generated</p>
                   </div>
                 </div>
               )}
@@ -657,287 +608,68 @@ export class StreamingCodeParser {
   } {
     const now = Date.now();
 
-    // Cache key based on chunk size and content hash
-    const cacheKey = `${chunk.length}-${chunk
-      .slice(0, 100)
-      .replace(/\s/g, "")}`;
+    // Cache key based on chunk size and trailing signature
+    const cacheKey = `${chunk.length}-${chunk.slice(-200)}`;
     if (now - this.lastParseTime < 100 && this.parseCache.has(cacheKey)) {
       return this.parseCache.get(cacheKey);
     }
     this.lastParseTime = now;
 
-    // Limit chunk size for performance but keep more context
-    const limitedChunk = chunk.length > 50000 ? chunk.slice(-50000) : chunk;
+    // Limit buffer for performance, preserve tail for partial tags
+    const limitedChunk = chunk.length > 200000 ? chunk.slice(-200000) : chunk;
 
-    const files: Array<{
-      filename: string;
-      content: string;
-      isComplete: boolean;
-      size: number;
-    }> = [];
-    let currentFile: string | undefined;
-    let progress = 0;
-    let totalSize = 0;
+    // Extract complete <file> blocks
+    const { files, currentFile } = this.extractFilesFromXml(limitedChunk);
 
-    // Strategy 1: Use LLMCodeParser JSON extraction logic
-    try {
-      const extractedJson = this.extractJsonFromText(limitedChunk);
-      if (extractedJson) {
-        const data = JSON.parse(extractedJson);
-
-        // Handle different JSON structures (same as LLMCodeParser)
-        let codefilesData: Record<string, string>;
-
-        if (data.codefiles) {
-          // Direct codefiles structure
-          codefilesData = data.codefiles;
-        } else if (data.content && data.content[0] && data.content[0].text) {
-          // Nested structure - extract from content
-          const innerData = JSON.parse(data.content[0].text);
-          if (innerData.codefiles) {
-            codefilesData = innerData.codefiles;
-          } else {
-            throw new Error("No codefiles found in nested structure");
-          }
-        } else {
-          throw new Error("Missing or invalid codefiles property");
-        }
-
-        // Extract and unescape code files using LLMCodeParser logic
-        Object.entries(codefilesData).forEach(([path, content]) => {
-          const filename = path.replace(/^[\/\\]+/, "");
-          const unescapedContent = this.unescapeString(content as string);
-          const size = unescapedContent.length;
-          const isComplete = this.isFileComplete(unescapedContent, filename);
-
-          if (this.isValidFilename(filename)) {
-            files.push({
-              filename,
-              content: unescapedContent,
-              isComplete,
-              size,
-            });
-            totalSize += size;
-
-            if (!isComplete) {
-              currentFile = filename;
-            }
-          }
-        });
-      }
-    } catch (e) {
-    }
-
-    // Strategy 2: Enhanced JSON structure parsing (existing logic as fallback)
-    if (files.length === 0) {
-      try {
-        const jsonPatterns = [
-          /\{[^{}]*"codefiles"\s*:\s*\{((?:[^{}]|\{[^{}]*\})*)\}[^{}]*\}/g,
-          /"codefiles"\s*:\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g,
-          /"codefiles"\s*:\s*\{([\s\S]*?)\}/g,
-        ];
-
-        for (const pattern of jsonPatterns) {
-          const matches = Array.from(limitedChunk.matchAll(pattern));
-          for (const match of matches) {
-            try {
-              const codefilesContent = match[1];
-              const parsedFiles = this.parseCodefilesContent(codefilesContent);
-              files.push(...parsedFiles);
-
-              if (parsedFiles.length > 0) {
-                break;
-              }
-            } catch (e) {
-            }
-          }
-          if (files.length > 0) break;
-        }
-      } catch (e) {
-      }
-    }
-
-    // Strategy 3: Direct file pattern matching (improved)
-    if (files.length === 0) {
-      try {
-        const filePatterns = [
-          /"([^"]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))"\s*:\s*"((?:[^"\\]|\\.)*)"/g,
-          /'([^']+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))'\s*:\s*'((?:[^'\\]|\\.)*)'/g,
-          /([^"'\s]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql))\s*:\s*"((?:[^"\\]|\\.)*)"/g,
-        ];
-
-        for (const pattern of filePatterns) {
-          const matches = Array.from(limitedChunk.matchAll(pattern));
-          for (const match of matches) {
-            const filename = match[1].trim().replace(/^[\/\\]+/, "");
-            let content = match[2];
-
-            // Use LLMCodeParser unescaping
-            content = this.unescapeString(content);
-
-            const size = content.length;
-            const isComplete = this.isFileComplete(content, filename);
-
-            if (content.length > 10 && this.isValidFilename(filename)) {
-              files.push({ filename, content, isComplete, size });
-              totalSize += size;
-
-              if (!isComplete) {
-                currentFile = filename;
-              }
-            }
-          }
-          if (files.length > 0) {
-            break;
-          }
-        }
-      } catch (e) {
-      }
-    }
-
-    // Strategy 4: Markdown code blocks with file headers
-    if (files.length === 0) {
-      const markdownPatterns = [
-        /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala):([^\n]+)\n([\s\S]*?)```/g,
-        /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala)\s+([^\n]+)\n([\s\S]*?)```/g,
-        /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala)\s*\n\/\/\s*([^\n]+)\n([\s\S]*?)```/g,
-        /```(?:typescript|tsx|ts|javascript|jsx|js|css|html|json|sql|env|python|java|c|cpp|php|ruby|go|rust|swift|kotlin|scala)\s*\n\/\*\s*([^\*]+)\s*\*\/\n([\s\S]*?)```/g,
-      ];
-
-      for (const pattern of markdownPatterns) {
-        const matches = Array.from(limitedChunk.matchAll(pattern));
-        for (const match of matches) {
-          const filename = match[1].trim().replace(/^[\/\\]+/, "");
-          const content = match[2].trim();
-          const size = content.length;
-
-          if (content.length > 20 && this.isValidFilename(filename)) {
-            const isComplete = this.isFileComplete(content, filename);
-            files.push({ filename, content, isComplete, size });
-            totalSize += size;
-
-            if (!isComplete) {
-              currentFile = filename;
-            }
-          }
-        }
-        if (files.length > 0) {
-          break;
-        }
-      }
-    }
-
-    // Strategy 5: File headers followed by code blocks
-    if (files.length === 0) {
-      const headerPatterns = [
-        /##\s*([^\n]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))\s*\n```[^\n]*\n([\s\S]*?)```/g,
-        /###?\s*`([^`]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))`\s*\n```[^\n]*\n([\s\S]*?)```/g,
-        /File:\s*([^\n]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))\s*\n```[^\n]*\n([\s\S]*?)```/g,
-        /\*\*([^\*]+\.(?:tsx?|jsx?|js|ts|css|html?|json|md|txt|env|sql|py|java|c|cpp|php|rb|go|rs|swift|kt|scala))\*\*\s*\n```[^\n]*\n([\s\S]*?)```/g,
-      ];
-
-      for (const pattern of headerPatterns) {
-        const matches = Array.from(limitedChunk.matchAll(pattern));
-        for (const match of matches) {
-          const filename = match[1].trim().replace(/^[\/\\]+/, "");
-          const content = match[2].trim();
-          const size = content.length;
-
-          if (content.length > 20 && this.isValidFilename(filename)) {
-            const isComplete = this.isFileComplete(content, filename);
-            files.push({ filename, content, isComplete, size });
-            totalSize += size;
-
-            if (!isComplete) {
-              currentFile = filename;
-            }
-          }
-        }
-        if (files.length > 0) {
-          break;
-        }
-      }
-    }
-
-    // Remove duplicates and merge similar files
+    // Deduplicate and compute progress
     const uniqueFiles = this.deduplicateFiles(files);
+    const progress = this.calculateProgress(uniqueFiles, limitedChunk.length);
+    const totalSize = uniqueFiles.reduce((sum, f) => sum + f.size, 0);
 
-    // Calculate progress
-    progress = this.calculateProgress(uniqueFiles, chunk.length);
-
-    // If we have a current file being generated, adjust progress
-    if (currentFile && uniqueFiles.length > 0) {
-      const fileIndex = uniqueFiles.findIndex(
-        (f) => f.filename === currentFile
-      );
-      if (fileIndex !== -1) {
-        progress = Math.max(
-          progress,
-          ((fileIndex + 0.5) / uniqueFiles.length) * 100
-        );
-      }
-    }
-
-    // Final progress calculation
-    totalSize = uniqueFiles.reduce((sum, file) => sum + file.size, 0);
-    progress = Math.min(Math.max(progress, 0), 99);
-
-    const result = {
-      files: uniqueFiles,
-      currentFile,
-      progress,
-      totalSize,
-    };
-
-    // Cache result
+    const result = { files: uniqueFiles, currentFile, progress, totalSize };
     this.parseCache.set(cacheKey, result);
     if (this.parseCache.size > 50) {
       const firstKey = this.parseCache.keys().next().value;
-      if (firstKey !== undefined) {
-        this.parseCache.delete(firstKey);
-      }
+      if (firstKey !== undefined) this.parseCache.delete(firstKey);
     }
-
     return result;
   }
 
-  /**
-   * Extracts JSON from text, handling various formats - from LLMCodeParser
-   */
-  private static extractJsonFromText(input: string): string | null {
-    // Try to parse the input as JSON directly first
-    try {
-      JSON.parse(input);
-      return input;
-    } catch (e) {
-      // Continue with extraction methods
+  // New: XML file block extractor for streaming buffer
+  private static extractFilesFromXml(buffer: string): {
+    files: Array<{ filename: string; content: string; isComplete: boolean; size: number }>;
+    currentFile?: string;
+  } {
+    const files: Array<{ filename: string; content: string; isComplete: boolean; size: number }> = [];
+
+    // Find complete <file path="..."> ... </file> blocks
+    const fileBlockRegex = /<file\s+path=\"([^\"]+)\">([\s\S]*?)<\/file>/g;
+    let match: RegExpExecArray | null;
+    while ((match = fileBlockRegex.exec(buffer)) !== null) {
+      const rawPath = match[1];
+      const content = match[2];
+      const filename = rawPath.trim().replace(/^[\/\\]+/, "");
+      if (!this.isValidFilename(filename)) continue;
+      const size = content.length;
+      files.push({ filename, content, isComplete: true, size });
     }
 
-    // Handle nested JSON structure (like your example)
-    try {
-      const parsed = JSON.parse(input);
-      if (parsed.content && parsed.content[0] && parsed.content[0].text) {
-        return this.extractJsonFromText(parsed.content[0].text);
+    // Detect last open <file ...> without closing tag as current
+    let currentFile: string | undefined;
+    const lastOpenIdx = buffer.lastIndexOf('<file ');
+    if (lastOpenIdx !== -1) {
+      const openSlice = buffer.slice(lastOpenIdx);
+      const openMatch = openSlice.match(/<file\s+path=\"([^\"]+)\">/);
+      const hasClose = openSlice.includes('</file>');
+      if (openMatch && !hasClose) {
+        currentFile = openMatch[1].trim().replace(/^[\/\\]+/, "");
       }
-    } catch (e) {
-      // Continue with other methods
     }
 
-    // Remove markdown code blocks if present
-    let cleanInput = input
-      .replace(/```json\s*\n?/g, "")
-      .replace(/```\s*$/g, "");
-
-    // Find the first opening brace and last closing brace
-    const firstBrace = cleanInput.indexOf("{");
-    const lastBrace = cleanInput.lastIndexOf("}");
-
-    if (firstBrace === -1 || lastBrace === -1 || firstBrace >= lastBrace) {
-      return null; // No valid JSON object found
-    }
-
-    return cleanInput.substring(firstBrace, lastBrace + 1);
+    return { files, currentFile };
   }
+
+  // (Deprecated) JSON extractor removed for XML streaming
 
   /**
    * Unescapes JSON escaped strings - from LLMCodeParser
@@ -951,7 +683,9 @@ export class StreamingCodeParser {
       .replace(/\\\\/g, "\\");
   }
 
-  private static parseCodefilesContent(content: string): Array<{
+  private static parseCodefilesContent(
+    content: string
+  ): Array<{
     filename: string;
     content: string;
     isComplete: boolean;
@@ -1384,7 +1118,9 @@ export const FileCompletionTracker: React.FC<{
                   >
                     <span>{categoryIcon}</span>
                     <span className="capitalize">{categoryName}</span>
-                    <span className="text-muted">({categoryFiles.length})</span>
+                    <span className="text-muted">
+                      ({categoryFiles.length})
+                    </span>
                     <span className="ml-auto">{isExpanded ? "−" : "+"}</span>
                   </button>
 

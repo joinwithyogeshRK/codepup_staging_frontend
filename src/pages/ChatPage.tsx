@@ -120,6 +120,7 @@ const ChatPage: React.FC = () => {
   const [isContainerOnline, setIsContainerOnline] = useState<boolean | null>(
     null
   );
+  const [isCheckingContainer, setIsCheckingContainer] = useState(false);
   // Reusable container status checker (HEAD)
   const checkContainerStatus = useCallback(
     async (url: string): Promise<boolean> => {
@@ -282,18 +283,25 @@ const ChatPage: React.FC = () => {
   useEffect(() => {
     if (!previewUrl) {
       setIsContainerOnline(null);
+      setIsCheckingContainer(false);
       return;
     }
     if (isWorkflowActive || isStreamingGeneration || isStreamingModification) {
+      setIsCheckingContainer(false);
       return;
     }
     let canceled = false;
     (async () => {
+      setIsCheckingContainer(true);
       const ok = await checkContainerStatus(previewUrl);
-      if (!canceled) setIsContainerOnline(ok);
+      if (!canceled) {
+        setIsContainerOnline(ok);
+        setIsCheckingContainer(false);
+      }
     })();
     return () => {
       canceled = true;
+      setIsCheckingContainer(false);
     };
   }, [
     previewUrl,
@@ -1732,7 +1740,20 @@ const ChatPage: React.FC = () => {
                 <>
                   {/* Preview iframe with enhanced refresh capabilities */}
                   {previewUrl ? (
-                    isContainerOnline === false ? (
+                    isCheckingContainer ? (
+                      /* Container status checking - show loading spinner */
+                      <div className="w-full h-full flex flex-col items-center justify-center bg-placeholder">
+                        <div className="text-center max-w-md px-4">
+                          <div className="w-16 h-16 bg-neutral-tile rounded-lg mx-auto mb-4 flex items-center justify-center">
+                            <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                          </div>
+                          <h3 className="text-lg font-semibold text-strong mb-2">
+                            Checking Preview Status
+                          </h3>
+                          
+                        </div>
+                      </div>
+                    ) : isContainerOnline === false ? (
                       <BlankApp
                         projectId={projectId}
                         disableActivate={isModifying || isStreamingModification}

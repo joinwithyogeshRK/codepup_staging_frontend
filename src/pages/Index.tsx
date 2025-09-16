@@ -433,8 +433,9 @@ const ProjectCard = React.memo(
             // Live iframe preview
             <iframe
               src={project.productionUrl}
-              className="w-full h-full rounded-lg pointer-events-none"
+              className="w-full h-full scale-50 origin-top-left transform pointer-events-none"
               title={`${project.name} preview`}
+              style={{ width: "211%", height: "211%" }}
             />
           ) : (
             // Static image fallback (always show image when no productionUrl)
