@@ -54,6 +54,8 @@ interface ApiResponse {
     page: number;
     limit: number;
     total: number;
+    totalPages: number;
+    hasMore: boolean;
   };
 }
 
@@ -328,15 +330,16 @@ const ProjectCard: React.FC<
 
 const ProjectGallery: React.FC = () => {
   const [projects, setProjects] = useState<HackathonPost[]>([]);
-  const [filteredProjects, setFilteredProjects] = useState<HackathonPost[]>([]);
   const [featuredProjects, setFeaturedProjects] = useState<HackathonPost[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [availableTags, setAvailableTags] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadingFeatured, setLoadingFeatured] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<number>(1);
   const [hasMore, setHasMore] = useState<boolean>(true);
+  const [totalCount, setTotalCount] = useState<number>(0);
   const [likedProjects, setLikedProjects] = useState<Set<number>>(new Set());
   const [carouselScrollRef, setCarouselScrollRef] =
     useState<HTMLDivElement | null>(null);
@@ -389,9 +392,11 @@ const ProjectGallery: React.FC = () => {
         .join(" ")
     );
   };
+  // Fetch regular projects with server-side filtering
   const fetchProjects = async (
     pageNum: number = 1,
-    append: boolean = false
+    append: boolean = false,
+    selectedTag?: string
   ): Promise<void> => {
     try {
       setLoading(true);
@@ -400,9 +405,14 @@ const ProjectGallery: React.FC = () => {
       // Get token (optional for public route)
       const token = await getToken();
 
-      const url = `${
+      // Build URL with tag parameter if provided
+      let url = `${
         import.meta.env.VITE_BASE_URL
       }/api/hackathon?page=${pageNum}&limit=12`;
+
+      if (selectedTag) {
+        url += `&tag=${encodeURIComponent(selectedTag)}`;
+      }
 
       // Retry logic for fetching projects
       let retryCount = 0;
@@ -460,16 +470,16 @@ const ProjectGallery: React.FC = () => {
           if (data.success && data.data) {
             if (append) {
               setProjects((prev) => [...prev, ...data.data]);
-              setFilteredProjects((prev) => [...prev, ...data.data]);
             } else {
               setProjects(data.data);
-              setFilteredProjects(data.data);
             }
 
-            // Check if there are more pages
-            if (data.pagination && data.data.length < data.pagination.limit) {
-              setHasMore(false);
+            // Update pagination info from server response
+            if (data.pagination) {
+              setTotalCount(data.pagination.total);
+              setHasMore(data.pagination.page < data.pagination.totalPages);
             } else {
+              // Fallback pagination logic
               setHasMore(data.data.length === 12);
             }
             return; // Success, exit retry loop
@@ -515,29 +525,78 @@ const ProjectGallery: React.FC = () => {
     }
   };
 
+  // Fetch featured projects separately
+  const fetchFeaturedProjects = async (): Promise<void> => {
+    try {
+      setLoadingFeatured(true);
+
+      // Get token (optional for public route)
+      const token = await getToken();
+
+      const url = `${import.meta.env.VITE_BASE_URL}/api/hackathon/featured`;
+
+      // Build headers conditionally based on token availability
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch(url, {
+        method: "GET",
+        headers,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to load featured projects (${response.status})`);
+      }
+
+      const data = await response.json();
+
+      if (data.success && data.data) {
+        setFeaturedProjects(data.data);
+      } else {
+        throw new Error(data.error || "Invalid response from server");
+      }
+    } catch (err) {
+      console.warn("Failed to fetch featured projects:", err);
+      // Don't show error for featured projects, just use empty array
+      setFeaturedProjects([]);
+    } finally {
+      setLoadingFeatured(false);
+    }
+  };
+
   // Load projects and tags on component mount
   useEffect(() => {
+    fetchFeaturedProjects();
     fetchProjects(1, false);
     fetchTags();
   }, []);
+
+  // Reload projects when selected tags change
+  useEffect(() => {
+    // Reset pagination when filters change
+    setPage(1);
+    setHasMore(true);
+
+    // Fetch projects with new filter
+    const selectedTag = selectedTags.length > 0 ? selectedTags[0] : undefined;
+    fetchProjects(1, false, selectedTag);
+  }, [selectedTags]);
 
   // Fetch available tags
   const fetchTags = async (): Promise<void> => {
     setAvailableTags(fallbackTags);
   };
 
-  // Filter projects based on search query and selected tags
-  useEffect(() => {
+  // Filter projects based on search query only (tags are now server-side filtered)
+  const filteredProjects = React.useMemo(() => {
     let filtered = projects;
-    let featured: HackathonPost[] = [];
 
-    // Featured projects: Show all projects with featuredFlag === 1 (no filtering applied)
-    featured = projects.filter((project) => project.featuredFlag === 1);
-
-    // All Projects section: Apply filters and exclude featured projects to avoid duplicates
-    filtered = projects.filter((project) => project.featuredFlag !== 1);
-
-    // Apply search filter to All Projects only
+    // Apply search filter only (tags are handled server-side)
     if (searchQuery.trim()) {
       filtered = filtered.filter(
         (project) =>
@@ -556,16 +615,8 @@ const ProjectGallery: React.FC = () => {
       );
     }
 
-    // Apply tag filter to All Projects only
-    if (selectedTags.length > 0) {
-      filtered = filtered.filter((project) =>
-        selectedTags.includes(project.tags)
-      );
-    }
-
-    setFeaturedProjects(featured);
-    setFilteredProjects(filtered);
-  }, [searchQuery, selectedTags, projects]);
+    return filtered;
+  }, [searchQuery, projects]);
 
   const handleLike = (projectId: number, isLiked: boolean): void => {
     // Update local state to reflect the like
@@ -593,17 +644,22 @@ const ProjectGallery: React.FC = () => {
   };
 
   const handleLoadMore = (): void => {
-    const nextPage = page + 1;
-    setPage(nextPage);
-    fetchProjects(nextPage, true);
+    if (hasMore && !loading) {
+      const nextPage = page + 1;
+      setPage(nextPage);
+      // Pass the selected tag for server-side filtering
+      const selectedTag = selectedTags.length > 0 ? selectedTags[0] : undefined;
+      fetchProjects(nextPage, true, selectedTag);
+    }
   };
 
   const handleTagToggle = (tag: string): void => {
     setSelectedTags((prev) => {
+      // Only allow single tag selection for server-side filtering
       if (prev.includes(tag)) {
-        return prev.filter((t) => t !== tag);
+        return [];
       } else {
-        return [...prev, tag];
+        return [tag];
       }
     });
   };
@@ -790,20 +846,18 @@ const ProjectGallery: React.FC = () => {
           </h2>
           <div className="flex-1 h-px bg-gradient-to-r from-slate-300 to-transparent"></div>
           <span className="text-slate-500 text-sm">
-            {filteredProjects.length} project
-            {filteredProjects.length !== 1 ? "s" : ""}
+            {searchQuery ? filteredProjects.length : (totalCount > 0 ? totalCount : filteredProjects.length)} project
+            {(searchQuery ? filteredProjects.length : (totalCount > 0 ? totalCount : filteredProjects.length)) !== 1 ? "s" : ""}
+            {selectedTags.length > 0 && (
+              <span className="ml-1 text-blue-600">
+                • filtered by {formatTagForDisplay(selectedTags[0])}
+              </span>
+            )}
           </span>
         </div>
 
         {/* Tag Filter Pills - Only for All Projects */}
         <div className="mb-8">
-          <div className="flex items-center justify-center mb-4">
-            <div className="flex items-center space-x-2 text-slate-700">
-              <Filter className="w-4 h-4 text-slate-600" />
-              <span className="font-medium text-sm">Filter by tags:</span>
-            </div>
-          </div>
-
           <div className="w-full overflow-x-auto hide-scrollbar">
             <div className="flex items-center space-x-2 sm:space-x-3 pb-2 min-w-max px-2 sm:px-4 justify-center">
               {/* All Tags Pill */}
@@ -860,8 +914,8 @@ const ProjectGallery: React.FC = () => {
               ))}
             </div>
 
-            {/* Load More Button */}
-            {hasMore && !searchQuery && selectedTags.length === 0 && (
+            {/* Load More Button - Show when no search query (server-side pagination works with tags) */}
+            {hasMore && !searchQuery && (
               <div className="flex justify-center mt-12">
                 <button
                   onClick={handleLoadMore}
@@ -872,6 +926,9 @@ const ProjectGallery: React.FC = () => {
                     <Loader className="w-4 h-4 animate-spin mr-2" />
                   ) : null}
                   Load More Projects
+                  {totalCount > 0 && (
+                    <span className="ml-2 text-emerald-200">({projects.length}/{totalCount})</span>
+                  )}
                 </button>
               </div>
             )}
