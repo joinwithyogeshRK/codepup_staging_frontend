@@ -107,7 +107,6 @@ const IndividualPost: React.FC = () => {
         throw new Error(data.error || "Failed to fetch post");
       }
     } catch (err) {
-      console.error("Failed to fetch post:", err);
       setError(err instanceof Error ? err.message : "Failed to fetch post");
     } finally {
       setLoading(false);
@@ -121,7 +120,6 @@ const IndividualPost: React.FC = () => {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch (error) {
-      console.error("Failed to copy:", error);
       // Fallback for older browsers
       const textArea = document.createElement("textarea");
       textArea.value = text;
@@ -226,8 +224,6 @@ const IndividualPost: React.FC = () => {
       }
     
     } catch (error) {     //@ts-ignore
-      console.warn("Like action failed:", error.message);
-      // Could show a toast notification here instead of console.error
     } finally {
       setIsLiking(false);
     }
@@ -322,7 +318,6 @@ const IndividualPost: React.FC = () => {
         }
       }
     } catch (error) {      //@ts-ignore
-      console.warn("Delete action failed:", error.message);    //@ts-ignore
       alert(`Failed to delete post: ${error.message}. Please try again.`);
     } finally {
       setIsDeleting(false);

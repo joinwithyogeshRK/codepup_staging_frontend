@@ -234,6 +234,7 @@ export const useChatPageLogic = (
     setWorkflowProgress,
     setCurrentProjectInfo,
     setCurrentProject,
+    currentProject,
     setError,
     setIsServerHealthy,
     setIsLoading,
@@ -337,7 +338,6 @@ export const useChatPageLogic = (
       const creditsValue = typeof total === "number" ? total : 0;
       setCredits(creditsValue);
     } catch (e) {
-      console.warn("Failed to fetch credits");
     }
   }, [baseUrl, getToken, setCredits, clerkId]);
   const scrollToBottom = useCallback(() => {
@@ -404,7 +404,6 @@ export const useChatPageLogic = (
         const parsedUser = JSON.parse(storedDbUser);
         return parsedUser.id;
       } catch (e) {
-        console.warn("Failed to parse stored dbUser");
       }
     }
 
@@ -638,13 +637,11 @@ export const useChatPageLogic = (
                   fetchCredits();
                 }
               } catch (e) {
-                console.warn("Error parsing streaming data:", e);
               }
             }
           }
         }
       } catch (error: unknown) {
-        console.error("❌ Streaming modification failed:", error);
         
         // Properly type check the error
         if (error instanceof Error) {
@@ -813,7 +810,6 @@ export const useChatPageLogic = (
         await uploadFilesToDatabase(files, projectId, token);
       }
     } catch (error) {
-      console.error('❌ Failed to upload files to database:', error);
       // Don't show error to user as this is a background operation
     }
   }, [projectId, getToken]);
@@ -1047,7 +1043,6 @@ export const useChatPageLogic = (
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     } catch (error) {
-      console.warn("Error processing chunk queue:", error);
     } finally {
       isProcessingQueue.current = false;
     }
@@ -1152,7 +1147,6 @@ export const useChatPageLogic = (
           fetchCredits();
           if (projId) {
             // Re-fetch project details to get the authoritative deploymentUrl
-            console.log("Loading project: ", projId);
             loadProject(projId);
           }
           break;
@@ -1222,7 +1216,6 @@ export const useChatPageLogic = (
             // Refresh credits and reload project for authoritative deploymentUrl
             fetchCredits();
             if (data.result.projectId) {
-              console.log("Loading project: ", data.result.projectId);
               loadProject(data.result.projectId);
             }
           }
@@ -1403,14 +1396,17 @@ export const useChatPageLogic = (
         } else {
           setProjectStatus("idle");
         }
+
+        // Return the loaded project so callers can act synchronously on status
+        return project;
       } catch (error) {
-        console.error(`❌ Failed to load project ${projId}:`, error);
         if (axios.isAxiosError(error) && error.response?.status === 404) {
           setError(`Project with ID ${projId} not found.`);
         } else {
           setError("Failed to load project");
         }
         setProjectStatus("error");
+        return null;
       }
     },
     [
@@ -1432,9 +1428,13 @@ export const useChatPageLogic = (
         return;
       }
 
+      // Skip fetching messages while project is still pending
+      if ((currentProject as any)?.status === "pending") {
+        return;
+      }
+
       try {
         const token = await getToken();
-        console.log("getconversation");
 
         if (projectId) {
           const conversationResponse = await axios.get(
@@ -1472,15 +1472,11 @@ export const useChatPageLogic = (
 
         projectLoaded.current = true;
       } catch (error) {
-        console.warn(
-          `⚠️ Could not load messages for project ${projectId}:`,
-          error
-        );
         setMessages([]);
         projectLoaded.current = true;
       }
     },
-    [baseUrl, setMessages]
+    [baseUrl, setMessages, currentProject]
   );
 
   const startStreamingFrontendGeneration = useCallback(
@@ -1600,7 +1596,6 @@ export const useChatPageLogic = (
                   handleStreamingData(data, projId);
                 }
               } catch (e) {
-                console.warn("Error parsing streaming data:", e);
               }
             }
           }
@@ -1611,7 +1606,6 @@ export const useChatPageLogic = (
           }
         }
       } catch (error) {
-        console.error(`❌ Streaming ${projectScope} generation failed:`, error);
         const errorMessage =
           error instanceof Error
             ? error.message
@@ -2049,7 +2043,6 @@ export const useChatPageLogic = (
           }
         }
       } catch (error) {
-        console.error("❌ Workflow failed:", error);
         const errorMessage =
           error instanceof Error ? error.message : "Workflow failed";
         setError(errorMessage);
@@ -2191,10 +2184,8 @@ export const useChatPageLogic = (
           const data = await stopResponse.json();
           if (data.success) {
           } else {
-            console.warn("⚠️ Backend reported no active generation to stop");
           }
         } catch (err) {
-          console.error("❌ Failed to stop generation on backend:", err);
         }
       }
 
@@ -2373,7 +2364,6 @@ export const useChatPageLogic = (
               body: JSON.stringify({ projectId }),
             });
           } catch (err) {
-            console.warn("Failed to stop on unmount:", err);
           }
         })();
       }
@@ -2509,7 +2499,6 @@ export const useChatPageLogic = (
         throw new Error("No project ID available for workflow");
       }
     } catch (error) {
-      console.error("❌ Error in handleSubmit:", error);
       setError("Failed to process request");
 
       const errorMessage: Message = {
@@ -2579,7 +2568,6 @@ export const useChatPageLogic = (
           // Show category selection for clipboard file
           setShowUploadMenu(true);
         } else {
-          console.error("❌ Failed to get file from clipboard item");
         }
       } else {
         // Not an image: allow default paste and don't open upload menu
@@ -2665,8 +2653,10 @@ export const useChatPageLogic = (
       const isHealthy = await checkServerHealth();
       if (isHealthy) {
         if (existingProject && projectId) {
-          await loadProject(projectId);
-          await loadProjectMessages(projectId);
+          const proj = await loadProject(projectId);
+          if (proj && proj.status !== "pending") {
+            await loadProjectMessages(projectId);
+          }
         } else if (fromWorkflow && navPrompt && projectId) {
           setPrompt(navPrompt);
           await startCompleteWorkflow(navPrompt, projectId);
@@ -2739,7 +2729,7 @@ export const useChatPageLogic = (
       try {
         if (fromWorkflow && projectId) {
           // **CRITICAL FIX**: Load the project first AND check workflow state
-          await loadProject(projectId);
+          const loaded = await loadProject(projectId);
 
           // Check if there's already a workflow state
           const existingWorkflowState = WorkflowStateManager.load(projectId);
@@ -2796,16 +2786,19 @@ export const useChatPageLogic = (
             WorkflowStateManager.clear(projectId);
           }
 
-          await loadProject(projectId);
-          await loadProjectMessages(projectId);
+          const proj = await loadProject(projectId);
+          if (proj && proj.status !== "pending") {
+            await loadProjectMessages(projectId);
+          }
         } else if (projectId) {
-          await loadProject(projectId);
-          await loadProjectMessages(projectId);
+          const proj = await loadProject(projectId);
+          if (proj && proj.status !== "pending") {
+            await loadProjectMessages(projectId);
+          }
         } else {
           setProjectStatus("idle");
         }
       } catch (error) {
-        console.error("❌ Initialization error:", error);
         setError("Failed to initialize project");
         setProjectStatus("error");
       } finally {

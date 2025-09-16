@@ -125,13 +125,7 @@ const UnifiedFileUploadSection = forwardRef<
         );
         return extractedImages;
       } catch (error: unknown) {
-        console.error("❌ Detailed PDF extraction error:", error);
-        console.error("📁 PDF file details:", {
-          name: pdfFile.name,
-          size: pdfFile.size,
-          type: pdfFile.type,
-        });
-
+        
         const errorMessage =
           error instanceof Error ? error.message : String(error);
 
@@ -231,7 +225,6 @@ const UnifiedFileUploadSection = forwardRef<
                   await uploadFilesToDatabase(selectedFiles, projectId, token);
                 }
               } catch (error) {
-                console.error("❌ Failed to upload files to database:", error);
                 // Don't show error to user as this is a background operation
               }
             }
@@ -241,7 +234,6 @@ const UnifiedFileUploadSection = forwardRef<
             showToast("No valid files to process", "error");
           }
         } catch (error) {
-          console.error("Error processing files:", error);
           showToast("Error processing files", "error");
         }
 
@@ -267,7 +259,6 @@ const UnifiedFileUploadSection = forwardRef<
         // Add more document type conversions as needed
         return null;
       } catch (error) {
-        console.error("Error converting document to image:", error);
         return null;
       }
     };

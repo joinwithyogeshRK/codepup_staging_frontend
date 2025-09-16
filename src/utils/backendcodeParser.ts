@@ -323,7 +323,6 @@ function parseInput(input: string): ParsedResult {
     const validation = validateParsedResult(result);
 
     if (!validation.valid) {
-      console.warn("Parsing warnings:", validation.errors);
     }
 
     return result;

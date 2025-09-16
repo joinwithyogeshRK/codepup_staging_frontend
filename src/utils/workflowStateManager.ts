@@ -20,7 +20,6 @@ export const WorkflowStateManager = {
         JSON.stringify({ ...state, lastUpdated: Date.now() })
       );
     } catch (e) {
-      console.warn("Failed to save workflow state:", e);
     }
   },
 
@@ -41,7 +40,6 @@ export const WorkflowStateManager = {
 
       return state;
     } catch (e) {
-      console.warn("Failed to load workflow state:", e);
       return null;
     }
   },
@@ -50,7 +48,6 @@ export const WorkflowStateManager = {
     try {
       localStorage.removeItem(WorkflowStateManager.getKey(projectId));
     } catch (e) {
-      console.warn("Failed to clear workflow state:", e);
     }
   },
 

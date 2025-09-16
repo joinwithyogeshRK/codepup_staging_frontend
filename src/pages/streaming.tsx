@@ -306,7 +306,6 @@ export const StreamingCodeDisplay: React.FC<{
   // === Monaco Editor Error Handling ===
   // Handle Monaco editor errors with fallback to text display
   const handleEditorError = useCallback((error: any, filename: string) => {
-    console.error(`Monaco Editor Error for ${filename}:`, error);
     // Fallback to simple text display if Monaco fails
     setFileStates((prev) =>
       prev.map((f) =>
@@ -326,7 +325,6 @@ export const StreamingCodeDisplay: React.FC<{
             editor.dispose();
           }
         } catch (e) {
-          console.warn("Error disposing Monaco editor:", e);
         }
       });
       editorRefs.current.clear();
@@ -728,10 +726,6 @@ export class StreamingCodeParser {
         });
       }
     } catch (e) {
-      console.error(
-        "LLMCodeParser JSON parsing failed, trying fallback methods:",
-        e
-      );
     }
 
     // Strategy 2: Enhanced JSON structure parsing (existing logic as fallback)
@@ -755,13 +749,11 @@ export class StreamingCodeParser {
                 break;
               }
             } catch (e) {
-              console.error("JSON parse attempt failed:", e);
             }
           }
           if (files.length > 0) break;
         }
       } catch (e) {
-        console.error("JSON parsing failed, trying fallback methods:", e);
       }
     }
 
@@ -800,7 +792,6 @@ export class StreamingCodeParser {
           }
         }
       } catch (e) {
-        console.error("Direct pattern parsing failed:", e);
       }
     }
 

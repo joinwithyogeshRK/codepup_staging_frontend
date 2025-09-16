@@ -50,7 +50,6 @@ function parseLLMResponse(responseText: string): ParseResult {
     );
 
     if (missingFields.length > 0) {
-      console.warn(`Missing required fields: ${missingFields.join(", ")}`);
     }
 
     // Ensure arrays are arrays
@@ -154,10 +153,7 @@ function parseLLMResponseAdvanced(responseText: string): ParseResult {
         strategy: i + 1,
       };
     } catch (error) {
-      console.error(
-        `Strategy ${i + 1} failed:`,
-        error instanceof Error ? error.message : "Unknown error"
-      );
+      
       continue;
     }
   }
@@ -228,7 +224,6 @@ function handleLLMResponse(
   const parseResult = parseLLMResponseAdvanced(responseText);
 
   if (!parseResult.success) {
-    console.error("Failed to parse LLM response:", parseResult.error);
     return null;
   }
 

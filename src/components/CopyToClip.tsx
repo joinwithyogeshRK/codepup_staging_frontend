@@ -10,7 +10,6 @@ const CopyLinkButton = ({ link }: { link: string }) => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1000); // Reset after 500ms
     } catch (err) {
-      console.error("Failed to copy: ", err);
     }
   };
 

@@ -119,7 +119,6 @@ const SupabaseConfigForm: React.FC<SupabaseConfigFormProps> = ({
             ...parsedConfig,
           }));
         } catch (error) {
-          console.warn("Failed to load stored Supabase config");
         }
       }
 
@@ -310,7 +309,6 @@ const SupabaseConfigForm: React.FC<SupabaseConfigFormProps> = ({
       setErrors({});
       setShowProjectLimit(false);
     } catch (error) {
-      console.error("Error fetching credentials:", error);
       setErrors((prev) => ({
         ...prev,
         accessToken:
@@ -400,7 +398,6 @@ const SupabaseConfigForm: React.FC<SupabaseConfigFormProps> = ({
         "✅ Project deleted successfully! You can now retry fetching credentials."
       );
     } catch (error) {
-      console.error("Error deleting project:", error);
       setErrors((prev) => ({
         ...prev,
         projectId:

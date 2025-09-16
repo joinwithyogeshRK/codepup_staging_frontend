@@ -193,7 +193,6 @@ const HackathonShowcase: React.FC = () => {
         setUserPostCount(data.meta.count);
       }
     } catch (error) {
-      console.error("Error fetching user post count:", error);
     }
   };
 
@@ -210,10 +209,7 @@ const HackathonShowcase: React.FC = () => {
     }
   }, [user?.id]);
 
-  // Debug: log when tags change
-  useEffect(() => {
-    console.log("Available tags updated:", availableTags);
-  }, [availableTags]);
+
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ): void => {
@@ -505,7 +501,6 @@ const HackathonShowcase: React.FC = () => {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch (error) {
-      console.error("Failed to copy to clipboard:", error);
       // Fallback for older browsers
       const textArea = document.createElement("textarea");
       textArea.value = text;
