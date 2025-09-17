@@ -49,27 +49,10 @@ import {
 } from "lucide-react";
 import SupabaseConfigForm from "./form"; // Import the form component
 import ImageUploadSection from "@/components/Image-upload-component";
-
-import * as amplitude from "@amplitude/analytics-browser";
-import { sessionReplayPlugin } from "@amplitude/plugin-session-replay-browser";
 import { uploadFilesToDatabase } from "../utils/fileUpload";
 
-// Create and Install Session Replay Plugin
-const sessionReplayTracking = sessionReplayPlugin();
-amplitude.add(sessionReplayTracking);
-amplitude.init("367cde3fdffdda095fd5224e90020801", {
-  autocapture: {
-    attribution: true,
-    fileDownloads: true,
-    formInteractions: true,
-    pageViews: true,
-    sessions: true,
-    elementInteractions: true,
-    networkTracking: true,
-    webVitals: true,
-    frustrationInteractions: true,
-  },
-});
+import { amplitude } from "../utils/amplitude";
+
 interface Project {
   id: number;
   name: string;
@@ -2143,7 +2126,7 @@ const Index = () => {
         )}
 
         {/* Main Content Container */}
-        <div className="page-content">
+        <div className="page-content mt-3">
           {/* Title */}
           <motion.div
             initial={{ y: -50, opacity: 0 }}
