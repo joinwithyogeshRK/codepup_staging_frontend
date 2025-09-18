@@ -1288,6 +1288,8 @@ const ChatPage: React.FC = () => {
                   placeholder={
                     isServerHealthy === false
                       ? "Server offline..."
+                      : isAgentActivating
+                      ? "Agent is waking up..."
                       : isWorkflowActive || isStreamingGeneration
                       ? "Workflow in progress..."
                       : isModifying || isStreamingModification
