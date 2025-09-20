@@ -68,8 +68,7 @@ import { normalizeDisplayStep } from "./components/utils/displayStepUtils";
 import { computeProjectStats } from "./components/utils/projectStatsUtils";
 import { useToast } from "@/helper/Toast";
 import { useProjectWorkflow } from "./components/hooks/usestartAnalyzeWorkflow"
-import * as amplitude from "@amplitude/analytics-browser";
-import { sessionReplayPlugin } from "@amplitude/plugin-session-replay-browser";
+import { amplitude } from "../../utils/amplitude";
 import { uploadFilesToDatabase } from "../../utils/fileUpload";
 import type {
   Project,
@@ -82,22 +81,6 @@ import type {
 } from "./components/types/types";
 import { useEvaluateRewards } from "./components/hooks/useEvaluateRewards";
 import AnimatedTitle from "./components/AnimatedTitle";
-// Create and Install Session Replay Plugin
-const sessionReplayTracking = sessionReplayPlugin();
-amplitude.add(sessionReplayTracking);
-amplitude.init("367cde3fdffdda095fd5224e90020801", {
-  autocapture: {
-    attribution: true,
-    fileDownloads: true,
-    formInteractions: true,
-    pageViews: true,
-    sessions: true,
-    elementInteractions: true,
-    networkTracking: true,
-    webVitals: true,
-    frustrationInteractions: true,
-  },
-});
 
 // --- Constants ---
 const BASE_URL = import.meta.env.VITE_BASE_URL;
@@ -417,10 +400,15 @@ const Index = () => {
           });
         }
       } catch (error) {
-        // Handle cancellation or errors here (toast etc)
+        if ((error as Error)?.message !== "User cancelled") {
+          showToast(
+            "Woof! 🐾 That project didn’t get deleted. Give it another go in a bit.",
+            "error"
+          );
+        }
       }
     },
-    [hasSessionSupport, getToken]
+    [hasSessionSupport, getToken, showToast]
   );
 
   const handleSubmit = useCallback(async () => {
@@ -705,6 +693,10 @@ const Index = () => {
       setPage((p) => p + 1);
       setHasMoreProjects(hasMore);
     } catch {
+      showToast(
+        "Arf! 🐶 Our pup couldn’t fetch more projects right now. Please try again in a moment.",
+        "error"
+      );
       setHasMoreProjects(false);
     } finally {
       setLoadingMoreProjects(false);
@@ -717,6 +709,7 @@ const Index = () => {
     loadingMoreProjects,
     hasSessionSupport,
     fetchProjectSessions,
+    showToast,
   ]);
 
   // Memoized project cards to prevent re-rendering on prompt change

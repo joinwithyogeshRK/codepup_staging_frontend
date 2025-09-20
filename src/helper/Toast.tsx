@@ -56,8 +56,8 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 50 }}
               transition={{ duration: 0.3 }}
-              className={`mb-3 p-3 rounded shadow-md cursor-pointer ${
-                toast.type === "success" ? "bg-green-600 text-white" : "bg-red-600 text-white"
+              className={`mb-3 p-3 rounded-lg shadow-md cursor-pointer ${
+                toast.type === "success" ? "bg-green-600 text-white" : "bg-red-500 text-white"
               }`}
               onClick={() => removeToast(toast.id)}
               title="Click to dismiss"

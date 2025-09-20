@@ -1,6 +1,6 @@
 import "./App.css";
-import Index from "./pages/Landing/index";
-import ChatPage from "./pages/ChatPage";
+import Index from "./pages/Landing/Index";
+import ChatPage from "./pages/ChatPage/ChatPage";
 import { ToastProvider } from "./helper/Toast";
 // import Hackathon from "./pages/Hackathon";
 

@@ -142,7 +142,7 @@ export function useProjectWorkflow({
         const errorMessage: WorkflowMessage = {
           id: `error-${Date.now()}`,
           content:
-            "Sorry, I encountered an error while analyzing your request. Please try again.",
+            "Ruff! 🐾 Something went wrong while sniffing through your request. Give it another try!",
           type: "assistant",
           timestamp: new Date(),
         };

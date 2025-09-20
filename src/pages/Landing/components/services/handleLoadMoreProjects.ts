@@ -16,12 +16,14 @@ export async function loadMoreProjects({
 }): Promise<{ projects: any[]; hasMore: boolean }> {
   try {
     const nextPage = currentPage + 1;
-    const response = await axios.get(`/api/projects/user/${userId}`, {
+    const BASE_URL = import.meta.env.VITE_BASE_URL;
+    const response = await axios.get(`${BASE_URL}/api/projects/user/${userId}`, {
       headers: { Authorization: `Bearer ${token}` },
       params: { page: nextPage },
     });
 
     const data = response.data;
+    console.log(data)
     if (!Array.isArray(data)) {
       return { projects: [], hasMore: false };
     }

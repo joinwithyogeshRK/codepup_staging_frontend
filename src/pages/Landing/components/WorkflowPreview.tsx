@@ -22,34 +22,7 @@ const WorkflowPreview: React.FC<WorkflowPreviewProps> = ({
 }) => {
   return (
     <div className="workflow-preview-section">
-      {designChoices && (
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.3 }}
-        >
-          <DesignPreview designChoices={designChoices} isOpen={false} onClose={function (): void {
-                      throw new Error("Function not implemented.");
-                  } } />
-
-          {/* Preview button */}
-          <motion.button
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => {
-              setSelectedDesignForPreview(designChoices);
-              setShowDesignPreview(true);
-              amplitude.track("Preview Design Clicked");
-            }}
-            className="btn-secondary-large mt-3"
-          >
-            <Eye className="size-icon-medium" />
-            Preview Design
-          </motion.button>
-        </motion.div>
-      )}
+      
 
       {/* Progress indicator */}
       <motion.div
@@ -121,6 +94,34 @@ const WorkflowPreview: React.FC<WorkflowPreviewProps> = ({
           </div>
         </div>
       </motion.div>
+      {designChoices && (
+        <motion.div
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.3 }}
+        >
+          <DesignPreview designChoices={designChoices} isOpen={false} onClose={function (): void {
+                      throw new Error("Function not implemented.");
+                  } } />
+
+          {/* Preview button */}
+          <motion.button
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => {
+              setSelectedDesignForPreview(designChoices);
+              setShowDesignPreview(true);
+              amplitude.track("Preview Design Clicked");
+            }}
+            className="btn-secondary-large mt-3"
+          >
+            <Eye className="size-icon-medium" />
+            Preview Design
+          </motion.button>
+        </motion.div>
+      )}
     </div>
   );
 };

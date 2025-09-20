@@ -75,7 +75,7 @@ const handleFeedbackSubmit = async (
     const errorMessage = {
       id: `error-${Date.now()}`,
       content:
-        "Sorry, I encountered an error processing your feedback. Please try again.",
+        "Arf! 🐾Something went wrong fetching your feedback. Give it another go!",
       type: "assistant",
       timestamp: new Date(),
     };

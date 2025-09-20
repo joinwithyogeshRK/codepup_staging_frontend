@@ -105,6 +105,23 @@ export function useEvaluateRewards({
             </>
           );
         }
+      } else {
+        // Fallback: after retries, still no credits for new user
+        if (
+          u.newUser &&
+          creditsRetryCount >= MAX_CREDITS_RETRIES &&
+          !(c && typeof c === "object" && typeof c.signup === "number" && c.signup > 0) &&
+          !(c && typeof c === "object" && typeof c.daily === "number" && c.daily > 0)
+        ) {
+          setActiveReward(
+            <>
+              Arf! 🐶 Your account is all set. <br />
+              Our pup is still fetching your{" "}
+              <span className="font-bold text-green-600"> signup bonus.</span>{" "}
+              Don’t worry it’ll show up soon! 🐾
+            </>
+          );
+        }
       }
     }
 
