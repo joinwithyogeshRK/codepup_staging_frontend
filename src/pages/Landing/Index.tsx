@@ -81,6 +81,7 @@ import type {
 } from "./components/types/types";
 import { useEvaluateRewards } from "./components/hooks/useEvaluateRewards";
 import AnimatedTitle from "./components/AnimatedTitle";
+import { encodeId , decodeId } from "@/utils/hashids";
 
 // --- Constants ---
 const BASE_URL = import.meta.env.VITE_BASE_URL;
@@ -278,21 +279,7 @@ const Index = () => {
     currentStep,
     readyToGenerate,
     showDesignPreview,
-  ]);
-
-  const resetWorkflow = useCallback(() => {
-    setWorkflowActive(false);
-    setWorkflowMessages([]);
-    setCurrentStep("analyze");
-    setDesignChoices(null);
-    setReadyToGenerate(false);
-    setCurrentProjectId(null);
-    setSelectedImages([]);
-    setPrompt("");
-  }, []);
- 
-
-  // Update project name in backend
+  ]); 
 
   // Start analyze workflow after project creation
   const { clickSubmit, startAnalyzeWorkflow } = useProjectWorkflow({
@@ -328,7 +315,8 @@ const Index = () => {
   // Updated handleProjectClick to pass Supabase config
   const handleProjectClick = useCallback(
     (project: Project) => {
-      navigate("/chatPage", {
+      const encodeIdParams = encodeId(project.id);
+      navigate(`/chatPage/${encodeIdParams}`, {
         state: {
           projectId: project.id,
           existingProject: true,
@@ -356,7 +344,8 @@ const Index = () => {
   const handleContinueChat = useCallback(
     (project: Project, e: React.MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
-      navigate("/chatPage", {
+      const encodeIdParams = encodeId(project.id);
+      navigate(`/chatPage/${encodeIdParams}`, {
         state: {
           projectId: project.id,
           existingProject: true,
@@ -430,11 +419,17 @@ const Index = () => {
       setDesignChoices(null);
       setReadyToGenerate(false);
       await startAnalyzeWorkflow(currentProjectId, prompt);
+      // Clear files after starting workflow to prevent re-upload
+      setSelectedImages([]);
+      setSelectedPdfs([]);
       return;
     }
 
     if (workflowActive && currentProjectId && prompt.trim()) {
       await startAnalyzeWorkflow(currentProjectId, prompt);
+      // Clear files after continuing workflow to prevent re-upload
+      setSelectedImages([]);
+      setSelectedPdfs([]);
     }
   }, [
     dbUser,
@@ -484,35 +479,6 @@ const Index = () => {
     [dbUser, supabaseConfig, isConfigValid, getToken]
   );
 
-  // Handle feedback submission
-  const onFeedbackSubmit = useCallback(
-    (feedback: string) => {
-      handleFeedbackSubmit(
-        feedback,
-        currentProjectId,
-        dbUser,
-        projects,
-        getToken,
-        setWorkflowMessages,
-        setCurrentStep,
-        setDesignChoices,
-        setReadyToGenerate,
-        setIsProcessingFeedback
-      );
-    },
-    [
-      currentProjectId,
-      dbUser,
-      projects,
-      getToken,
-      setWorkflowMessages,
-      setCurrentStep,
-      setDesignChoices,
-      setReadyToGenerate,
-      setIsProcessingFeedback,
-    ]
-  );
-
   // Generate final application
   const generateApplication = useCallback(async () => {
     if (!currentProjectId || !dbUser) return;
@@ -526,9 +492,9 @@ const Index = () => {
       setShowSupabaseConfig(true);
       return;
     }
-
+    const encodeIdParams = encodeId(currentProjectId);
     // ✅ Navigate to chatPage with the existing project (like the old flow)
-    navigate("/chatPage", {
+    navigate(`/chatPage/${encodeIdParams}`, {
       state: {
         projectId: currentProjectId,
         existingProject: true,
@@ -973,7 +939,6 @@ const Index = () => {
                           setSelectedImages={setSelectedImages}
                           selectedProjectType={selectedProjectType}
                           isConfigValid={isConfigValid}
-                          showToast={showToast}
                           setSelectedPdfs={setSelectedPdfs}
                         />
 
