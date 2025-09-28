@@ -9,6 +9,7 @@ import type {
   WorkflowMessage,
   DesignChoices,
 } from "../types/types";
+import { encodeId } from "@/utils/hashids";
 
 interface UseProjectWorkflowParams {
   dbUser: DbUser | null;
@@ -71,6 +72,38 @@ export function useProjectWorkflow({
         };
         setWorkflowMessages([userMessage]);
 
+        const token = await getToken();
+
+        const pdfsToUpload = selectedPdfs;
+        const trueImagesToUpload = selectedImages.filter(
+          (f: any) => !f.originalPdfName
+        );
+
+        const filesToUpload = [...pdfsToUpload, ...trueImagesToUpload];
+
+        let uploadedPdfFiles: Array<{ name: string; type: string; url: string }> = [];
+
+        if (filesToUpload.length > 0 && token) {
+          try {
+            const uploadResult = await uploadFilesToDatabase(filesToUpload, projectId, token);
+            if (uploadResult.success && uploadResult.data) {
+              // Filter for PDF files only
+              uploadedPdfFiles = uploadResult.data.files.filter(file => file.type === 'pdf');
+            }
+          } catch (uploadError) {
+            // Continue even if upload fails
+          }
+        }
+
+        // Build enhanced prompt with PDF file information
+        let enhancedPrompt = userPrompt;
+        if (uploadedPdfFiles.length > 0) {
+          const pdfInfo = uploadedPdfFiles.map(pdf => `${pdf.name} - ${pdf.url}`).join('\n');
+          let resume_url = uploadedPdfFiles.map(pdf => `${pdf.url}`).toString();
+          // enhancedPrompt += `\n\n${pdfInfo}`;
+          enhancedPrompt += `\n\nIf site type = portfolio: place a primary 'Download Résumé' button in the hero + a footer link, both targeting the ${resume_url? resume_url: ""}, new tab + download attribute, accessible label, high-contrast styling, mobile-tap friendly. If link is absent or unreachable, omit. Use only given link; no other storage URLs.`;
+        }
+          
         const formData = new FormData();
         formData.append("prompt", userPrompt);
         formData.append("userId", dbUser!.id.toString());
@@ -90,24 +123,7 @@ export function useProjectWorkflow({
         selectedImages.forEach((image) => {
           formData.append("images", image);
         });
-
-        const token = await getToken();
-
-        const pdfsToUpload = selectedPdfs;
-        const trueImagesToUpload = selectedImages.filter(
-          (f: any) => !f.originalPdfName
-        );
-
-        const filesToUpload = [...pdfsToUpload, ...trueImagesToUpload];
-
-        if (filesToUpload.length > 0 && token) {
-          try {
-            await uploadFilesToDatabase(filesToUpload, projectId, token);
-          } catch (uploadError) {
-            // Continue even if upload fails
-          }
-        }
-
+        
         const analyzeResponse = await axios.post(
           `${BASE_URL}/api/design/analyze`,
           formData,
@@ -151,7 +167,9 @@ export function useProjectWorkflow({
           }
 
           // Navigate directly to chatpage (equivalent to generateApplication)
-          navigate("/chatPage", {
+          
+          const encodeIdParams = encodeId(projectId);
+          navigate(`/chatPage/${encodeIdParams}`, {
             state: {
               projectId: projectId,
               existingProject: true,

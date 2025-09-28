@@ -1,25 +1,27 @@
 import React from "react";
-import { 
-  Loader2, 
-  Code, 
-  AlertCircle, 
-  Plus, 
-  Send, 
+import {
+  Loader2,
+  Code,
+  AlertCircle,
+  Plus,
+  Send,
   FileText,
   Palette,
   Database,
   Monitor,
   Rocket,
   CheckCircle,
-  Globe
+  Globe,
+  Paperclip,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import PdfPreview from "@/components/pdfpreview";
-import UnifiedFileUploadSection from "../../../components/UnifiedFileUpload";
-import type { UnifiedFileUploadRef } from "../../../components/UnifiedFileUpload";
 import Credit from "../../../components/Credit";
 import { useToast } from "../../../helper/Toast";
+import { Link } from "react-router-dom";
+import ShareSection from "./ShareSection";
+import { validateFile } from "../../../utils/fileValidation";
 
 interface Message {
   id: string;
@@ -36,48 +38,34 @@ interface ChatSectionProps {
   isNarrow: boolean;
   leftWidthPct: number;
   toggleChatSidebar: () => void;
-  
+
   // Message props
   messages: Message[];
   messagesEndRef: React.RefObject<HTMLDivElement | null>; // Fixed: Added | null
-  
+
   // Input props
   prompt: string;
   handlePromptChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
   handleKeyPress: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   handlePaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
   handleSubmit: () => void;
-  
-  // File upload props
-  uploadMode: "images" | "docs" | "assets";
-  selectedImages: File[];
-  setSelectedImages: React.Dispatch<React.SetStateAction<File[]>>;
-  selectedAssets: File[];
-  setSelectedAssets: React.Dispatch<React.SetStateAction<File[]>>;
-  fileInputRef: React.RefObject<HTMLInputElement | null>; // Fixed: Added | null
-  assetInputRef: React.RefObject<HTMLInputElement | null>; // Fixed: Added | null
-  docsInputRef: React.RefObject<UnifiedFileUploadRef | null>; // Fixed: Added | null
-  handleImageSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  handleAssetSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  removeImage: (index: number) => void;
-  removeAsset: (index: number) => void;
-  clearSelectedImages: () => void;
-  clearSelectedAssets: () => void;
+
+  // Universal file upload props
+  selectedFiles: File[];
+  setSelectedFiles: React.Dispatch<React.SetStateAction<File[]>>;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
+  unifiedFileInputRef: React.RefObject<HTMLInputElement | null>;
+  rawFilesForUpload: File[];
+  setRawFilesForUpload: React.Dispatch<React.SetStateAction<File[]>>;
+  handleFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  removeFile: (index: number) => void;
+  clearSelectedFiles: () => void;
   showUploadMenu: boolean;
   toggleUploadMenu: () => void;
-  selectUploadMode: (mode: "images" | "docs" | "assets", skipClear?: boolean) => void;
   showDocsInput: boolean;
   setShowDocsInput: React.Dispatch<React.SetStateAction<boolean>>;
-  
-  // Clipboard props
-  clipboardImage: File | null;
-  clipboardSelectedOption: "images" | "assets"; // Fixed: Changed from string to specific union type
-  hoveredOption: "images" | "assets" | null; // Fixed: Changed from string | null to specific union type
-  setHoveredOption: React.Dispatch<React.SetStateAction<"images" | "assets" | null>>; // Fixed: Updated type
-  setClipboardImage: React.Dispatch<React.SetStateAction<File | null>>;
-  setClipboardSelectedOption: React.Dispatch<React.SetStateAction<"images" | "assets">>; // Fixed: Updated type
   uploadFilesToDatabaseHelper: (files: File[]) => Promise<void>;
-  
+
   // Status props
   isLoading: boolean;
   projectStatus: string;
@@ -92,7 +80,7 @@ interface ChatSectionProps {
   isAgentActivating: boolean;
   deployError: string | null;
   setDeployError: React.Dispatch<React.SetStateAction<string | null>>;
-  
+
   // Project props
   currentProject: any;
   existingProject: boolean | undefined; // Fixed: Added | undefined
@@ -100,11 +88,15 @@ interface ChatSectionProps {
   currentWorkflowStep: string;
   workflowProgress: number;
   projectId: number | undefined;
-  
+
   // Toast
-  showToast: (message: string, type: "success" | "error", duration?: number) => void;
+  showToast: (
+    message: string,
+    type: "success" | "error",
+    duration?: number
+  ) => void;
   getToken: () => Promise<string | null>;
-  
+
   // Credits and Share props
   credits: number | null;
   shareAbleUrl: string;
@@ -112,7 +104,6 @@ interface ChatSectionProps {
   setShowPublishMenu: React.Dispatch<React.SetStateAction<boolean>>;
   handleDeploy: () => void;
   canDeploy: boolean | number | undefined;
-  deploymentUrl: string | null;
 }
 
 const ChatSection: React.FC<ChatSectionProps> = ({
@@ -127,31 +118,19 @@ const ChatSection: React.FC<ChatSectionProps> = ({
   handleKeyPress,
   handlePaste,
   handleSubmit,
-  uploadMode,
-  selectedImages,
-  setSelectedImages,
-  selectedAssets,
-  setSelectedAssets,
+  selectedFiles,
+  setSelectedFiles,
   fileInputRef,
-  assetInputRef,
-  docsInputRef,
-  handleImageSelect,
-  handleAssetSelect,
-  removeImage,
-  removeAsset,
-  clearSelectedImages,
-  clearSelectedAssets,
+  unifiedFileInputRef,
+  rawFilesForUpload,
+  setRawFilesForUpload,
+  handleFileSelect,
+  removeFile,
+  clearSelectedFiles,
   showUploadMenu,
   toggleUploadMenu,
-  selectUploadMode,
   showDocsInput,
   setShowDocsInput,
-  clipboardImage,
-  clipboardSelectedOption,
-  hoveredOption,
-  setHoveredOption,
-  setClipboardImage,
-  setClipboardSelectedOption,
   uploadFilesToDatabaseHelper,
   isLoading,
   projectStatus,
@@ -180,10 +159,10 @@ const ChatSection: React.FC<ChatSectionProps> = ({
   setShowPublishMenu,
   handleDeploy,
   canDeploy,
-  deploymentUrl,
 }) => {
   const { showToast: globalShowToast } = useToast();
   const notify = showToast || globalShowToast;
+
   return (
     <div
       className={`sidebar transition-all duration-300 ease-out flex flex-col ${
@@ -196,8 +175,8 @@ const ChatSection: React.FC<ChatSectionProps> = ({
       <div className="header-bar">
         <div className="flex items-center justify-between w-full h-10">
           <div className="flex items-center h-8">
-            <a
-              href="/"
+            <Link
+              to="/"
               className="text-base font-semibold text-strong flex items-center gap-2 h-8"
             >
               <img
@@ -206,7 +185,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                 className="w-6 h-6 object-contain"
               />
               CodePup
-            </a>
+            </Link>
           </div>
           <div className="flex items-center gap-2 h-8">
             {/* Credits and Share buttons - Medium and Large devices only (below lg) */}
@@ -217,84 +196,14 @@ const ChatSection: React.FC<ChatSectionProps> = ({
               </div>
 
               {/* Share Button */}
-              <div className="flex relative items-center h-8" data-chat-publish-menu>
-                <button
-                  onClick={() => setShowPublishMenu((prev) => !prev)}
-                  className="btn-publish-primary h-8 px-3 rounded-md"
-                  title="Publish options"
-                >
-                  <div className="flex items-center gap-2">
-                    <Rocket className="w-3 h-3" />
-                    <span className="text-xs">Share</span>
-                  </div>
-                </button>
-                {showPublishMenu && (
-                  <>
-                    <div
-                      className="publish-overlay"
-                      onMouseDown={() => setShowPublishMenu(false)}
-                    />
-                    <div
-                      className="publish-dropdown z-dropdown fade-slide-in"
-                      onAnimationEnd={(e) =>
-                        e.currentTarget.classList.remove("fade-slide-in")
-                      }
-                    >
-                      <div
-                        className="publish-dropdown-content"
-                        onMouseDown={(e) => e.stopPropagation()}
-                      >
-                        <div>
-                          <div className="publish-dropdown-title">
-                            Publish
-                          </div>
-                          <div className="publish-dropdown-desc">
-                            Deploy your project and track its performance.
-                          </div>
-                        </div>
-                        {shareAbleUrl && (
-                          <div className="publish-preview">
-                            <Globe className="w-4 h-4 text-slate-600 mt-0.5" />
-                            <div className="flex-1 min-w-0">
-                              <div className="publish-preview-title">
-                                Preview
-                              </div>
-                              <a
-                                className="publish-preview-link"
-                                href={shareAbleUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                {shareAbleUrl}
-                              </a>
-                            </div>
-                          </div>
-                        )}
-                        <div className="pt-1">
-                          <button
-                            onClick={() => {
-                              handleDeploy();
-                            }}
-                            className="btn-publish-primary w-full"
-                            disabled={
-                              isDeploying || (!canDeploy && !deploymentUrl)
-                            }
-                          >
-                            {isDeploying ? (
-                              <div className="flex items-center justify-center gap-2">
-                                <Loader2 className="w-3 h-3 animate-spin" />
-                                <span className="text-xs">Generating shareable URL...</span>
-                              </div>
-                            ) : (
-                              <span className="text-sm font-medium">Generate shareable URL</span> 
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
+              <ShareSection
+                showPublishMenu={showPublishMenu}
+                setShowPublishMenu={setShowPublishMenu}
+                shareAbleUrl={shareAbleUrl}
+                handleDeploy={handleDeploy}
+                isDeploying={isDeploying}
+                canDeploy={canDeploy}
+              />
             </div>
 
             {/* Toggle Chat Sidebar Button */}
@@ -434,8 +343,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                 // Check if this is an assistant message and if we should show the logo
                 const shouldShowLogo =
                   message.type === "assistant" &&
-                  (index === 0 ||
-                    messages[index - 1]?.type !== "assistant");
+                  (index === 0 || messages[index - 1]?.type !== "assistant");
 
                 return (
                   <div
@@ -486,7 +394,13 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                           )}
                         </div>
                       )}
-                      <div className={`${message.type === "assistant" ? "text-muted " : "text-strong"} text-sm flex-1 min-w-0 overflow-hidden`}>
+                      <div
+                        className={`${
+                          message.type === "assistant"
+                            ? "text-muted "
+                            : "text-strong"
+                        } text-sm flex-1 min-w-0 overflow-hidden`}
+                      >
                         <div className="whitespace-pre-wrap break-words word-wrap-break-word overflow-wrap-anywhere">
                           {/* Render message content as markdown with custom styling */}
                           <ReactMarkdown
@@ -552,10 +466,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                               },
                               // Blockquotes - left border with italic text
                               blockquote: ({ children, ...props }) => (
-                                <blockquote
-                                  {...props}
-                                  className="blockquote"
-                                >
+                                <blockquote {...props} className="blockquote">
                                   {children}
                                 </blockquote>
                               ),
@@ -583,153 +494,74 @@ const ChatSection: React.FC<ChatSectionProps> = ({
 
       {/* Input Area */}
       <div className="chat-input-area">
-        {((uploadMode === "images" && selectedImages.length > 0) ||
-          (uploadMode === "docs" && selectedImages.length > 0) ||
-          (uploadMode === "assets" && selectedAssets.length > 0)) && (
+        {rawFilesForUpload.length > 0 && (
           <div className="mb-3 p-2 bg-subtle rounded-lg border border-default">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs text-body">
-                {uploadMode === "images"
-                  ? `${selectedImages.length} image${
-                      selectedImages.length > 1 ? "s" : ""
-                    } selected`
-                  : uploadMode === "docs"
-                  ? `${selectedImages.length} document${
-                      selectedImages.length > 1 ? "s" : ""
-                    } selected`
-                  : `${selectedAssets.length} asset${
-                      selectedAssets.length > 1 ? "s" : ""
-                    } selected`}
+                1 file selected
               </span>
               <button
-                onClick={() =>
-                  uploadMode === "assets"
-                    ? clearSelectedAssets()
-                    : clearSelectedImages()
-                }
+                onClick={clearSelectedFiles}
                 className="text-xs text-danger hover:text-danger-weak"
               >
                 Clear all
               </button>
             </div>
             <div className="flex gap-2 overflow-visible">
-              {uploadMode === "images" || uploadMode === "docs"
-                ? // Image and Docs previews (both use selectedImages)
-                  selectedImages.map((image, index) => (
-                    <div
-                      key={index}
-                      className="relative flex-shrink-0 overflow-visible"
-                    >
-                      {uploadMode === "docs" ? (
-                        // Use PdfPreview component for docs mode
-                        <PdfPreview
-                          file={image}
-                          onRemove={() => removeImage(index)}
-                          size="medium"
-                        />
-                      ) : (
-                        // Show image preview for images mode
-                        <img
-                          src={URL.createObjectURL(image)}
-                          alt={`Preview ${index + 1}`}
-                          className="w-12 h-12 object-cover rounded border border-strong"
-                        />
-                      )}
-                      {uploadMode !== "docs" && (
-                        <button
-                          onClick={() => removeImage(index)}
-                          className="absolute -top-1 -right-1 btn-circle-danger z-10"
-                        >
-                          ×
-                        </button>
-                      )}
+              {rawFilesForUpload.map((file, index) => (
+                <div
+                  key={index}
+                  className="relative flex-shrink-0 overflow-visible"
+                >
+                  {file.type === "application/pdf" ? (
+                    // Show PDF file icon with grey background and PDF text
+                    <div className="w-12 h-12 bg-gray-200 rounded border border-gray-300 flex items-center justify-center">
+                      <span className="text-xs text-gray-600 font-mono font-bold">PDF</span>
                     </div>
-                  ))
-                : // Asset previews
-                  selectedAssets.map((asset, index) => (
-                    <div
-                      key={index}
-                      className="relative flex-shrink-0 overflow-visible"
-                    >
-                      <div className="w-12 h-12 bg-tile rounded border border-strong flex items-center justify-center">
-                        {asset.type.startsWith("image/") ? (
-                          <img
-                            src={URL.createObjectURL(asset)}
-                            alt={asset.name}
-                            className="w-full h-full object-cover rounded"
-                          />
-                        ) : (
-                          <span className="text-xs text-body font-mono">
-                            {asset.name.split(".").pop()?.toUpperCase() ||
-                              "FILE"}
-                          </span>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => removeAsset(index)}
-                        className="absolute -top-1 -right-1 btn-circle-danger z-10"
-                      >
-                        ×
-                      </button>
+                  ) : file.type.startsWith("image/") ? (
+                    // Show image preview for image files
+                    <img
+                      src={URL.createObjectURL(file)}
+                      alt={file.name}
+                      className="w-12 h-12 object-cover rounded border border-strong"
+                    />
+                  ) : (
+                    // Show file type icon for other files
+                    <div className="w-12 h-12 bg-tile rounded border border-strong flex items-center justify-center">
+                      <span className="text-xs text-white font-mono">
+                        {file.name.split(".").pop()?.toUpperCase() || "FILE"}
+                      </span>
                     </div>
-                  ))}
+                  )}
+                  <button
+                    onClick={() => removeFile(index)}
+                    className="absolute -top-1 -right-1 btn-circle-danger z-10"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {(uploadMode === "docs" || showDocsInput) && (
-          <div className={`${showDocsInput ? "block" : "hidden"} mb-3`}>
-            <UnifiedFileUploadSection
-              ref={docsInputRef}
-              selectedFiles={selectedImages}
-              setSelectedFiles={(files) => {
-                setSelectedImages(files);
-                // Automatically hide the input after file selection
-                if (files.length > 0) {
-                  setTimeout(() => setShowDocsInput(false), 200);
-                  notify("Files selected successfully", "success");
-                }
-              }}
-              isConfigValid={true}
-              uploadMode="docs"
-              projectId={projectId}
-              getToken={getToken}
-              showToast={notify}
-            />
-          </div>
-        )}
+        {/* Universal File Upload Input */}
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileSelect}
+          accept=".jpg,.jpeg,.png,.gif,.webp,.svg,.ico,.pdf"
+          className="hidden"
+        />
 
-        {/* File Upload Inputs - Only for images and assets (docs handled by UnifiedFileUploadSection) */}
-        {uploadMode !== "docs" && (
-          <>
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={(e) => {
-                const files = Array.from(e.target.files || []);
-                if (files.length > 1) {
-                  notify("Only select one image", "error");
-                }
-                handleImageSelect(e);
-              }}
-              accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml,image/ico,image/x-icon,image/vnd.microsoft.icon,image/bmp,image/tiff"
-              className="hidden"
-            />
-            <input
-              type="file"
-              ref={assetInputRef}
-              onChange={(e) => {
-                const files = Array.from(e.target.files || []);
-                if (files.length > 1) {
-                  notify("Only select one file", "error");
-                }
-                handleAssetSelect(e);
-              }}
-              accept="image/*,application/pdf,text/plain,application/json,audio/*,video/*,font/*,text/css,application/javascript,application/zip"
-              className="hidden"
-            />
-          </>
-        )}
+        {/* Unified File Input for Paperclip Button */}
+        <input
+          type="file"
+          ref={unifiedFileInputRef}
+          onChange={handleFileSelect}
+          accept=".jpg,.jpeg,.png,.gif,.webp,.svg,.ico,.pdf"
+          className="hidden"
+        />
 
         {/* Refactored Chat Input Bar - Lovable Style */}
         <div className="chat-input-container">
@@ -750,10 +582,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                 const maxHeight = 12 * 16;
 
                 // Set height based on content, but don't exceed max
-                const newHeight = Math.min(
-                  textarea.scrollHeight,
-                  maxHeight
-                );
+                const newHeight = Math.min(textarea.scrollHeight, maxHeight);
                 textarea.style.height = newHeight + "px";
               }}
               placeholder={
@@ -793,7 +622,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
             <div className="chat-buttons" data-upload-menu>
               <div className="relative">
                 <button
-                  onClick={toggleUploadMenu}
+                  onClick={() => unifiedFileInputRef.current?.click()}
                   disabled={
                     isLoading ||
                     projectStatus === "loading" ||
@@ -811,150 +640,9 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                   className="chat-button"
                   title="Add files"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Paperclip className="w-4 h-4 -rotate-45" />
                 </button>
 
-                {/* Dropdown Menu */}
-                {showUploadMenu && (
-                  <div className="absolute bottom-full left-0 mb-2 dropdown py-1 min-w-[140px] animate-in fade-in-0 zoom-in-95 duration-200 origin-bottom-left">
-                    {/* Clipboard Image Header */}
-                    {clipboardImage && (
-                      <div className="px-3 py-2 border-b animate-in fade-in-0 slide-in-from-top-2 duration-200">
-                        <div className="text-xs text-muted mb-2">
-                          📋 Clipboard Image Detected
-                        </div>
-                        <div className="flex items-center gap-2 mb-2">
-                          {clipboardImage.type === "application/pdf" ||
-                          clipboardImage.name
-                            .toLowerCase()
-                            .endsWith(".pdf") ? (
-                            // Show PDF icon for PDF files
-                            <div className="w-8 h-8 bg-red-100 rounded border border-strong flex items-center justify-center">
-                              <FileText className="w-4 h-4 text-red-600" />
-                            </div>
-                          ) : (
-                            // Show image preview for images
-                            <img
-                              src={URL.createObjectURL(clipboardImage)}
-                              alt="Clipboard"
-                              className="w-8 h-8 object-cover rounded border border-strong"
-                            />
-                          )}
-                          <span className="text-xs text-body truncate">
-                            {clipboardImage.name}
-                          </span>
-                        </div>
-                        <div className="text-xs text-muted">
-                          Select category to add:
-                        </div>
-                      </div>
-                    )}
-
-                    <button
-                      onClick={() => {
-                        if (clipboardImage) {
-                          // Add clipboard image to images (replace existing selection)
-                          setSelectedImages([clipboardImage]); // Only one image allowed
-                          // Upload clipboard image to database
-                          uploadFilesToDatabaseHelper([clipboardImage]);
-                          // Switch to images mode to show the preview
-                          selectUploadMode("images", true); // Skip clearing to keep the image
-                          setClipboardImage(null); // Clear clipboard image
-                          setClipboardSelectedOption("images");
-                        } else {
-                          // Regular file upload
-                          selectUploadMode("images");
-                          fileInputRef.current?.click();
-                        }
-                      }}
-                      onMouseEnter={() => {
-                        if (clipboardImage) {
-                          setHoveredOption("images");
-                          setClipboardSelectedOption("images");
-                        }
-                      }}
-                      onMouseLeave={() => {
-                        setHoveredOption(null);
-                      }}
-                      className={`menu-item transition-all duration-150 ${
-                        clipboardImage &&
-                        (clipboardSelectedOption === "images" ||
-                          hoveredOption === "images")
-                          ? "bg-primary-subtle border-primary text-primary"
-                          : hoveredOption === "images"
-                          ? "bg-slate-50 text-slate-900"
-                          : "hover:bg-slate-50 hover:text-slate-900"
-                      }`}
-                    >
-                      🖼️ <span>Images</span>
-                      {clipboardImage && (
-                        <span className="text-xs text-primary-weak">
-                          (Add clipboard)
-                        </span>
-                      )}
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        if (clipboardImage) {
-                          // Add clipboard image to assets (replace existing selection)
-                          setSelectedAssets([clipboardImage]); // Only one asset allowed
-                          // Upload clipboard image to database
-                          uploadFilesToDatabaseHelper([clipboardImage]);
-                          // Switch to assets mode to show the preview
-                          selectUploadMode("assets", true); // Skip clearing to keep the asset
-                          setClipboardImage(null); // Clear clipboard image
-                          setClipboardSelectedOption("assets");
-                        } else {
-                          // Regular file upload
-                          selectUploadMode("assets");
-                          assetInputRef.current?.click();
-                        }
-                      }}
-                      onMouseEnter={() => {
-                        if (clipboardImage) {
-                          setHoveredOption("assets");
-                          setClipboardSelectedOption("assets");
-                        }
-                      }}
-                      onMouseLeave={() => {
-                        setHoveredOption(null);
-                      }}
-                      className={`menu-item transition-all duration-150 ${
-                        clipboardImage &&
-                        (clipboardSelectedOption === "assets" ||
-                          hoveredOption === "assets")
-                          ? "bg-primary-subtle border-primary text-primary"
-                          : hoveredOption === "assets"
-                          ? "bg-slate-50 text-slate-900"
-                          : "hover:bg-slate-50 hover:text-slate-900"
-                      }`}
-                    >
-                      📁 <span>Assets</span>
-                      {clipboardImage && (
-                        <span className="text-xs text-primary-weak">
-                          (Add clipboard)
-                        </span>
-                      )}
-                    </button>
-                    {!clipboardImage && (
-                      <button
-                        onClick={() => {
-                          selectUploadMode("docs");
-                          // Show the docs input section
-                          setShowDocsInput(true);
-                          // Auto-trigger the file selection after a brief delay
-                          setTimeout(() => {
-                            docsInputRef.current?.click();
-                          }, 100);
-                        }}
-                        className={`menu-item transition-all duration-150 hover:bg-slate-50 hover:text-slate-900`}
-                      >
-                        📄 <span>Docs</span>
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
 

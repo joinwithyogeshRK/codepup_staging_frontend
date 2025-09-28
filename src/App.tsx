@@ -2,7 +2,6 @@ import "./App.css";
 import Index from "./pages/Landing/Index";
 import ChatPage from "./pages/ChatPage/ChatPage";
 import { ToastProvider } from "./helper/Toast";
-// import Hackathon from "./pages/Hackathon";
 
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
@@ -12,6 +11,7 @@ import IndividualPost from "./components/HackathonPost";
 import UserDashboard from "./components/UserDashboard";
 import HackathonOverComponent from "./pages/HackathonCompletionPage";
 import Hackathon from "./pages/Hackathon";
+import NotFoundPage from "./pages/NotFoundPage";
 
 function App() {
   return (
@@ -20,7 +20,7 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Index />} />
-            <Route path="/chatPage" element={<ChatPage />} />
+            <Route path="/chatPage/:projectId" element={<ChatPage />} />
             <Route path="/hackathon" element={<HackathonShowcase />} />
 
             {/* <Route path="/hackathon" element={<HackathonOverComponent/>} /> */}
@@ -28,6 +28,9 @@ function App() {
             <Route path="/gallery" element={<ProjectGallery />} />
             <Route path="/project/:id" element={<IndividualPost />} />
             <Route path="/dashboard" element={<UserDashboard />} />
+
+          {/* Not Found */}
+          <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </BrowserRouter>
       </ToastProvider>
