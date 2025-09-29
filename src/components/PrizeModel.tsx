@@ -185,11 +185,11 @@ const PrizeModel: React.FC<PrizeModelProps> = ({ isOpen, onClose }) => {
                         <span className="text-4xl font-bold text-gray-800">
                           ₹{pkg.priceInRupees}
                         </span>
-                        <span className="text-gray-500 ml-2">/one-time</span>
+                        <span className="text-gray-500 ml-2">/month</span>
                       </div>
                       <div className="mt-2 text-blue-600 font-semibold">
                         {pkg.credits.toLocaleString()} Credits
-                      </div>
+                      </div> 
                     </div>
 
                     {/* Features */}
