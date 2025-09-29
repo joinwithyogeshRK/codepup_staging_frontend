@@ -11,7 +11,7 @@ const defaultPackages = [
     icon: Sparkles,
     popular: false,
     features: [
-      "100 AI credits",
+      "200 AI credits",
       "Basic code generation",
       "Community support",
       "Standard processing speed",
@@ -26,7 +26,7 @@ const defaultPackages = [
     icon: Crown,
     popular: false,
     features: [
-      "1,200 AI credits",
+      "450 AI credits",
       "Premium code generation",
       "24/7 Priority support",
       "Ultra-fast processing",
@@ -43,7 +43,7 @@ const defaultPackages = [
     icon: Rocket,
     popular: false,
     features: [
-      "3,000 AI credits",
+      "700 AI credits",
       "Unlimited code generation",
       "Dedicated support team",
       "Lightning-fast processing",
