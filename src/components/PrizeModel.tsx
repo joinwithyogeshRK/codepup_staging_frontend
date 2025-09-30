@@ -1,5 +1,7 @@
-import React, { useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { Check, Sparkles, Zap, Crown, Rocket, X } from "lucide-react";
+import { useUser, useAuth } from "@clerk/clerk-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 
 const defaultPackages = [
   {
@@ -60,18 +62,126 @@ interface PrizeModelProps {
 }
 
 const PrizeModel: React.FC<PrizeModelProps> = ({ isOpen, onClose }) => {
+  const { user } = useUser();
+  const { getToken } = useAuth();
   const [selectedPackage, setSelectedPackage] = useState<number | null>(null);
   const [isHovered, setIsHovered] = useState<number | null>(null);
-  const [showComingSoon, setShowComingSoon] = useState(false);
+  const [loadingIndex, setLoadingIndex] = useState<number | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successOpen, setSuccessOpen] = useState(false);
+  const [successData, setSuccessData] = useState<{
+    paymentId: string;
+    orderId: string;
+    signature: string;
+    packName: string;
+    amountInRupees: number;
+  } | null>(null);
+
+  const BASE_URL = useMemo(() => import.meta.env.VITE_BASE_URL as string, []);
+
+  const packageIdByIndex = useMemo<Record<number, number>>(
+    () => ({ 0: 1, 1: 2, 2: 3 }),
+    []
+  );
+
+  const loadRazorpayScript = useCallback(async (): Promise<boolean> => {
+    if (document.getElementById("razorpay-script")) return true;
+    return new Promise((resolve) => {
+      const script = document.createElement("script");
+      script.id = "razorpay-script";
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  }, []);
 
   const handleSelectPackage = (index: number) => {
     setSelectedPackage(index);
   };
 
-  const handleBuyClick = () => {
-    setShowComingSoon(true);
-    setTimeout(() => setShowComingSoon(false), 2000);
-  };
+  const handleBuyClick = useCallback(
+    async (index: number) => {
+      try {
+        setErrorMessage(null);
+        setLoadingIndex(index);
+
+        const scriptOk = await loadRazorpayScript();
+        if (!scriptOk) {
+          setErrorMessage("Failed to load payment gateway. Please try again.");
+          setLoadingIndex(null);
+          return;
+        }
+
+        const clerkId = user?.id;
+        if (!clerkId) {
+          setErrorMessage("Please sign in to purchase a pack.");
+          setLoadingIndex(null);
+          return;
+        }
+        const token = await getToken();
+        const pkgId = packageIdByIndex[index];
+        const res = await fetch(`${BASE_URL}/api/payments/create-order`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ clerkId, packageId: pkgId }),
+        });
+
+        if (!res.ok) {
+          setErrorMessage("Unable to create order. Please try again.");
+          setLoadingIndex(null);
+          return;
+        }
+
+        const data = await res.json();
+        if (!data?.success || !data?.order || !data?.razorpayKeyId) {
+          setErrorMessage("Invalid order response. Please try again.");
+          setLoadingIndex(null);
+          return;
+        }
+
+        const options: any = {
+          key: data.razorpayKeyId,
+          amount: data.order.amount,
+          currency: data.order.currency,
+          order_id: data.order.id,
+          name: "CodePup",
+          description: `${data.order.package?.name ?? "CodePup Pack"}`,
+          handler: (response: any) => {
+            // Payment success callback (show dialog)
+            setSuccessData({
+              paymentId: response.razorpay_payment_id,
+              orderId: response.razorpay_order_id,
+              signature: response.razorpay_signature,
+              packName: data.order.package?.name ?? "CodePup Pack",
+              amountInRupees: Math.round((data.order.amount / 100) * 100) / 100,
+            });
+            setSuccessOpen(true);
+          },
+          prefill: {
+            name: user?.fullName ?? "",
+            email: user?.primaryEmailAddress?.emailAddress ?? "",
+          },
+          notes: {
+            clerkId,
+            packageId: pkgId,
+          },
+          theme: { color: "#4f46e5" },
+        };
+        const rzp = new (window as any).Razorpay(options);
+        rzp.open();
+      } catch (err) {
+        console.error(err);
+        setErrorMessage("Something went wrong. Please try again.");
+      } finally {
+        setLoadingIndex(null);
+      }
+    },
+    [BASE_URL, loadRazorpayScript, packageIdByIndex, user, getToken]
+  );
 
   if (!isOpen) return null;
 
@@ -192,6 +302,23 @@ const PrizeModel: React.FC<PrizeModelProps> = ({ isOpen, onClose }) => {
                       </div> 
                     </div>
 
+                      {/* Buy Button */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleBuyClick(index);
+                      }}
+                      disabled={loadingIndex === index}
+                      className={`w-full py-3 px-4 mb-3 rounded-xl font-semibold transition-all duration-300 border 
+                        ${
+                          loadingIndex === index
+                            ? "bg-gray-200 text-gray-500 cursor-not-allowed border-gray-300"
+                            : "bg-blue-600 text-white hover:bg-blue-700 border-blue-700"
+                        }`}
+                    >
+                      {loadingIndex === index ? "Processing..." : "Buy Now"}
+                    </button>
+
                     {/* Features */}
                     <div className="space-y-3 mb-6">
                       {pkg.features.map((feature, idx) => (
@@ -204,14 +331,7 @@ const PrizeModel: React.FC<PrizeModelProps> = ({ isOpen, onClose }) => {
                       ))}
                     </div>
 
-                    {/* Select Button */}
-                    <button
-                      onClick={handleBuyClick}
-                      disabled
-                      className="w-full py-3 px-4 rounded-xl font-semibold transition-all duration-300 bg-gray-200 text-gray-500 cursor-not-allowed border border-gray-300"
-                    >
-                      Coming Soon
-                    </button>
+                    
                   </div>
                 </div>
               </div>
@@ -219,18 +339,51 @@ const PrizeModel: React.FC<PrizeModelProps> = ({ isOpen, onClose }) => {
           })}
         </div>
 
-          {/* Coming Soon Notification */}
-          {showComingSoon && (
+          {errorMessage && (
             <div className="mt-8 text-center animate-fadeIn">
-              <div className="inline-flex items-center justify-center p-4 rounded-2xl bg-blue-50 border border-blue-200">
-                <div className="text-blue-800 font-semibold">
-                  🚀 Payment integration coming soon! Stay tuned.
-                </div>
+              <div className="inline-flex items-center justify-center p-4 rounded-2xl bg-red-50 border border-red-200">
+                <div className="text-red-700 font-semibold">{errorMessage}</div>
               </div>
             </div>
           )}
         </div>
       </div>
+
+      {/* Success Dialog */}
+      <Dialog open={successOpen} onOpenChange={setSuccessOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>🐾 Woof-tastic! Payment Successful</DialogTitle>
+            <DialogDescription>
+              Our pup fetched your pack successfully. Here are your payment details.
+            </DialogDescription>
+          </DialogHeader>
+          {successData && (
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-gray-600">Pack</span>
+                <span className="font-medium">{successData.packName}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-600">Amount</span>
+                <span className="font-medium">₹{successData.amountInRupees}</span>
+              </div>
+              <div className="flex items-center justify-between break-all">
+                <span className="text-gray-600">Payment ID</span>
+                <span className="font-mono">{successData.paymentId}</span>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <button
+              className="inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors"
+              onClick={() => setSuccessOpen(false)}
+            >
+              Got it 🐶
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -246,34 +399,3 @@ export const usePrizeModal = () => {
 };
 
 export default PrizeModel;
-
-// Add these styles to your global CSS or styled-components
-/*
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.5s ease-out;
-}
-
-.animation-delay-2000 {
-  animation-delay: 2s;
-}
-
-.animation-delay-4000 {
-  animation-delay: 4s;
-}
-
-.scale-102 {
-  transform: scale(1.02);
-}
-*/
-
