@@ -880,6 +880,26 @@ const Index = () => {
           </SignedIn>
         </motion.header>
 
+        {/* Announcement Banner */}
+        <motion.div
+          initial={{ y: -20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.6, delay: 0.3 }}
+          className="w-full flex justify-center pt-20 pb-2 px-4"
+        >
+          <div className="relative inline-flex items-center gap-2.5 px-5 py-2.5 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border border-blue-200/50 rounded-full backdrop-blur-sm shadow-sm">
+            {/* Shining border effect on bottom */}
+            <div className="absolute bottom-0  left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-blue-500 to-transparent animate-pulse"></div>
+
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-500 rounded-full text-xs font-bold text-white shadow-sm">
+              NEW
+            </span>
+            <span className="text-sm font-semibold text-slate-800 tracking-tight">
+              Now the default model for the code generation is Claude Sonnet 4.5
+            </span>
+          </div>
+        </motion.div>
+
         {/* Backend Status Indicator */}
         {backendStatus !== "checking" && (
           <motion.div
