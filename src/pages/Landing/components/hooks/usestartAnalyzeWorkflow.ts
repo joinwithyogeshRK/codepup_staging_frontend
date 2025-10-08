@@ -26,7 +26,9 @@ interface UseProjectWorkflowParams {
   selectedPdfs: File[];
   getToken: () => Promise<string | null>;
   setWorkflowActive: (val: boolean) => void;
-  setWorkflowMessages: (val: WorkflowMessage[] | ((prev: WorkflowMessage[]) => WorkflowMessage[])) => void;
+  setWorkflowMessages: (
+    val: WorkflowMessage[] | ((prev: WorkflowMessage[]) => WorkflowMessage[])
+  ) => void;
   setDesignChoices: (val: DesignChoices | null) => void;
   setReadyToGenerate: (val: boolean) => void;
   setCurrentStep: (val: string) => void;
@@ -78,7 +80,7 @@ export function useProjectWorkflow({
         const token = await getToken();
 
         // No DB uploads. Send raw user-attached files directly to analyze endpoint.
-          
+
         const formData = new FormData();
         formData.append("prompt", userPrompt);
         formData.append("userId", dbUser!.id.toString());
@@ -114,6 +116,26 @@ export function useProjectWorkflow({
         }
         // Append all images to form data
         imagesToSend.forEach((img) => formData.append("images", img));
+
+        // Append non-PDF documents (xlsx, xls, txt, md, csv) as originals
+        selectedPdfs.forEach((file) => {
+          if (file.type !== "application/pdf") {
+            formData.append("documents", file);
+          }
+        });
+        // ---------------- Debugging LOGS ------------------
+        /* for (let pair of formData.entries()) {
+          const [key, value] = pair;
+          
+          if (value instanceof File) {
+            console.log(
+              `Key: ${key}, File name: ${value.name}, Type: ${value.type}, Size: ${value.size} bytes`
+            );
+          } else {
+            console.log(`Key: ${key}, Value: ${value}`);
+          }
+        } */
+        // ---------------- ## ------------------
         
         const analyzeResponse = await axios.post(
           `${BASE_URL}/api/design/analyze`,
@@ -140,7 +162,7 @@ export function useProjectWorkflow({
           // Automatically navigate to chatpage after design analysis is complete
           // This replaces the manual green button click
           const currentProject = projects.find((p) => p.id === projectId);
-          
+
           // Check if it's fullstack and no backend config
           if (currentProject?.scope === "fullstack" && !supabaseConfig) {
             // If fullstack without config, we can't proceed - let the user handle this
@@ -158,7 +180,7 @@ export function useProjectWorkflow({
           }
 
           // Navigate directly to chatpage (equivalent to generateApplication)
-          
+
           const encodeIdParams = encodeId(projectId);
           navigate(`/chatPage/${encodeIdParams}`, {
             state: {
