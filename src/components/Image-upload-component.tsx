@@ -3,6 +3,7 @@ import { Upload, ImageIcon, FileText, Lightbulb } from "lucide-react";
 import PdfPreview from "./pdfpreview";
 import { validateFile } from "../utils/fileValidation";
 import { useToast } from "../helper/Toast";
+import { extractImagesFromPdf } from "../utils/pdfExtraction";
 
 interface ImageUploadSectionProps {
   selectedImages: File[];
@@ -50,14 +51,24 @@ const ImageUploadSection = ({
         }
       }
 
+      // Disallow GIF attachments entirely
+      const nonGifAllowedFiles = allowedFiles.filter((file: File) => {
+        const isGif = file.type === "image/gif" || file.name.toLowerCase().endsWith(".gif");
+        if (isGif) {
+          showToast("GIF files are not supported for generation.", "error");
+          return false;
+        }
+        return true;
+      });
+
       // Separate PDFs, images, and other supported docs from allowed files
-      const imageFiles = allowedFiles.filter((file: File) =>
+      const imageFiles = nonGifAllowedFiles.filter((file: File) =>
         file.type.startsWith("image/")
       );
-      const pdfFiles = allowedFiles.filter(
+      const pdfFiles = nonGifAllowedFiles.filter(
         (file: File) => file.type === "application/pdf"
       );
-      const otherDocFiles = allowedFiles.filter((file: File) => {
+      const otherDocFiles = nonGifAllowedFiles.filter((file: File) => {
         const lower = file.name.toLowerCase();
         return (
           lower.endsWith(".csv") ||
@@ -68,40 +79,34 @@ const ImageUploadSection = ({
         );
       });
 
-      // Check if we have unsupported files (already handled via validateFile). No-op here.
-
       let allImageFiles = [...imageFiles];
 
-      // If any PDFs were selected, notify parent so originals can be uploaded as PDFs
-      if (pdfFiles.length > 0 && typeof setSelectedPdfs === 'function') {
-        setSelectedPdfs((prev: File[]) => {
-          // Deduplicate by name+size to avoid duplicates on repeated selections
-          const existingKeys = new Set(prev.map((f) => `${f.name}:${f.size}`));
-          const toAdd = pdfFiles.filter((f) => !existingKeys.has(`${f.name}:${f.size}`));
-          return [...prev, ...toAdd];
-        });
-      }
-
-      // Keep PDFs as-is for backend; update PDF preview groups (no extraction)
+      // Extract images from PDFs and add them to selectedImages
       if (pdfFiles.length > 0) {
-        if (typeof setSelectedPdfs === 'function') {
-          setSelectedPdfs((prev: File[]) => {
-            const existingKeys = new Set(prev.map((f) => `${f.name}:${f.size}`));
-            const toAdd = pdfFiles.filter((f) => !existingKeys.has(`${f.name}:${f.size}`));
-            return [...prev, ...toAdd];
-          });
-        }
-        // Track for local preview (avoid duplicates)
-        setPdfGroups((prev) => {
-          const updated = { ...prev };
-          for (const pdf of pdfFiles) {
-            const key = pdf.name; // keep key by name for remove compatibility
-            if (!updated[key]) {
-              updated[key] = [pdf];
+        setIsProcessingPdf(true);
+        try {
+          for (const pdfFile of pdfFiles) {
+            const extractionResult = await extractImagesFromPdf(pdfFile, 5, showToast);
+            if (extractionResult) {
+              // Add extracted images to allImageFiles
+              allImageFiles.push(...extractionResult.extractedImages);
+              
+              // Track for local preview (avoid duplicates)
+              setPdfGroups((prev) => {
+                const updated = { ...prev };
+                const key = pdfFile.name;
+                if (!updated[key]) {
+                  updated[key] = [pdfFile];
+                }
+                return updated;
+              });
             }
           }
-          return updated;
-        });
+        } catch (error) {
+          showToast("Failed to extract images from PDF", "error");
+        } finally {
+          setIsProcessingPdf(false);
+        }
       }
 
       // Track other docs (xlsx, md, csv): push to selectedPdfs pathway and keep local list
@@ -241,7 +246,8 @@ const ImageUploadSection = ({
         <input
           type="file"
           multiple
-          accept="image/*,.pdf,.csv,.md,.xlsx,.xls,.txt"
+          // accept="image/*,.pdf,.csv,.md,.xlsx,.xls,.txt,.webp,.svg"
+          accept=".jpg,.jpeg,.png,.webp,.svg,.pdf,.csv,.md,.xlsx,.xls,.txt"
           onChange={handleFileSelect}
           className="image-upload-input"
           id="image-upload"
