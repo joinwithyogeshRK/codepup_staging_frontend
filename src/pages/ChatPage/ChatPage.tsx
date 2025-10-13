@@ -6,7 +6,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../../components/ui/dialog";
-import type { UnifiedFileUploadRef } from "../../components/UnifiedFileUpload";
+import VersionHistoryWrapper from "../../components/version";
 import React, {
   useContext,
   useEffect,
@@ -21,7 +21,6 @@ import axios from "axios";
 import { useAuth, UserButton } from "@clerk/clerk-react";
 import { useChatPageState, useChatPageLogic } from "../../hooks/chatpage_hooks";
 import { v4 as uuidv4 } from "uuid";
-import { uploadFilesToDatabase } from "../../utils/fileUpload";
 import type { ContextValue } from "../../types/index";
 import GitHubModel from "../../components/GithubModel";
 import Credit from "../../components/Credit";
@@ -60,7 +59,6 @@ const ChatPage: React.FC = () => {
 
   // Tab state for Preview/Code switching
   const [activeTab, setActiveTab] = useState<"preview" | "code">("preview");
-  const docsInputRef = useRef<UnifiedFileUploadRef>(null);
   // Countdown timer state
   const [countdownTime, setCountdownTime] = useState(10 * 60); // 10 minutes in seconds
 
@@ -346,23 +344,8 @@ const ChatPage: React.FC = () => {
     clearSelectedFiles,
     toggleUploadMenu,
   } = logic;
-
-  // Helper function to upload files to database
-  const uploadFilesToDatabaseHelper = useCallback(
-    async (files: File[]) => {
-      if (!files || files.length === 0 || !projectId) return;
-
-      try {
-        const token = await getToken();
-        if (token) {
-          await uploadFilesToDatabase(files, projectId, token);
-        }
-      } catch (error) {
-        // Don't show error to user as this is a background operation
-      }
-    },
-    [projectId, getToken]
-  );
+  // console.log(projectScope);
+  // Removed file upload to database functionality
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -383,12 +366,7 @@ const ChatPage: React.FC = () => {
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [
-    showUploadMenu,
-    showPublishMenu,
-    showChatPublishMenu,
-    setShowUploadMenu,
-  ]);
+  }, [showUploadMenu, showPublishMenu, showChatPublishMenu, setShowUploadMenu]);
 
   // Watch streaming events for insufficient credits (modification path)
   useEffect(() => {
@@ -484,7 +462,6 @@ const ChatPage: React.FC = () => {
     }
   }, [messages]);
 
-
   // Reset hover state when menu opens/closes
   useEffect(() => {
     if (!showUploadMenu) {
@@ -532,7 +509,20 @@ const ChatPage: React.FC = () => {
     try {
       const token = await getToken();
       if (!token) throw new Error("Missing auth token");
-      await startDeployStore(projectId, token);
+
+      // Get Supabase config for fullstack projects
+      let supabaseConfig = null;
+      if (projectScope === "fullstack") {
+        try {
+          const stored = localStorage.getItem("supabaseConfig");
+          if (stored) {
+            supabaseConfig = JSON.parse(stored);
+          } else {
+          }
+        } catch (error) {}
+      }
+
+      await startDeployStore(projectId, token, projectScope, supabaseConfig);
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Unknown deployment error";
@@ -546,7 +536,7 @@ const ChatPage: React.FC = () => {
       };
       setMessages((prev: any) => [...prev, errorChatMessage]);
     }
-  }, [projectId, getToken, startDeployStore, setMessages]);
+  }, [projectId, getToken, startDeployStore, setMessages, projectScope]);
 
   // Reflect store success into UI (share URL + chat)
   useEffect(() => {
@@ -585,7 +575,6 @@ const ChatPage: React.FC = () => {
 
   // Generate cache-busted preview URL
   // Always use raw deploymentUrl without cache busting
-
 
   // Auto-scroll effect (on new messages and key streaming state changes)
   useEffect(() => {
@@ -701,7 +690,6 @@ const ChatPage: React.FC = () => {
           toggleUploadMenu={toggleUploadMenu}
           showDocsInput={showDocsInput}
           setShowDocsInput={setShowDocsInput}
-          uploadFilesToDatabaseHelper={uploadFilesToDatabaseHelper}
           isLoading={isLoading}
           projectStatus={projectStatus}
           isStreamingResponse={isStreamingResponse}
@@ -815,6 +803,22 @@ const ChatPage: React.FC = () => {
 
               {/* Right side: GitHub, Credits, and Share buttons */}
               <div className="flex items-center gap-2 h-8">
+                {projectStatus === "ready" && projectId && (
+                  <VersionHistoryWrapper
+                    projectId={projectId}
+                    onVersionRestored={(versionNumber) => {
+                      // Refresh preview iframe with cache busting
+                      setIframeKey((prev) => prev + 1);
+
+                      // Show success notification
+                      showToast(
+                        `Version ${versionNumber} restored successfully`,
+                        "success"
+                      );
+                    }}
+                  />
+                )}
+
                 {/* GitHub Connect Button - Desktop only */}
                 {projectStatus === "ready" && (
                   <div className="hidden lg:flex items-center h-8">
