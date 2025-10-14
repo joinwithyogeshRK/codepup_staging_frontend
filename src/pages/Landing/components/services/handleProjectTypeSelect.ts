@@ -7,7 +7,6 @@ export interface ProjectCreateParams {
   supabaseConfig?: {
     supabaseUrl?: string;
     supabaseAnonKey?: string;
-    databaseUrl?: string;
   };
   token: string;
   baseUrl: string;
@@ -35,11 +34,8 @@ export async function createProject({
     messageCount: 0,
     supabaseurl: supabaseConfig?.supabaseUrl || "",
     aneonkey: supabaseConfig?.supabaseAnonKey || "",
-    databaseUrl: supabaseConfig?.databaseUrl || "",
   };
-  /* DEBUGGING LOGS
-  console.log("Creating Project with these credentials payload:", projectPayload)
-  */
+
   const response = await axios.post(`${baseUrl}/api/projects`, projectPayload, {
     headers: {
       Authorization: `Bearer ${token}`,
