@@ -64,6 +64,7 @@ interface ChatSectionProps {
   toggleUploadMenu: () => void;
   showDocsInput: boolean;
   setShowDocsInput: React.Dispatch<React.SetStateAction<boolean>>;
+  uploadFilesToDatabaseHelper: (files: File[]) => Promise<void>;
 
   // Status props
   isLoading: boolean;
@@ -130,6 +131,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
   toggleUploadMenu,
   showDocsInput,
   setShowDocsInput,
+  uploadFilesToDatabaseHelper,
   isLoading,
   projectStatus,
   isStreamingResponse,
@@ -619,7 +621,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                 isDeploying ||
                 isAgentActivating
               }
-              maxLength={5000}
+              maxLength={1000}
             />
           </div>
 
@@ -719,7 +721,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                 </>
               )}
             </span>
-            <span>{prompt.length}/5000</span>
+            <span>{prompt.length}/1000</span>
           </div>
         </div>
       </div>
