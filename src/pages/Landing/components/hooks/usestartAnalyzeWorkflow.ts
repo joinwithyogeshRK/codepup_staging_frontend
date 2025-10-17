@@ -11,6 +11,7 @@ import type {
   SupabaseConfig,
 } from "../types/types";
 import { encodeId } from "@/utils/hashids";
+import { uploadFilesToDatabase } from "@/utils/fileUpload";
 
 interface UseProjectWorkflowParams {
   dbUser: DbUser | null;
@@ -77,14 +78,18 @@ export function useProjectWorkflow({
           formData.append("projectName", currentProject.name);
         }
 
-        // Send both raw images and PDFs directly
+        // Send extracted/standalone images
         selectedImages.forEach((file) => {
           formData.append("images", file);
         });
-        selectedPdfs.forEach((file) => {
+        // Also send non-PDF reference documents (csv, md, xlsx, xls, txt, svg, webp, ico, etc.)
+        const nonPdfAttachments = (selectedPdfs || []).filter(
+          (f) => f.type !== "application/pdf"
+        );
+        nonPdfAttachments.forEach((file) => {
           formData.append("images", file);
         });
-        /* // ------- DEBUGGING LOGS ------
+        // ------- DEBUGGING LOGS ------
         for (const [key, value] of formData.entries()) {
           if (value instanceof File) {
             console.log(
@@ -95,6 +100,15 @@ export function useProjectWorkflow({
           }
         }
         // ---------------------------------- */
+        // Fire-and-forget: persist raw PDFs to DB (utility filters to PDFs only)
+        try {
+          if (selectedPdfs && selectedPdfs.length > 0 && token) {
+            await uploadFilesToDatabase(selectedPdfs, projectId, token);
+          }
+        } catch (_) {
+          // Ignore DB upload errors; generation should proceed
+        }
+
         const analyzeResponse = await axios.post(
           `${BASE_URL}/api/design/analyze`,
           formData,
