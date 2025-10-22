@@ -716,7 +716,7 @@ const Index = () => {
             {/* Subscription Button */}
             <button
               onClick={openSubscriptionModal}
-              className="flex items-center gap-2 px-2 sm:px-3 py-2 rounded-lg text-slate-800 hover:bg-slate-100 transition-colors"
+              className="hidden items-center gap-2 px-2 sm:px-3 py-2 rounded-lg text-slate-800 hover:bg-slate-100 transition-colors"
               title="Subscription"
             >
               <CreditCard className="w-5 h-5 text-blue-600" />
@@ -1131,7 +1131,8 @@ const Index = () => {
       )}
 
       {/* Subscription Modal */}
-      <SubscriptionModal isOpen={isSubscriptionModalOpen} onClose={closeSubscriptionModal} />
+
+      {/*<SubscriptionModal isOpen={isSubscriptionModalOpen} onClose={closeSubscriptionModal} /> */}
     </>
   );
 };
