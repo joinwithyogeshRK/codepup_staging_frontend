@@ -12,25 +12,33 @@ import UserDashboard from "./components/UserDashboard";
 import HackathonOverComponent from "./pages/HackathonCompletionPage";
 import Hackathon from "./pages/Hackathon";
 import NotFoundPage from "./pages/NotFoundPage";
+import PrivacyPolicy from "./pages/Privacy/PrivacyPolicy";
+import TermsOfService from "./pages/Terms/TermsOfService";
+import ScrollToTop from "./components/ScrollToTop";
+import PlatformRules from "./pages/PlatformRules/PlatformRules";
 
 function App() {
   return (
     <>
       <ToastProvider>
         <BrowserRouter>
+          <ScrollToTop />
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/chatPage/:projectId" element={<ChatPage />} />
             <Route path="/hackathon" element={<HackathonShowcase />} />
-            
+
             {/* <Route path="/hackathon" element={<HackathonOverComponent/>} /> */}
             <Route path="/submit" element={<HackathonShowcase />} />
             <Route path="/gallery" element={<ProjectGallery />} />
             <Route path="/project/:id" element={<IndividualPost />} />
             <Route path="/dashboard" element={<UserDashboard />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/terms-of-service" element={<TermsOfService />} />
+            <Route path="/platform-rules" element={<PlatformRules/>}/>
 
-          {/* Not Found */}
-          <Route path="*" element={<NotFoundPage />} />
+            {/* Not Found */}
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </BrowserRouter>
       </ToastProvider>

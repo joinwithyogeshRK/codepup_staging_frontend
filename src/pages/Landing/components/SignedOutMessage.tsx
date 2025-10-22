@@ -1,9 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import {
-    SignedOut,
-    SignInButton,
-  } from "@clerk/clerk-react";
+import { SignedOut, SignInButton } from "@clerk/clerk-react";
 import * as amplitude from "@amplitude/analytics-browser"; // Adjust import if needed
 
 const SignedOutMessage: React.FC = () => {
