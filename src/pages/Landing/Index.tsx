@@ -77,12 +77,12 @@ import type {
 import { useEvaluateRewards } from "./components/hooks/useEvaluateRewards";
 import AnimatedTitle from "./components/AnimatedTitle";
 import { encodeId, decodeId } from "@/utils/hashids";
-import PrizeModel, { usePrizeModal } from "@/components/PrizeModel";
+import SubscriptionModal, { useSubscriptionModal } from "@/components/subscription/SubscriptionModal";
 import { useSupabaseCredentialsStore } from "@/store/supabaseCredentials";
+import Footer from "../../components/ui/footer";
 
 // --- Constants ---
 const BASE_URL = import.meta.env.VITE_BASE_URL;
-
 
 // --- Memoized Components ---
 ColorPalette.displayName = "ColorPalette";
@@ -92,10 +92,10 @@ ProjectCard.displayName = "ProjectCard";
 // --- Main Component ---
 const Index = () => {
   const {
-    isOpen: isPrizeModalOpen,
-    openModal: openPrizeModal,
-    closeModal: closePrizeModal,
-  } = usePrizeModal();
+    isOpen: isSubscriptionModalOpen,
+    openModal: openSubscriptionModal,
+    closeModal: closeSubscriptionModal,
+  } = useSubscriptionModal();
   const [prompt, setPrompt] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -209,9 +209,7 @@ const Index = () => {
         block: "end",
       });
     } catch {}
-  }, [
-    showDesignPreview,
-  ]);
+  }, [showDesignPreview]);
 
   // Start analyze workflow after project creation
   const { clickSubmit, startAnalyzeWorkflow } = useProjectWorkflow({
@@ -229,6 +227,8 @@ const Index = () => {
     getToken,
     setWorkflowActive,
     setIsLoading,
+    setSelectedImages,
+    setSelectedPdfs,
     amplitudeTrack: amplitude.track, // pass amplitude tracking function
     BASE_URL,
   });
@@ -337,17 +337,11 @@ const Index = () => {
     if (currentProjectId && !workflowActive && prompt.trim()) {
       setWorkflowActive(true);
       await startAnalyzeWorkflow(currentProjectId, prompt);
-      // Clear files after starting workflow to prevent re-upload
-      setSelectedImages([]);
-      setSelectedPdfs([]);
       return;
     }
 
     if (workflowActive && currentProjectId && prompt.trim()) {
       await startAnalyzeWorkflow(currentProjectId, prompt);
-      // Clear files after continuing workflow to prevent re-upload
-      setSelectedImages([]);
-      setSelectedPdfs([]);
     }
   }, [
     dbUser,
@@ -638,7 +632,6 @@ const Index = () => {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [prompt, handleSubmit, workflowActive, showProjectTypeSelector]);
 
-
   return (
     <>
       <motion.div
@@ -646,6 +639,7 @@ const Index = () => {
         animate={{ opacity: 1 }}
         transition={{ duration: 1 }}
         className="page-container"
+        style={{ pointerEvents: "auto" }}
       >
         {/* Animated background particles */}
         <div className="animated-background">
@@ -708,8 +702,6 @@ const Index = () => {
           transition={{ duration: 0.8, delay: 0.2 }}
           className="header-container"
         >
-          
-
           {/* Gallery link - visible to all users */}
           <Link
             to="/gallery"
@@ -721,14 +713,14 @@ const Index = () => {
           </Link>
 
           <SignedIn>
-            {/* Pricing Button */}
+            {/* Subscription Button */}
             <button
-              onClick={openPrizeModal}
+              onClick={openSubscriptionModal}
               className="flex items-center gap-2 px-2 sm:px-3 py-2 rounded-lg text-slate-800 hover:bg-slate-100 transition-colors"
-              title="Pricing"
+              title="Subscription"
             >
               <CreditCard className="w-5 h-5 text-blue-600" />
-              <span className="hidden sm:inline font-medium">Pricing</span>
+              <span className="hidden sm:inline font-medium">Subscription</span>
             </button>
 
             <Link
@@ -808,7 +800,7 @@ const Index = () => {
 
           {/* Content only visible when signed in */}
           <SignedIn>
-            {(
+            {
               // Show either project type selector OR normal prompt input
               <>
                 {/* Show Project Type Selector or Normal Prompt Input */}
@@ -947,41 +939,44 @@ const Index = () => {
                             )}
                           </motion.span>
                         </motion.button>
-                        
+
                         {/* Supabase Connected Indicator */}
-                        {selectedProjectType === "fullstack" && isConfigValid && (
-                          <motion.div
-                            initial={{ y: 30, opacity: 0 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            transition={{
-                              duration: 1,
-                              ease: "easeOut",
-                              delay: 1.5
-                            }}
-                            className="flex items-center justify-center gap-2 mt-3 text-sm text-green-600"
-                          >
-                            <svg
-                              width="16"
-                              height="16"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              xmlns="http://www.w3.org/2000/svg"
-                              className="text-green-600"
+                        {selectedProjectType === "fullstack" &&
+                          isConfigValid && (
+                            <motion.div
+                              initial={{ y: 30, opacity: 0 }}
+                              animate={{ y: 0, opacity: 1 }}
+                              transition={{
+                                duration: 1,
+                                ease: "easeOut",
+                                delay: 1.5,
+                              }}
+                              className="flex items-center justify-center gap-2 mt-3 text-sm text-green-600"
                             >
-                              <path
-                                d="M21.362 9.354H12V.396a.396.396 0 0 0-.716-.233L2.203 12.424l-.401.562a1.04 1.04 0 0 0 .836 1.659H12v8.959a.396.396 0 0 0 .716.233l9.081-12.261.401-.562a1.04 1.04 0 0 0-.836-1.66Z"
-                                fill="currentColor"
-                              />
-                            </svg>
-                            <span className="font-medium">Supabase connected</span>
-                          </motion.div>
-                        )}
+                              <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="text-green-600"
+                              >
+                                <path
+                                  d="M21.362 9.354H12V.396a.396.396 0 0 0-.716-.233L2.203 12.424l-.401.562a1.04 1.04 0 0 0 .836 1.659H12v8.959a.396.396 0 0 0 .716.233l9.081-12.261.401-.562a1.04 1.04 0 0 0-.836-1.66Z"
+                                  fill="currentColor"
+                                />
+                              </svg>
+                              <span className="font-medium">
+                                Supabase connected
+                              </span>
+                            </motion.div>
+                          )}
                       </>
                     )}
                   </motion.div>
                 </div>
               </>
-            )}
+            }
 
             {/* Projects Section - hidden when a project type is selected */}
             {selectedProjectType === null && (
@@ -1071,14 +1066,21 @@ const Index = () => {
           {/* Message for signed out users */}
           <SignedOutMessage />
         </div>
+
+        {/* Footer - visible for both signed in and signed out users */}
       </motion.div>
+      <Footer />
 
       {/* Supabase Connection Dialog */}
       <SupabaseConnection
         open={showSupabaseConfig}
         onOpenChange={setShowSupabaseConfig}
         // Prefer token from user payload (DB)
-        defaultAccessToken={(userPayload as any)?.supabaseToken || supabaseAccessToken || undefined}
+        defaultAccessToken={
+          (userPayload as any)?.supabaseToken ||
+          supabaseAccessToken ||
+          undefined
+        }
         autoSubmit={true}
         onSelect={async (payloadString: string) => {
           try {
@@ -1092,14 +1094,9 @@ const Index = () => {
               const parsed = JSON.parse(payloadString);
               const project = parsed?.supabaseProject;
               if (project) {
-                supaUrl =
-                  project?.credentials?.supabaseUrl || "";
-                anonKey =
-                  project?.credentials?.supabaseAnonKey ||
-                  "";
-                dbUrl =
-                  project?.credentials?.databaseUrl ||
-                  "";
+                supaUrl = project?.credentials?.supabaseUrl || "";
+                anonKey = project?.credentials?.supabaseAnonKey || "";
+                dbUrl = project?.credentials?.databaseUrl || "";
               }
             } catch {}
 
@@ -1133,9 +1130,8 @@ const Index = () => {
         />
       )}
 
-
-      {/* Pricing Modal */}
-      <PrizeModel isOpen={isPrizeModalOpen} onClose={closePrizeModal} />
+      {/* Subscription Modal */}
+      <SubscriptionModal isOpen={isSubscriptionModalOpen} onClose={closeSubscriptionModal} />
     </>
   );
 };

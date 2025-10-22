@@ -511,7 +511,6 @@ const ProjectGallery: React.FC = () => {
         }
       }
     } catch (err) {
-
       let errorMessage = "Failed to load projects. Please try again.";
       if (err instanceof Error) {
         errorMessage = err.message;
@@ -548,7 +547,9 @@ const ProjectGallery: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error(`Failed to load featured projects (${response.status})`);
+        throw new Error(
+          `Failed to load featured projects (${response.status})`
+        );
       }
 
       const data = await response.json();
@@ -843,8 +844,19 @@ const ProjectGallery: React.FC = () => {
           </h2>
           <div className="flex-1 h-px bg-gradient-to-r from-slate-300 to-transparent"></div>
           <span className="text-slate-500 text-sm">
-            {searchQuery ? filteredProjects.length : (totalCount > 0 ? totalCount : filteredProjects.length)} project
-            {(searchQuery ? filteredProjects.length : (totalCount > 0 ? totalCount : filteredProjects.length)) !== 1 ? "s" : ""}
+            {searchQuery
+              ? filteredProjects.length
+              : totalCount > 0
+              ? totalCount
+              : filteredProjects.length}{" "}
+            project
+            {(searchQuery
+              ? filteredProjects.length
+              : totalCount > 0
+              ? totalCount
+              : filteredProjects.length) !== 1
+              ? "s"
+              : ""}
             {selectedTags.length > 0 && (
               <span className="ml-1 text-blue-600">
                 • filtered by {formatTagForDisplay(selectedTags[0])}
@@ -924,7 +936,9 @@ const ProjectGallery: React.FC = () => {
                   ) : null}
                   Load More Projects
                   {totalCount > 0 && (
-                    <span className="ml-2 text-emerald-200">({projects.length}/{totalCount})</span>
+                    <span className="ml-2 text-emerald-200">
+                      ({projects.length}/{totalCount})
+                    </span>
                   )}
                 </button>
               </div>
