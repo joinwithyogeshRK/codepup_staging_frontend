@@ -9,13 +9,15 @@ import HackathonShowcase from "./components/HackathonShowcase";
 import ProjectGallery from "./components/ProjectGallery";
 import IndividualPost from "./components/HackathonPost";
 import UserDashboard from "./components/UserDashboard";
-import HackathonOverComponent from "./pages/HackathonCompletionPage";
-import Hackathon from "./pages/Hackathon";
+
+
 import NotFoundPage from "./pages/NotFoundPage";
 import PrivacyPolicy from "./pages/Privacy/PrivacyPolicy";
 import TermsOfService from "./pages/Terms/TermsOfService";
 import ScrollToTop from "./components/ScrollToTop";
 import PlatformRules from "./pages/PlatformRules/PlatformRules";
+
+import LandingPage from "./pages/LandingPage/LandingPage";
 
 function App() {
   return (
@@ -24,7 +26,8 @@ function App() {
         <BrowserRouter>
           <ScrollToTop />
           <Routes>
-            <Route path="/" element={<Index />} />
+            <Route path="/home" element={<Index />} />
+            <Route path="/" element={<LandingPage/>} />
             <Route path="/chatPage/:projectId" element={<ChatPage />} />
             <Route path="/hackathon" element={<HackathonShowcase />} />
 
